@@ -27,7 +27,7 @@
 //
 // A sealed message: 12 bytes random nonce, then the ciphertext with its 16 byte tag. Bound to it
 // (additional data): the kind of message and its sender, so the relay can neither change nor
-// redirect it unnoticed. See netplay/README.md, section "Encryption".
+// redirect it unnoticed. See docs/multiplayer-encryption.md.
 
 const enc = new TextEncoder();
 const ROUNDS = 600000; // OWASP recommendation for PBKDF2-SHA256 (2023); every guess of the relay costs as much

@@ -1,6 +1,7 @@
 // Netplay: the browser side of the relay in /netplay (Go). One WebSocket per player carries
 // the room handshake (JSON text messages) and the network packets of the emulator (binary
-// messages: 4 bytes peer ID, big endian, then the packet). See netplay/README.md.
+// messages: 4 bytes peer ID, big endian, then the packet). Protocol: netplay/SPECIFICATION.md;
+// encryption: docs/multiplayer-encryption.md.
 // With a room cipher (netcrypt.js) packets, messages and player names are end-to-end encrypted
 // with session keys (ECDH, forward secrecy): the relay only sees sealed bytes.
 

@@ -104,7 +104,7 @@ through a **relay server** on the internet, a bit like a post office.
   10 minutes block the address for 10 minutes, every further block on the same day twice as long
   (at most 24 hours). The page then shows until when.
 
-Details for the technically minded: [netplay/README.md](netplay/README.md#encryption) (comparable to
+Details for the technically minded: [docs/multiplayer-encryption.md](docs/multiplayer-encryption.md) (comparable to
 TLS with a pre-shared key: the room password takes the place of the certificate).
 
 ## Good to know
@@ -139,7 +139,9 @@ For developers:
 
 - [docs/development.md](docs/development.md): run it locally, update the emulators, publish it
 - [docs/specification.md](docs/specification.md): how it works inside
-- [netplay/README.md](netplay/README.md): the relay server for multiplayer, its encryption and limits;
+- [netplay/](netplay/): the relay server for multiplayer, a self-contained component
+  ([README](netplay/README.md), [specification](netplay/SPECIFICATION.md));
+- [docs/multiplayer-encryption.md](docs/multiplayer-encryption.md): how the page encrypts multiplayer;
   tests with `npm run test:netplay` (encryption and a man-in-the-middle attack, against a running relay)
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): all included projects and their licences
 

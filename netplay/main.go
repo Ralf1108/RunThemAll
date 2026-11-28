@@ -1,4 +1,4 @@
-// RunThemAll netplay relay: connects emulators in different browsers to one virtual LAN.
+// Netplay relay: rooms for browsers, packets, JSON messages and a virtual Ethernet switch (made for RunThemAll).
 //
 // Browsers cannot open raw TCP/UDP sockets, so every emulator sends its network packets
 // to this relay over a WebSocket and the relay passes them on to the other members of the

@@ -297,10 +297,12 @@ CD tracks next to a `.cue` are not listed; the `.cue` is started with all its tr
 ### 5.6 Multiplayer: relay and encryption
 
 Browsers cannot connect to each other directly, so all players of a room talk through a relay
-server (`netplay/`, Go, a pure switch without game logic, see netplay/README.md). The relay must
+server (`netplay/`, Go, a pure switch without game logic; a self-contained component with its own
+README, SPECIFICATION.md and release workflows, see netplay/MOVING.md). The relay must
 not be able to read anything: everything is end-to-end encrypted in the browser with the Web
 Crypto API (`site/js/netcrypt.js`, `site/js/netplay.js`, `site/js/pc-net.js`), comparable to TLS
-with a pre-shared key and ECDHE, with the room password in place of a certificate.
+with a pre-shared key and ECDHE, with the room password in place of a certificate. Details:
+[multiplayer-encryption.md](multiplayer-encryption.md).
 
 - **What the relay gets.** Never the room name, the password or the player names: the room is
   found by a room ID (PBKDF2-SHA256 with 600,000 rounds of the room name in upper case, fixed salt,
