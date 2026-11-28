@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -41,8 +42,9 @@ func main() {
 	flag.IntVar(&cfg.MaxMembers, "max-members", cfg.MaxMembers, "members per room")
 	flag.IntVar(&cfg.MaxMessage, "max-message", cfg.MaxMessage, "largest message in bytes")
 	flag.DurationVar(&cfg.RoomTTL, "room-ttl", cfg.RoomTTL, "a room is closed after this time")
-	flag.Float64Var(&cfg.MsgPerSec, "msg-rate", cfg.MsgPerSec, "messages per second per player (more are dropped)")
-	flag.Float64Var(&cfg.BytePerSec, "byte-rate", cfg.BytePerSec, "bytes per second per player (more are dropped)")
+	flag.Float64Var(&cfg.MsgPerSec, "msg-rate", cfg.MsgPerSec, "messages per second per player, bursts up to twice (more are dropped)")
+	flag.Float64Var(&cfg.BytePerSec, "byte-rate", cfg.BytePerSec, "bytes per second per player, counted as delivered (sent times recipients); more are dropped")
+	flag.Float64Var(&cfg.ByteBurst, "byte-burst", cfg.ByteBurst, "reserve of bytes per player above -byte-rate for one-off transfers (e.g. a save state)")
 	flag.Float64Var(&cfg.CreatePerMin, "create-rate", cfg.CreatePerMin, "new rooms per minute per IP address")
 	flag.Float64Var(&cfg.JoinPerMin, "join-rate", cfg.JoinPerMin, "join attempts per minute per IP address")
 	flag.IntVar(&cfg.Guard.MaxConnsPerIP, "max-conns-per-ip", cfg.Guard.MaxConnsPerIP, "open connections per IP address (IPv6: per /64), 0: no limit")
@@ -50,7 +52,10 @@ func main() {
 	flag.IntVar(&cfg.Guard.BanStrikes, "ban-strikes", cfg.Guard.BanStrikes, "strikes (rate limits hit, wrong passwords, flooding …) within -ban-window that ban an address, 0: never ban")
 	flag.DurationVar(&cfg.Guard.BanWindow, "ban-window", cfg.Guard.BanWindow, "time in which -ban-strikes lead to a ban")
 	flag.DurationVar(&cfg.Guard.BanTime, "ban-time", cfg.Guard.BanTime, "length of the first ban; every further ban within a day is twice as long")
+	flag.Float64Var(&cfg.Guard.BanFactor, "ban-factor", cfg.Guard.BanFactor, "every further ban of an address within a day is this many times as long")
 	flag.DurationVar(&cfg.Guard.BanMax, "ban-max", cfg.Guard.BanMax, "longest ban")
+	volume := flag.String("volume", envOr("NETPLAY_VOLUME", formatSize(cfg.Guard.VolumeBytes)), "traffic an address may cause within -volume-window (bytes delivered to all recipients, e.g. 200MB); more bans it at once; 0: no limit")
+	flag.DurationVar(&cfg.Guard.VolumeWindow, "volume-window", cfg.Guard.VolumeWindow, "time window of -volume")
 	bans := flag.String("ban", os.Getenv("NETPLAY_BAN"), "always refused: IP addresses or networks, comma separated (e.g. 203.0.113.7,198.51.100.0/24)")
 	exempt := flag.String("ban-exempt", os.Getenv("NETPLAY_BAN_EXEMPT"), "never limited or banned: IP addresses or networks, comma separated")
 	lan := flag.String("lan", envOr("NETPLAY_LAN", cfg.LAN.String()), "network of every room, the relay hands out addresses by DHCP (PCs with a network card); off: no DHCP")
@@ -64,6 +69,9 @@ func main() {
 	var err error
 	if cfg.LAN, err = ParseLAN(*lan); err != nil {
 		log.Fatal(err)
+	}
+	if cfg.Guard.VolumeBytes, err = parseSize(*volume); err != nil {
+		log.Fatal("-volume: ", err)
 	}
 	if cfg.Guard.Bans, err = ParsePrefixes(*bans); err != nil {
 		log.Fatal("-ban: ", err)
@@ -116,4 +124,36 @@ func splitList(s string) []string {
 		}
 	}
 	return out
+}
+
+// parseSize reads "200MB", "512KB", "1.5GB" or plain bytes (KB, MB, GB are 1024-based).
+func parseSize(s string) (int64, error) {
+	s = strings.ToUpper(strings.TrimSpace(s))
+	mult := 1.0
+	for _, u := range []struct {
+		suffix string
+		mult   float64
+	}{{"GB", 1 << 30}, {"MB", 1 << 20}, {"KB", 1 << 10}, {"B", 1}} {
+		if strings.HasSuffix(s, u.suffix) {
+			s, mult = strings.TrimSpace(strings.TrimSuffix(s, u.suffix)), u.mult
+			break
+		}
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil || v < 0 {
+		return 0, fmt.Errorf("not a size: %q (e.g. 200MB)", s)
+	}
+	return int64(v * mult), nil
+}
+
+func formatSize(n int64) string {
+	switch {
+	case n == 0:
+		return "0"
+	case n%(1<<20) == 0:
+		return fmt.Sprintf("%dMB", n>>20)
+	case n%(1<<10) == 0:
+		return fmt.Sprintf("%dKB", n>>10)
+	}
+	return strconv.FormatInt(n, 10)
 }

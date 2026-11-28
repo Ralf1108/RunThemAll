@@ -338,11 +338,15 @@ with a pre-shared key and ECDHE, with the room password in place of a certificat
   (shown by the safety code). A weak password can be guessed offline from the check value. All
   members can read everything. The relay can drop or delay data.
 - **Relay rules** (defaults, all flags of the relay): 8 players per room, 1000 rooms, a room closes
-  after 12 h; per player 2000 messages/s and 1 MiB/s, messages up to 16 KB (more is dropped); per
+  after 12 h; per player 600 messages/s and 64 KB/s counted as delivered (size × recipients), with
+  8 MB in reserve for save states, messages up to 16 KB (more is dropped); per address 200 MB per
+  hour (more: banned at once); measured need: Doom/Heretic 3.3 KB/s per player (2 players), NES and
+  SNES 1.2–1.9 KB/s, Duke Nukem 3D 0.8 KB/s; `js/wine-net.js` paces itself to 48 KB/s (4 MB
+  reserve) so TCP streams are not cut; per
   address (IPv4, IPv6 /64) 10 new rooms, 30 joins and 60 connections per minute, 20 open
   connections; strikes for limits hit, wrong passwords, unknown rooms, broken handshakes, unknown
-  Ethernet tokens and flooding; 20 strikes in 10 minutes ban the address for 10 minutes (doubled
-  per further ban within a day, at most 24 h), open connections are closed, the page shows the end
+  Ethernet tokens and flooding; 20 strikes in 10 minutes ban the address for 10 minutes (three
+  times as long per further ban within a day: 30 min, 90 min … at most 24 h), open connections are closed, the page shows the end
   of the ban (`netplay/guard.go`, see netplay/README.md).
 - **Tests.** `npm run test:netplay` against a running relay: `tests/netplay/encryption.test.mjs`
   (names, order, safety codes, forward secrecy, replays, relay sees no plain text, PCs) and

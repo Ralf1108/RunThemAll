@@ -77,24 +77,47 @@ RunThemAll: click **Multiplayer** at the top right of the page and enter the rel
 | `-max-members` | | 8 | members per room |
 | `-max-message` | | 16384 | largest message in bytes |
 | `-room-ttl` | | 12h | a room is closed after this time |
-| `-msg-rate` | | 2000 | messages per second per member (bursts up to twice; more is dropped like lost packets) |
-| `-byte-rate` | | 1048576 | bytes per second per member |
+| `-msg-rate` | | 600 | messages per second per member (bursts up to twice; more is dropped like lost packets) |
+| `-byte-rate` | | 65536 | bytes per second per member, counted as delivered: size times recipients |
+| `-byte-burst` | | 8388608 | reserve of bytes per member above `-byte-rate`, for one-off transfers (a save state) |
 | `-create-rate` | | 10 | new rooms per minute per address |
 | `-join-rate` | | 30 | join attempts per minute per address |
 | `-max-conns-per-ip` | | 20 | open connections per address (control sockets and Ethernet ports), 0: no limit |
 | `-conn-rate` | | 60 | new connections per minute per address |
 | `-ban-strikes` | | 20 | strikes within `-ban-window` that ban an address, 0: never ban |
 | `-ban-window` | | 10m | strikes are forgotten at this pace (20 per 10 minutes) |
-| `-ban-time` | | 10m | first ban; every further ban within a day twice as long |
+| `-ban-time` | | 10m | first ban |
+| `-ban-factor` | | 3 | every further ban of an address within a day this many times as long |
 | `-ban-max` | | 24h | longest ban |
 | `-ban` | `NETPLAY_BAN` | – | always refused: addresses or networks, e.g. `203.0.113.7,198.51.100.0/24` |
 | `-ban-exempt` | `NETPLAY_BAN_EXEMPT` | – | never limited or banned, e.g. your own network |
+| `-volume` | `NETPLAY_VOLUME` | 200MB | traffic an address may cause in `-volume-window` (bytes delivered); more bans it at once; `0`: no limit |
+| `-volume-window` | | 1h | time window of `-volume` |
 | `-lan` | `NETPLAY_LAN` | `192.168.77.0/24` | network of every room for the DHCP server (/16 to /28); `off`: no DHCP |
 | `-version` | | | print the version and exit |
 
 `GET /healthz` answers `{"ok":true,"version":…,"rooms":…,"clients":…,"banned":…}` for monitoring.
 
 ### Limits and bans
+
+Traffic is counted where it costs: as bytes **delivered**, i.e. the size of a packet times the
+members it goes to. A broadcast in a room of 8 costs 7 times its size, so nobody can multiply
+traffic through a room.
+
+What games really need, measured with two players (bytes delivered per player, encrypted):
+
+| Game | Traffic |
+|---|---|
+| Doom, Heretic (IPX, 35 packets per second to every other player) | 3.3 KB/s; with 4 players ~10 KB/s, ~40 MB per hour |
+| NES / SNES lockstep (inputs every frame, the save state once at the start) | 1.2–1.9 KB/s; the SNES state 76 KB in all |
+| Duke Nukem 3D | 0.8 KB/s |
+| Tiny Core PCs, ping | below 0.1 KB/s |
+
+So the defaults: **64 KB/s per member** (5 times Doom with 4 players), a reserve of **8 MB** for
+one-off transfers such as a save state or an OpenTTD map, and **200 MB per hour per address**
+(5 times a Doom player; a LAN party of four Doom players behind one router stays below it). An
+address over `-volume` is banned at once. Copying files between emulated PCs is slowed down to
+64 KB/s; that is intended.
 
 Per member the relay drops traffic over `-msg-rate` / `-byte-rate` (like lost packets); per
 address it limits new rooms (`-create-rate`), join attempts (`-join-rate`), new connections
@@ -109,10 +132,12 @@ Addresses that overdo it collect **strikes** (`guard.go`):
 | guessing | a wrong password, a room code that does not exist |
 | invalid | a broken handshake (nothing or garbage within 15 s), an unknown Ethernet token |
 | flooding | for every second's worth of traffic dropped over the limit (`-msg-rate` messages or `-byte-rate` bytes) |
+| volume | more than `-volume` in `-volume-window`: banned at once, without strikes |
 
 Strikes run out at `-ban-strikes` per `-ban-window` (a token bucket). More strikes than that **ban**
 the address: all its open connections are closed at once, new ones are refused for `-ban-time`,
-the next ban within a day twice as long (10 min, 20 min, 40 min … up to `-ban-max`). A control
+every further ban within a day `-ban-factor` times as long (10 min, 30 min, 90 min, 4.5 h,
+13.5 h, then `-ban-max` 24 h). A control
 socket of a banned address gets an error message with the end of the ban, e.g. "This address is
 blocked until 15:04 UTC (wrong passwords). Please try again later."; Ethernet ports and addresses
 that keep trying get a plain HTTP 403. Bans are logged
@@ -122,7 +147,8 @@ never limits them (members behind one router share an address: a LAN party on it
 exempt its network).
 
 Normal use collects no strikes: tested with RunThemAll's multiplayer demos, PCs and console games
-(`banned: 0` afterwards).
+(`banned: 0` afterwards, no data dropped). When a member leaves, the relay logs what it cost:
+`peer 1875026791 left (57s, 1473 messages, sent 164.6 KB, delivered 164.3 KB (2.9 KB/s), 0 dropped)`.
 
 ## Performance
 

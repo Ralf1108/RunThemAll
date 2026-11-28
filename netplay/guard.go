@@ -14,8 +14,10 @@ import (
 // connection of a home or phone) it limits the open connections and new connections per minute,
 // and it counts strikes: rate limits hit, wrong passwords, unknown rooms, broken handshakes,
 // traffic far over the limit. Too many strikes in a short time ban the address: all its
-// connections are closed and new ones refused, for BanTime, doubled for every further ban up to
-// BanMax. Addresses in Bans are always refused, addresses in BanExempt never limited or banned.
+// connections are closed and new ones refused, for BanTime, BanFactor times as long for every
+// further ban within a day, up to BanMax. An address that causes more traffic than VolumeBytes
+// within VolumeWindow (bytes delivered, so a broadcast to 7 members counts 7 times) is banned at
+// once. Addresses in Bans are always refused, addresses in BanExempt never limited or banned.
 type Guard struct {
 	cfg GuardConfig
 
@@ -25,6 +27,7 @@ type Guard struct {
 	bans     map[string]banEntry
 	offences map[string]offence // past bans, for longer bans of repeat offenders
 	rate     *IPLimiter
+	volume   map[string]*Bucket // traffic per address, see VolumeBytes
 }
 
 // GuardConfig: the limits, part of Config (flags in main.go).
@@ -33,8 +36,11 @@ type GuardConfig struct {
 	ConnPerMin    float64       // new WebSockets per minute per address
 	BanStrikes    int           // strikes within BanWindow that lead to a ban
 	BanWindow     time.Duration // strikes are forgotten at BanStrikes per BanWindow
-	BanTime       time.Duration // first ban; every further ban (within a day) twice as long
+	BanTime       time.Duration // first ban
+	BanFactor     float64       // every further ban within a day this many times as long
 	BanMax        time.Duration
+	VolumeBytes   int64 // traffic per address within VolumeWindow before a ban, 0: no limit
+	VolumeWindow  time.Duration
 	Bans          []netip.Prefix // always refused
 	BanExempt     []netip.Prefix // never limited or banned (e.g. a LAN party's own network)
 }
@@ -71,6 +77,7 @@ func NewGuard(cfg GuardConfig) *Guard {
 		bans:     map[string]banEntry{},
 		offences: map[string]offence{},
 		rate:     NewIPLimiter(perMin/60, perMin),
+		volume:   map[string]*Bucket{},
 	}
 }
 
@@ -183,8 +190,42 @@ func (g *Guard) Strike(ip, reason string) {
 		g.mu.Unlock()
 		return
 	}
-	// Banned: the bucket is empty.
-	delete(g.strikes, key)
+	delete(g.strikes, key) // banned: the bucket is empty
+	g.banLocked(key, reason)
+}
+
+// Volume counts traffic an address caused (bytes delivered); over VolumeBytes within
+// VolumeWindow the address is banned at once.
+func (g *Guard) Volume(ip string, bytes int) {
+	if g.cfg.VolumeBytes <= 0 || g.exempt(ip) {
+		return
+	}
+	key := ipKey(ip)
+	g.mu.Lock()
+	b := g.volume[key]
+	if b == nil {
+		window := g.cfg.VolumeWindow
+		if window <= 0 {
+			window = time.Hour
+		}
+		b = NewBucket(float64(g.cfg.VolumeBytes)/window.Seconds(), float64(g.cfg.VolumeBytes))
+		g.volume[key] = b
+	}
+	if b.Take(float64(bytes)) {
+		g.mu.Unlock()
+		return
+	}
+	if ban, ok := g.bans[key]; ok && time.Now().Before(ban.until) {
+		g.mu.Unlock()
+		return
+	}
+	delete(g.volume, key) // full again after the ban
+	g.banLocked(key, fmt.Sprintf("more than %s of traffic in %s", formatBytes(g.cfg.VolumeBytes), formatWindow(g.cfg.VolumeWindow)))
+}
+
+// banLocked bans an address (g.mu held; released here) and closes its connections. Repeat
+// offenders within a day get BanFactor times longer bans, up to BanMax.
+func (g *Guard) banLocked(key, reason string) {
 	off := g.offences[key]
 	if time.Since(off.last) > 24*time.Hour {
 		off.count = 0
@@ -193,8 +234,12 @@ func (g *Guard) Strike(ip, reason string) {
 	off.last = time.Now()
 	g.offences[key] = off
 	d := g.cfg.BanTime
+	factor := g.cfg.BanFactor
+	if factor < 1 {
+		factor = 2
+	}
 	for i := 1; i < off.count && d < g.cfg.BanMax; i++ {
-		d *= 2
+		d = time.Duration(float64(d) * factor)
 	}
 	if g.cfg.BanMax > 0 && d > g.cfg.BanMax {
 		d = g.cfg.BanMax
@@ -228,6 +273,14 @@ func (g *Guard) Forget() {
 		b.mu.Unlock()
 		if idle {
 			delete(g.strikes, key)
+		}
+	}
+	for key, b := range g.volume {
+		b.mu.Lock()
+		full := now.Sub(b.last) > g.cfg.VolumeWindow
+		b.mu.Unlock()
+		if full {
+			delete(g.volume, key)
 		}
 	}
 	for key, o := range g.offences {
@@ -270,4 +323,17 @@ func ParsePrefixes(s string) ([]netip.Prefix, error) {
 		out = append(out, p.Masked())
 	}
 	return out, nil
+}
+
+// formatWindow: "1 hour", "30 minutes", "2 hours".
+func formatWindow(d time.Duration) string {
+	switch {
+	case d == time.Hour:
+		return "1 hour"
+	case d%time.Hour == 0:
+		return fmt.Sprintf("%d hours", d/time.Hour)
+	case d%time.Minute == 0:
+		return fmt.Sprintf("%d minutes", d/time.Minute)
+	}
+	return d.String()
 }

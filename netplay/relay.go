@@ -34,9 +34,12 @@ type Config struct {
 	MaxMessage int
 	RoomTTL    time.Duration
 
-	// Traffic per client: messages and bytes per second (bursts up to twice as much).
+	// Traffic per client: messages per second (bursts up to twice as much), bytes delivered per
+	// second (sent times recipients) with a reserve of ByteBurst for one-off transfers (a save
+	// state when a console game starts).
 	MsgPerSec  float64
 	BytePerSec float64
+	ByteBurst  float64
 
 	// Per IP address: rooms created and join attempts per minute.
 	CreatePerMin float64
@@ -51,13 +54,16 @@ type Config struct {
 
 func DefaultConfig() Config {
 	return Config{
-		Addr:         ":8090",
-		MaxRooms:     1000,
-		MaxMembers:   8,
-		MaxMessage:   16 * 1024,
-		RoomTTL:      12 * time.Hour,
-		MsgPerSec:    2000,
-		BytePerSec:   1 << 20,
+		Addr:       ":8090",
+		MaxRooms:   1000,
+		MaxMembers: 8,
+		MaxMessage: 16 * 1024,
+		RoomTTL:    12 * time.Hour,
+		// Measured (2 players, bytes delivered per player): Doom and Heretic 3.3 KB/s, NES lockstep
+		// 1.5 KB/s, Duke Nukem 3D 0.8 KB/s. Doom with 4 players: ~10 KB/s per player.
+		MsgPerSec:    600,
+		BytePerSec:   64 << 10,
+		ByteBurst:    8 << 20,
 		CreatePerMin: 10,
 		JoinPerMin:   30,
 		LAN:          netip.MustParsePrefix("192.168.77.0/24"),
@@ -67,7 +73,10 @@ func DefaultConfig() Config {
 			BanStrikes:    20,
 			BanWindow:     10 * time.Minute,
 			BanTime:       10 * time.Minute,
+			BanFactor:     3, // 10 min, 30 min, 90 min, 4.5 h, 13.5 h, 24 h
 			BanMax:        24 * time.Hour,
+			VolumeBytes:   200 << 20, // per address and hour: Doom with 4 players ~40 MB per player
+			VolumeWindow:  time.Hour,
 		},
 	}
 }
@@ -128,9 +137,47 @@ type Client struct {
 	once  sync.Once
 
 	ip       string // for the guard
+	traffic  traffic
 	overMu   sync.Mutex
 	overMsgs float64 // dropped over the limit since the last strike
 	overB    float64
+}
+
+// traffic of one client: bytes it sent, and bytes the relay delivered because of it (sent
+// times recipients), logged when it leaves so operators see what real use costs.
+type traffic struct {
+	mu       sync.Mutex
+	start    time.Time
+	in, out  int64
+	messages int64
+	dropped  int64 // messages over the limits
+}
+
+func (t *traffic) add(in, out int) {
+	t.mu.Lock()
+	t.in += int64(in)
+	t.out += int64(out)
+	t.messages++
+	t.mu.Unlock()
+}
+
+func (t *traffic) String() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	d := time.Since(t.start).Round(time.Second)
+	secs := max(d.Seconds(), 1)
+	return fmt.Sprintf("%v, %d messages, sent %s, delivered %s (%s/s), %d dropped", d, t.messages,
+		formatBytes(t.in), formatBytes(t.out), formatBytes(int64(float64(t.out)/secs)), t.dropped)
+}
+
+func formatBytes(n int64) string {
+	switch {
+	case n >= 1<<20:
+		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
+	case n >= 1<<10:
+		return fmt.Sprintf("%.1f KB", float64(n)/(1<<10))
+	}
+	return fmt.Sprintf("%d B", n)
 }
 
 // overLimit counts data dropped over the traffic limit (control socket and Ethernet ports
@@ -297,12 +344,13 @@ func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 	defer conn.CloseNow() // also when the guard ended the connection from inside the read loop
 
 	c := &Client{
-		ip:    ip,
-		hub:   h,
-		out:   make(chan outMsg, 256),
-		quota: NewBucket(h.cfg.MsgPerSec, 2*h.cfg.MsgPerSec),
-		bytes: NewBucket(h.cfg.BytePerSec, 2*h.cfg.BytePerSec),
-		done:  make(chan struct{}),
+		ip:      ip,
+		traffic: traffic{start: time.Now()},
+		hub:     h,
+		out:     make(chan outMsg, 256),
+		quota:   NewBucket(h.cfg.MsgPerSec, 2*h.cfg.MsgPerSec),
+		bytes:   NewBucket(h.cfg.BytePerSec, max(h.cfg.ByteBurst, 2*h.cfg.BytePerSec)),
+		done:    make(chan struct{}),
 	}
 	go c.writeLoop(ctx, conn)
 
@@ -371,26 +419,59 @@ func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return
 		}
-		if !c.quota.Take(1) || !c.bytes.Take(float64(len(data))) {
-			c.overLimit(len(data))
-			continue // over the limit: dropped like a lost packet
-		}
 		if typ == websocket.MessageBinary {
-			c.forwardPacket(data)
+			if len(data) >= 4 && c.admit(len(data), room.recipients(c.peer, binary.BigEndian.Uint32(data))) {
+				c.forwardPacket(data)
+			}
 			continue
 		}
 		var msg ctrlIn
 		if json.Unmarshal(data, &msg) != nil {
+			c.admit(len(data), 0) // counts against the limits all the same
 			continue
 		}
 		switch msg.Type {
 		case "msg":
-			c.forwardJSON(msg.To, msg.Data)
+			if c.admit(len(data), room.recipients(c.peer, msg.To)) {
+				c.forwardJSON(msg.To, msg.Data)
+			}
 		case "leave":
 			conn.Close(websocket.StatusNormalClosure, "")
 			return
+		default:
+			c.admit(len(data), 0)
 		}
 	}
+}
+
+// recipients: how many members get data from peer `from` sent to `to` (0: everybody else).
+func (r *Room) recipients(from, to uint32) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if to == 0 {
+		return len(r.members) - 1
+	}
+	if _, ok := r.members[to]; ok && to != from {
+		return 1
+	}
+	return 0
+}
+
+// admit counts data of this client against its limits and its traffic statistics: one message,
+// and the bytes that leave the relay because of it (size times recipients, at least the size:
+// a broadcast to 7 members costs 7 times as much). Over a limit the data is dropped.
+func (c *Client) admit(size, recipients int) bool {
+	cost := size * max(recipients, 1)
+	if !c.quota.Take(1) || !c.bytes.Take(float64(cost)) {
+		c.traffic.mu.Lock()
+		c.traffic.dropped++
+		c.traffic.mu.Unlock()
+		c.overLimit(cost)
+		return false
+	}
+	c.traffic.add(size, size*recipients)
+	c.hub.guard.Volume(c.ip, cost)
+	return true
 }
 
 // forwardPacket: [4 bytes target peer, big endian, 0 = everybody else][payload] is passed on
@@ -736,7 +817,7 @@ func (h *Hub) removeMember(c *Client) {
 	for _, p := range ports {
 		p.close()
 	}
-	log.Printf("room %s: peer %d left", r.code, c.peer)
+	log.Printf("room %s: peer %d left (%s)", r.code, c.peer, &c.traffic)
 	if !empty {
 		r.broadcastMembers()
 	} else {

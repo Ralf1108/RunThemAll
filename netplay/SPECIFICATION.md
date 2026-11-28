@@ -131,8 +131,9 @@ member and closes when the member leaves. A member can open several ports.
 
 | Limit | Default | Over the limit |
 |---|---|---|
-| messages per member (control socket and ports together) | 2000/s, bursts up to twice | dropped |
-| bytes per member | 1 MiB/s, bursts up to twice | dropped |
+| messages per member (control socket and ports together) | 600/s, bursts up to twice | dropped |
+| bytes per member, counted as delivered (size × recipients: a broadcast to 7 costs 7 times) | 64 KB/s, reserve 8 MB | dropped |
+| bytes per address, counted as delivered | 200 MB per hour | address banned at once |
 | message size | 16 KB | connection closed |
 | members per room | 8 | `full` |
 | rooms | 1000 | `busy` |
@@ -151,7 +152,10 @@ over the traffic limit (one second's worth of flooding).
 
 Strikes are a token bucket of `-ban-strikes` (20) refilled over `-ban-window` (10 min). When it is
 empty the address is **banned**: its open connections are closed, new ones refused, for
-`-ban-time` (10 min); every further ban within 24 hours is twice as long, up to `-ban-max` (24 h).
+`-ban-time` (10 min); every further ban within 24 hours is `-ban-factor` (3) times as long:
+10 min, 30 min, 90 min, 4.5 h, 13.5 h, then `-ban-max` (24 h). An address that causes more than
+`-volume` (200 MB) of delivered traffic within `-volume-window` (1 h, a token bucket) is banned the
+same way at once.
 `-ban` lists addresses that are always refused, `-ban-exempt` addresses that are never limited or
 banned. Bans are in memory only.
 

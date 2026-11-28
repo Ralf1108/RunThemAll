@@ -21,7 +21,10 @@
 const LAN = '192.168.78.';
 const CHUNK = 12 * 1024; // below the relay's message limit
 const MAX_QUEUE = 1024; // datagrams waiting in one socket
-const BYTES_PER_SECOND = 512 * 1024; // stays below the relay's limit per player (1 MiB/s)
+// Below the relay's limit per player (64 KB/s delivered, with 8 MB in reserve for one-off
+// transfers like an OpenTTD map); the relay drops excess, which would break TCP streams.
+const BYTES_PER_SECOND = 48 * 1024;
+const BYTES_BURST = 4 * 1024 * 1024;
 const OWN_NAMES = ['boxedwine', 'box', 'localhost'];
 
 // Packet types (first byte); TCP packets carry a direction and the connection ID.
@@ -80,7 +83,7 @@ export class WineNet {
     this.conns = new Map(); // "c|a/peer/id" -> socket
     this.nextPort = 49152;
     this.out = []; // [peer, bytes] waiting for the byte budget
-    this.budget = BYTES_PER_SECOND;
+    this.budget = BYTES_BURST;
     this.lastRefill = performance.now();
     this.timer = 0;
     this.onPacket = (e) => this.receive(e.detail.from, e.detail.data);
@@ -163,7 +166,7 @@ export class WineNet {
   /** Sends what the byte budget allows; the rest a little later (the relay drops excess). */
   pump() {
     const now = performance.now();
-    this.budget = Math.min(BYTES_PER_SECOND, this.budget + (now - this.lastRefill) * BYTES_PER_SECOND / 1000);
+    this.budget = Math.min(BYTES_BURST, this.budget + (now - this.lastRefill) * BYTES_PER_SECOND / 1000);
     this.lastRefill = now;
     while (this.out.length && this.budget > 0) {
       const [peer, bytes] = this.out.shift();

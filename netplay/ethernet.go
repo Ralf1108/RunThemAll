@@ -64,6 +64,29 @@ func (s *Switch) remove(p *EthPort) {
 
 // Forward sends a frame to the port of its destination MAC address, or to all other ports
 // for broadcast, multicast and not yet known addresses.
+// Recipients: how many ports a frame from `from` goes to (for the traffic limits).
+func (s *Switch) Recipients(from *EthPort, frame []byte) int {
+	if len(frame) < 14 {
+		return 0
+	}
+	var dst [6]byte
+	copy(dst[:], frame[0:6])
+	if s.lan != nil && dst == serverMAC {
+		return 1 // the virtual DHCP server answers
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if dst[0]&1 == 0 {
+		if to, ok := s.macs[dst]; ok {
+			if to == from {
+				return 0
+			}
+			return 1
+		}
+	}
+	return len(s.ports) - 1
+}
+
 func (s *Switch) Forward(from *EthPort, frame []byte) {
 	if len(frame) < 14 {
 		return
@@ -168,10 +191,8 @@ func (h *Hub) serveEthernet(w http.ResponseWriter, r *http.Request) {
 		if typ != websocket.MessageBinary {
 			continue
 		}
-		if !owner.quota.Take(1) || !owner.bytes.Take(float64(len(data))) {
-			owner.overLimit(len(data))
-			continue
+		if owner.admit(len(data), room.sw.Recipients(port, data)) {
+			room.sw.Forward(port, data)
 		}
-		room.sw.Forward(port, data)
 	}
 }

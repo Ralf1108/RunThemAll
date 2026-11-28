@@ -95,14 +95,17 @@ through a **relay server** on the internet, a bit like a post office.
 **Rules of the relay server** (the defaults; whoever runs a relay can change them):
 
 - at most **8 players per room**, rooms close after 12 hours;
-- per player at most 2000 messages and 1 MB per second, a message at most 16 KB; more is dropped
-  like lost network packets;
+- per player at most **64 KB per second** (what arrives at all the others together; games need
+  1–10 KB/s) with a reserve of 8 MB for a save state, 600 messages per second, a message at most
+  16 KB; more is dropped like lost network packets;
+- per internet address at most **200 MB per hour** (a Doom player needs about 40 MB): more
+  blocks the address at once;
 - per internet address: 10 new rooms, 30 join attempts and 60 connections per minute, at most 20
   connections at the same time (enough for a LAN party behind one router);
 - **bans**: whoever overdoes it collects strike points: hitting these limits, wrong passwords,
   room codes that do not exist, broken connections, sending far too much. 20 points within
-  10 minutes block the address for 10 minutes, every further block on the same day twice as long
-  (at most 24 hours). The page then shows until when.
+  10 minutes block the address for 10 minutes, every further block on the same day three times as
+  long (30 minutes, 90 minutes … at most 24 hours). The page then shows until when.
 
 Details for the technically minded: [docs/multiplayer-encryption.md](docs/multiplayer-encryption.md) (comparable to
 TLS with a pre-shared key: the room password takes the place of the certificate).
