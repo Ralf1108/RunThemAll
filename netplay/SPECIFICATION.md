@@ -1,7 +1,8 @@
 # Netplay relay: specification
 
 Protocol version **v1** (the path `/v1`). This document describes what the relay does; how to run
-it is in [README.md](README.md).
+it is in [README.md](README.md). Names like `rooms.maxMembers` are fields of `config.json` (all
+settings and defaults: README, section Settings).
 
 ## 1. Purpose and principles
 
@@ -21,13 +22,13 @@ it is in [README.md](README.md).
 
 | Term | Meaning |
 |---|---|
-| room | a group of up to `-max-members` members (default 8); exists while somebody is in it, at most `-room-ttl` (12 h) |
+| room | a group of up to `rooms.maxMembers` members (default 8); exists while somebody is in it, at most `rooms.ttl` (12 h) |
 | member | one control socket in a room |
 | peer ID | random positive 31-bit number of a member, unique on the relay |
 | host | the member that is longest in the room; when it leaves, the next one in join order |
 | num | small number of a member in the room: the smallest free one from 1 (for addresses in virtual networks) |
 | token | secret of a member that opens its Ethernet ports |
-| address | IPv4 address, or IPv6 /64 network, of a client (behind `-trust-proxy`: last `X-Forwarded-For` entry) |
+| address | IPv4 address, or IPv6 /64 network, of a client (with `trustProxy`: last `X-Forwarded-For` entry) |
 
 ## 3. Endpoints
 
@@ -82,8 +83,8 @@ English text that can be shown to the user.
 | `not-found` | `join`: no room with this code |
 | `bad-password` | wrong password |
 | `no-password` | `enter` with a password into a room without one |
-| `full` | the room has `-max-members` members |
-| `busy` | the relay has `-max-rooms` rooms |
+| `full` | the room has `rooms.maxMembers` members |
+| `busy` | the relay has `rooms.max` rooms |
 | `rate-limited` | too many rooms created or join attempts from this address |
 | `banned` | the address is banned; the message says until when (sent only while the address does not hammer the relay, otherwise HTTP 403) |
 | `protocol` | no valid handshake (also: empty room name) |
@@ -118,7 +119,7 @@ member and closes when the member leaves. A member can open several ports.
   frames to unknown, broadcast or multicast destinations to all other ports of the room.
 - Only the destination and source MAC addresses (bytes 0–11) are read for switching. Clients may
   encrypt everything after them; the relay does not care.
-- **DHCP server** (unless `-lan off`): a virtual host with the address .1 of `-lan`
+- **DHCP server** (unless `lan` is `"off"`): a virtual host with the address .1 of `lan`
   (default 192.168.77.0/24) and MAC `02:52:54:41:00:01` answers DHCP (DISCOVER, REQUEST, INFORM,
   RELEASE) and ARP for its own address. Addresses from .10 on (.2 on networks smaller than /26), one
   per MAC address, for the life of the room; lease time 24 h; subnet mask, no router, no DNS.
@@ -147,17 +148,30 @@ member and closes when the member leaves. A member can open several ports.
 
 An address gets a strike for: a rate limit hit (rooms, joins, connections), a wrong password, a
 room code that does not exist, a broken handshake (timeout, not JSON, unknown type, empty room
-name), an unknown Ethernet token, and every `-msg-rate` messages or `-byte-rate` bytes dropped
+name), an unknown Ethernet token, and every `messages.perSecond` messages or `traffic.perSecond` bytes dropped
 over the traffic limit (one second's worth of flooding).
 
-Strikes are a token bucket of `-ban-strikes` (20) refilled over `-ban-window` (10 min). When it is
+Strikes are a token bucket of `bans.strikes` (20) refilled over `bans.window` (10 min). When it is
 empty the address is **banned**: its open connections are closed, new ones refused, for
-`-ban-time` (10 min); every further ban within 24 hours is `-ban-factor` (3) times as long:
-10 min, 30 min, 90 min, 4.5 h, 13.5 h, then `-ban-max` (24 h). An address that causes more than
-`-volume` (200 MB) of delivered traffic within `-volume-window` (1 h, a token bucket) is banned the
-same way at once.
-`-ban` lists addresses that are always refused, `-ban-exempt` addresses that are never limited or
-banned. Bans are in memory only.
+`bans.time` (10 min); every further ban within 24 hours is `bans.factor` (3) times as long:
+10 min, 30 min, 90 min, 4.5 h, 13.5 h, then `bans.max` (24 h). An address that causes more than
+`traffic.volume` (200 MB) of delivered traffic within `traffic.volumeWindow` (1 h, a token bucket)
+is banned the same way at once. `bans.always` lists addresses that are always refused,
+`bans.exempt` addresses that are never limited or banned.
+
+Every ban is appended as a JSON line to `bans.log` (default `bans.jsonl`):
+`{"time","event":"ban","address","until","ban","reason"}` (`ban`: number of the ban of this address
+within a day). At the start the relay reads it again: running bans stay, and bans of the last
+24 hours count for longer bans.
+
+### 6.3 Auto-off
+
+More than `autoOff.maxBans` (10) bans within `autoOff.window` (1 h) switch the relay off: all
+connections are closed, new ones refused with HTTP 503, `/healthz` answers 503 with
+`{"ok":false,"off":{"since","reason"}}`, the ban list gets `{"event":"auto-off","reason"}`, and
+`autoOff.stateFile` (`auto-off.json`, the same `since` and `reason`) keeps it off over restarts.
+Only the operator switches it on again: delete the state file and restart, or start with
+`-unlock`. `maxBans` 0 disables auto-off.
 
 ## 7. Security model
 

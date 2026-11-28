@@ -92,7 +92,7 @@ through a **relay server** on the internet, a bit like a post office.
 - The *?* next to "Encrypted" in the room explains it on the page. What the relay still sees: that
   somebody is in a room, when and how much is sent, not what.
 
-**Rules of the relay server** (the defaults; whoever runs a relay can change them):
+**Rules of the relay server** (the defaults; whoever runs a relay can change them in its `config.json`):
 
 - at most **8 players per room**, rooms close after 12 hours;
 - per player at most **64 KB per second** (what arrives at all the others together; games need
@@ -105,7 +105,10 @@ through a **relay server** on the internet, a bit like a post office.
 - **bans**: whoever overdoes it collects strike points: hitting these limits, wrong passwords,
   room codes that do not exist, broken connections, sending far too much. 20 points within
   10 minutes block the address for 10 minutes, every further block on the same day three times as
-  long (30 minutes, 90 minutes … at most 24 hours). The page then shows until when.
+  long (30 minutes, 90 minutes … at most 24 hours). The page then shows until when;
+- blocked addresses go onto a **ban list** that survives a restart of the relay;
+- **auto-off**: more than 10 blocks within an hour mean an attack, and the relay switches itself
+  off completely until its operator switches it on again.
 
 Details for the technically minded: [docs/multiplayer-encryption.md](docs/multiplayer-encryption.md) (comparable to
 TLS with a pre-shared key: the room password takes the place of the certificate).

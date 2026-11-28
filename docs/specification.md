@@ -337,7 +337,7 @@ with a pre-shared key and ECDHE, with the room password in place of a certificat
 - **Limits.** Without a password a relay that guesses the room name can sit in between actively
   (shown by the safety code). A weak password can be guessed offline from the check value. All
   members can read everything. The relay can drop or delay data.
-- **Relay rules** (defaults, all flags of the relay): 8 players per room, 1000 rooms, a room closes
+- **Relay rules** (defaults; all settings in the relay's `config.json`): 8 players per room, 1000 rooms, a room closes
   after 12 h; per player 600 messages/s and 64 KB/s counted as delivered (size × recipients), with
   8 MB in reserve for save states, messages up to 16 KB (more is dropped); per address 200 MB per
   hour (more: banned at once); measured need: Doom/Heretic 3.3 KB/s per player (2 players), NES and
@@ -347,7 +347,10 @@ with a pre-shared key and ECDHE, with the room password in place of a certificat
   connections; strikes for limits hit, wrong passwords, unknown rooms, broken handshakes, unknown
   Ethernet tokens and flooding; 20 strikes in 10 minutes ban the address for 10 minutes (three
   times as long per further ban within a day: 30 min, 90 min … at most 24 h), open connections are closed, the page shows the end
-  of the ban (`netplay/guard.go`, see netplay/README.md).
+  of the ban (`netplay/guard.go`, see netplay/README.md). Every ban is written to a ban list
+  (`bans.jsonl`, read again at a restart); more than 10 bans within an hour switch the relay off
+  (auto-off: all connections closed, new ones refused, kept over restarts until the operator
+  switches it on again).
 - **Tests.** `npm run test:netplay` against a running relay: `tests/netplay/encryption.test.mjs`
   (names, order, safety codes, forward secrecy, replays, relay sees no plain text, PCs) and
   `tests/netplay/mitm.test.mjs` with a malicious relay (`tests/netplay/mitm-relay.mjs`) that swaps

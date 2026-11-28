@@ -1,0 +1,48 @@
+{
+  "listen": ":8090",
+  "tls": {
+    "cert": "",
+    "key": ""
+  },
+  "origins": [
+    "*"
+  ],
+  "trustProxy": false,
+  "rooms": {
+    "max": 1000,
+    "maxMembers": 8,
+    "ttl": "12h"
+  },
+  "messages": {
+    "maxSize": "16KB",
+    "perSecond": 600
+  },
+  "traffic": {
+    "perSecond": "64KB",
+    "burst": "8MB",
+    "volume": "200MB",
+    "volumeWindow": "1h"
+  },
+  "perAddress": {
+    "roomsPerMinute": 10,
+    "joinsPerMinute": 30,
+    "connectionsPerMinute": 60,
+    "maxConnections": 20
+  },
+  "bans": {
+    "strikes": 20,
+    "window": "10m",
+    "time": "10m",
+    "factor": 3,
+    "max": "24h",
+    "always": [],
+    "exempt": [],
+    "log": "bans.jsonl"
+  },
+  "autoOff": {
+    "maxBans": 10,
+    "window": "1h",
+    "stateFile": "auto-off.json"
+  },
+  "lan": "192.168.77.0/24"
+}

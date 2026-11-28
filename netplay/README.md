@@ -29,17 +29,21 @@ Build it with Go 1.24 or newer:
 
 ```sh
 go build -o netplay .
-./netplay                         # listens on :8090, plain WebSocket
+./netplay                          # listens on :8090, plain WebSocket, default settings
+./netplay -print-config > config.json   # all settings with their defaults, to edit
+./netplay                          # now with config.json from the working directory
 ```
+
+| Command line | Meaning |
+|---|---|
+| `-config FILE` | settings file (also `NETPLAY_CONFIG`); default `config.json` in the working directory if it exists, else the defaults |
+| `-print-config` | print the settings in effect as JSON and exit |
+| `-unlock` | switch the relay on again after an [auto-off](#auto-off) (deletes the state file) |
+| `-version` | print the version and exit |
 
 Pages served over HTTPS can only use `wss://`. Either put the relay behind a reverse proxy that
-adds TLS (Caddy, nginx, Traefik …) or give it a certificate:
-
-```sh
-./netplay -addr :443 -tls-cert fullchain.pem -tls-key privkey.pem
-```
-
-Caddy example (TLS certificate from Let's Encrypt automatically):
+adds TLS (Caddy, nginx, Traefik …) or give it a certificate (`tls` in config.json). Caddy example
+(TLS certificate from Let's Encrypt automatically):
 
 ```
 relay.example.org {
@@ -47,56 +51,77 @@ relay.example.org {
 }
 ```
 
-Start the relay with `-trust-proxy` behind a proxy, so that rate limits and bans use the real
-client IP: the last entry of `X-Forwarded-For`, the one your proxy adds (entries before it come
-from the client and could be made up). Without `-trust-proxy` all clients behind the proxy count
-as one address; the relay logs a warning when it sees `X-Forwarded-For` then.
+A public relay behind such a proxy, used only by RunThemAll, needs just this `config.json`:
 
-Allow only the pages that should use your relay, e.g. `-origins ralf1108.github.io,localhost:*`
-(default `*`: any page).
+```json
+{
+  "origins": ["ralf1108.github.io"],
+  "trustProxy": true
+}
+```
 
-Docker:
+- `trustProxy`: rate limits and bans use the real client IP, the last entry of `X-Forwarded-For`
+  (the one your proxy adds; entries before it come from the client and could be made up). Without
+  it all clients behind the proxy count as one address; the relay logs a warning when it sees
+  `X-Forwarded-For` then.
+- `origins` keeps other **web pages** from using your relay in a browser. It does not stop programs
+  outside a browser (they can send any `Origin` header); the traffic limits and bans below do.
+
+Docker (settings, ban log and auto-off state in the volume `/data`):
 
 ```sh
 docker build -t netplay-relay .
-docker run -p 8090:8090 netplay-relay
+docker run -d --restart unless-stopped -v netplay-data:/data -p 127.0.0.1:8090:8090 netplay-relay
 ```
+
+Put `config.json` into the volume (`/data/config.json`), or start with `-config /path/in/container`.
+
+For local development: `go run . -config config.dev.json` (any page, no limits for this computer,
+no files written).
 
 RunThemAll: click **Multiplayer** at the top right of the page and enter the relay address under
 *Server* (`wss://relay.example.org`, or `ws://localhost:8090` for a local test).
 
-### Options
+### Settings (config.json)
 
-| Flag | Environment | Default | Meaning |
-|---|---|---|---|
-| `-addr` | `NETPLAY_ADDR` | `:8090` | listen address |
-| `-tls-cert`, `-tls-key` | `NETPLAY_TLS_CERT`, `NETPLAY_TLS_KEY` | – | TLS without a reverse proxy |
-| `-origins` | `NETPLAY_ORIGINS` | `*` | pages allowed to connect, e.g. `ralf1108.github.io,localhost:*` |
-| `-trust-proxy` | `NETPLAY_TRUST_PROXY=1` | off | client IP from `X-Forwarded-For` (last entry) |
-| `-max-rooms` | | 1000 | rooms at the same time |
-| `-max-members` | | 8 | members per room |
-| `-max-message` | | 16384 | largest message in bytes |
-| `-room-ttl` | | 12h | a room is closed after this time |
-| `-msg-rate` | | 600 | messages per second per member (bursts up to twice; more is dropped like lost packets) |
-| `-byte-rate` | | 65536 | bytes per second per member, counted as delivered: size times recipients |
-| `-byte-burst` | | 8388608 | reserve of bytes per member above `-byte-rate`, for one-off transfers (a save state) |
-| `-create-rate` | | 10 | new rooms per minute per address |
-| `-join-rate` | | 30 | join attempts per minute per address |
-| `-max-conns-per-ip` | | 20 | open connections per address (control sockets and Ethernet ports), 0: no limit |
-| `-conn-rate` | | 60 | new connections per minute per address |
-| `-ban-strikes` | | 20 | strikes within `-ban-window` that ban an address, 0: never ban |
-| `-ban-window` | | 10m | strikes are forgotten at this pace (20 per 10 minutes) |
-| `-ban-time` | | 10m | first ban |
-| `-ban-factor` | | 3 | every further ban of an address within a day this many times as long |
-| `-ban-max` | | 24h | longest ban |
-| `-ban` | `NETPLAY_BAN` | – | always refused: addresses or networks, e.g. `203.0.113.7,198.51.100.0/24` |
-| `-ban-exempt` | `NETPLAY_BAN_EXEMPT` | – | never limited or banned, e.g. your own network |
-| `-volume` | `NETPLAY_VOLUME` | 200MB | traffic an address may cause in `-volume-window` (bytes delivered); more bans it at once; `0`: no limit |
-| `-volume-window` | | 1h | time window of `-volume` |
-| `-lan` | `NETPLAY_LAN` | `192.168.77.0/24` | network of every room for the DHCP server (/16 to /28); `off`: no DHCP |
-| `-version` | | | print the version and exit |
+Every setting, with its default ([config.example.json](config.example.json) is the same as a file).
+Missing fields keep their default, unknown fields are an error. Durations as `"90s"`, `"10m"`,
+`"12h"` (or a number of seconds), sizes as `"64KB"`, `"200MB"` (1024-based, or a number of bytes).
 
-`GET /healthz` answers `{"ok":true,"version":…,"rooms":…,"clients":…,"banned":…}` for monitoring.
+| Field | Default | Meaning |
+|---|---|---|
+| `listen` | `":8090"` | listen address |
+| `tls.cert`, `tls.key` | `""` | certificate and key files for TLS without a reverse proxy |
+| `origins` | `["*"]` | pages allowed to connect (host patterns, e.g. `"ralf1108.github.io"`, `"localhost:*"`); `"*"`: any |
+| `trustProxy` | `false` | client IP from `X-Forwarded-For` (last entry) |
+| `rooms.max` | `1000` | rooms at the same time |
+| `rooms.maxMembers` | `8` | members per room |
+| `rooms.ttl` | `"12h"` | a room is closed after this time |
+| `messages.maxSize` | `"16KB"` | largest message; a larger one closes the connection |
+| `messages.perSecond` | `600` | messages per second per member (bursts up to twice; more is dropped like lost packets) |
+| `traffic.perSecond` | `"64KB"` | bytes per second per member, counted as delivered (size times recipients) |
+| `traffic.burst` | `"8MB"` | reserve per member above `perSecond`, for one-off transfers (a save state) |
+| `traffic.volume` | `"200MB"` | traffic an address may cause within `volumeWindow` (delivered); more bans it at once; `0`: no limit |
+| `traffic.volumeWindow` | `"1h"` | time window of `volume` |
+| `perAddress.roomsPerMinute` | `10` | new rooms per minute per address |
+| `perAddress.joinsPerMinute` | `30` | join attempts per minute per address |
+| `perAddress.connectionsPerMinute` | `60` | new connections per minute per address |
+| `perAddress.maxConnections` | `20` | open connections per address (control sockets and Ethernet ports); `0`: no limit |
+| `bans.strikes` | `20` | strikes within `bans.window` that ban an address; `0`: never ban for strikes |
+| `bans.window` | `"10m"` | strikes are forgotten at this pace |
+| `bans.time` | `"10m"` | first ban |
+| `bans.factor` | `3` | every further ban of an address within a day this many times as long |
+| `bans.max` | `"24h"` | longest ban |
+| `bans.always` | `[]` | always refused: addresses or networks, e.g. `["203.0.113.7", "198.51.100.0/24"]` |
+| `bans.exempt` | `[]` | never limited or banned, e.g. your own network |
+| `bans.log` | `"bans.jsonl"` | ban list: every ban as a JSON line, read again at the start; `""`: none |
+| `autoOff.maxBans` | `10` | more bans than this within `autoOff.window` switch the relay off; `0`: never |
+| `autoOff.window` | `"1h"` | time window of `maxBans` |
+| `autoOff.stateFile` | `"auto-off.json"` | records an auto-off, so it lasts over a restart; `""`: not kept |
+| `lan` | `"192.168.77.0/24"` | network of every room for the DHCP server (/16 to /28); `"off"`: no DHCP |
+
+`GET /healthz` answers `{"ok":true,"version":…,"rooms":…,"clients":…,"banned":…}` for monitoring;
+after an auto-off HTTP 503 with `"ok":false` and `"off":{"since":…,"reason":…}`.
 
 ### Limits and bans
 
@@ -116,35 +141,58 @@ What games really need, measured with two players (bytes delivered per player, e
 So the defaults: **64 KB/s per member** (5 times Doom with 4 players), a reserve of **8 MB** for
 one-off transfers such as a save state or an OpenTTD map, and **200 MB per hour per address**
 (5 times a Doom player; a LAN party of four Doom players behind one router stays below it). An
-address over `-volume` is banned at once. Copying files between emulated PCs is slowed down to
+address over `traffic.volume` is banned at once. Copying files between emulated PCs is slowed down to
 64 KB/s; that is intended.
 
-Per member the relay drops traffic over `-msg-rate` / `-byte-rate` (like lost packets); per
-address it limits new rooms (`-create-rate`), join attempts (`-join-rate`), new connections
-(`-conn-rate`) and open connections (`-max-conns-per-ip`). An address is an IPv4 address or an
+Per member the relay drops traffic over `messages.perSecond` / `traffic.perSecond` (like lost
+packets); per address it limits new rooms, join attempts, new connections and open connections
+(`perAddress`). An address is an IPv4 address or an
 IPv6 /64 network (one home or phone connection). Rejected connections get HTTP 429.
 
 Addresses that overdo it collect **strikes** (`guard.go`):
 
 | Strike | When |
 |---|---|
-| rate limit | a room or join attempt over `-create-rate` / `-join-rate`, a connection over `-conn-rate` or `-max-conns-per-ip` |
+| rate limit | a room or join attempt, a new or an open connection over the `perAddress` limits |
 | guessing | a wrong password, a room code that does not exist |
 | invalid | a broken handshake (nothing or garbage within 15 s), an unknown Ethernet token |
-| flooding | for every second's worth of traffic dropped over the limit (`-msg-rate` messages or `-byte-rate` bytes) |
-| volume | more than `-volume` in `-volume-window`: banned at once, without strikes |
+| flooding | for every second's worth of traffic dropped over the limit (`messages.perSecond` messages or `traffic.perSecond` bytes) |
+| volume | more than `traffic.volume` within `traffic.volumeWindow`: banned at once, without strikes |
 
-Strikes run out at `-ban-strikes` per `-ban-window` (a token bucket). More strikes than that **ban**
-the address: all its open connections are closed at once, new ones are refused for `-ban-time`,
-every further ban within a day `-ban-factor` times as long (10 min, 30 min, 90 min, 4.5 h,
-13.5 h, then `-ban-max` 24 h). A control
+Strikes run out at `bans.strikes` per `bans.window` (a token bucket). More strikes than that
+**ban** the address: all its open connections are closed at once, new ones are refused for
+`bans.time`, every further ban within a day `bans.factor` times as long (10 min, 30 min, 90 min,
+4.5 h, 13.5 h, then `bans.max` 24 h). A control
 socket of a banned address gets an error message with the end of the ban, e.g. "This address is
 blocked until 15:04 UTC (wrong passwords). Please try again later."; Ethernet ports and addresses
-that keep trying get a plain HTTP 403. Bans are logged
-(`guard: 203.0.113.7 banned for 10m0s (wrong passwords, ban 1 today), 2 connection(s) closed`) and
-kept in memory only; a restart forgets them. `-ban` blocks addresses for good, `-ban-exempt`
-never limits them (members behind one router share an address: a LAN party on its own relay can
-exempt its network).
+that keep trying get a plain HTTP 403. `bans.always` blocks addresses for good, `bans.exempt` never limits them (members behind one
+router share an address: a LAN party on its own relay can exempt its network).
+
+**Ban list.** Every ban goes to the log
+(`guard: 203.0.113.7 banned for 10m0s (wrong passwords, ban 1 today), 2 connection(s) closed`) and,
+as one JSON line, to `bans.log` (`bans.jsonl`), the list of addresses that misbehaved:
+
+```json
+{"time":"2026-11-28T17:05:12Z","event":"ban","address":"203.0.113.7","until":"2026-11-28T17:15:12Z","ban":1,"reason":"wrong passwords"}
+```
+
+At the start the relay reads the list again: bans that still run stay in force, and earlier bans
+of the last 24 hours count for the longer bans of repeat offenders. Nothing else is kept on disk.
+
+### Auto-off
+
+Normal use causes no bans at all. If more than `autoOff.maxBans` (10) addresses are banned within
+`autoOff.window` (1 hour), something is very wrong (an attack with many addresses), and the relay
+**switches itself off**: every connection is closed, every new one refused with HTTP 503, the
+ban list gets `{"event":"auto-off",…}`, the log
+`guard: AUTO-OFF: 11 bans within 1 hour. All 37 connection(s) closed, new ones refused …`, and
+`/healthz` answers 503, so monitoring notices. The state file (`auto-off.json`) keeps it off after
+a restart. To switch it on again, look at the ban list, then delete `auto-off.json` and restart, or
+restart with `-unlock`.
+
+This trades availability for safety: whoever can get more than 10 addresses banned within an hour
+can switch the relay off on purpose. Raise `maxBans`, or set it to `0`, if availability matters
+more.
 
 Normal use collects no strikes: tested with RunThemAll's multiplayer demos, PCs and console games
 (`banned: 0` afterwards, no data dropped). When a member leaves, the relay logs what it cost:
@@ -175,7 +223,7 @@ Over the limits a member's packets are dropped (the relay never blocks); a recei
 too slowly loses packets from its queue of 256.
 
 ```sh
-./netplay -addr :8091 -ban-exempt 127.0.0.0/8,::1 -msg-rate 1e9 -byte-rate 1e12 -create-rate 1e6 -join-rate 1e6 -max-rooms 100000
+./netplay -config loadtest/config.json    # :8091, no limits for this computer
 go run ./loadtest -mode game -rooms 250 -members 4 -rate 35 -size 100
 ```
 
@@ -189,7 +237,7 @@ The tests start the relay in-process and check rooms, passwords, limits, bans, p
 and DHCP. Clients that encrypt can be tested against a running relay; RunThemAll's tests
 (`npm run test:netplay` there) include a malicious relay that attacks the encryption.
 
-The version comes from the build: `go build -ldflags "-X main.Version=1.2.3"`.
+Local relay for development: `go run . -config config.dev.json`. The version comes from the build: `go build -ldflags "-X main.Version=1.2.3"`.
 
 ## Releases
 

@@ -21,7 +21,7 @@ import (
 	"github.com/coder/websocket"
 )
 
-// Config holds the limits of a relay. Every hoster can change them with flags.
+// Config holds the settings of a relay, read from config.json (config.go).
 type Config struct {
 	Addr       string
 	TLSCert    string
@@ -55,6 +55,7 @@ type Config struct {
 func DefaultConfig() Config {
 	return Config{
 		Addr:       ":8090",
+		Origins:    []string{"*"}, // any page; a public relay should name its pages
 		MaxRooms:   1000,
 		MaxMembers: 8,
 		MaxMessage: 16 * 1024,
@@ -77,6 +78,10 @@ func DefaultConfig() Config {
 			BanMax:        24 * time.Hour,
 			VolumeBytes:   200 << 20, // per address and hour: Doom with 4 players ~40 MB per player
 			VolumeWindow:  time.Hour,
+			BanLog:        "bans.jsonl",
+			AutoOffBans:   10, // normal use causes no bans at all
+			AutoOffWindow: time.Hour,
+			StateFile:     "auto-off.json",
 		},
 	}
 }
@@ -253,7 +258,13 @@ func (h *Hub) Routes() http.Handler {
 		rooms, peers := len(h.rooms), len(h.peers)
 		h.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "version": Version, "rooms": rooms, "clients": peers, "banned": h.guard.Stats()})
+		status := map[string]any{"ok": true, "version": Version, "rooms": rooms, "clients": peers, "banned": h.guard.Stats()}
+		if off := h.guard.Off(); off != nil {
+			status["ok"] = false
+			status["off"] = off // switched off by itself: monitoring sees 503
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+		_ = json.NewEncoder(w).Encode(status)
 	})
 	mux.HandleFunc("/v1", h.serveControl)
 	mux.HandleFunc("/v1/eth", h.serveEthernet)
@@ -278,6 +289,10 @@ func (h *Hub) accept(w http.ResponseWriter, r *http.Request) (*websocket.Conn, e
 // refuse answers a connection the guard did not let in. A banned page gets a readable error on
 // its control socket (as long as it does not hammer the relay), everything else a plain status.
 func (h *Hub) refuse(w http.ResponseWriter, r *http.Request, ip string, err error, control bool) {
+	if err == errOff {
+		http.Error(w, "The relay has switched itself off because of abuse. Please try again later.", http.StatusServiceUnavailable)
+		return
+	}
 	if err != errBanned {
 		http.Error(w, err.Error(), http.StatusTooManyRequests)
 		return

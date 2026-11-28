@@ -25,8 +25,10 @@ its own repository (delete this file afterwards):
 5. **Host it**, e.g. on a small VPS:
 
    ```sh
-   docker run -d --restart unless-stopped -p 127.0.0.1:8090:8090 \
-     ghcr.io/ralf1108/netplay-relay:latest -trust-proxy -origins ralf1108.github.io,localhost:*
+   docker volume create netplay-data
+   # config.json into the volume: {"origins": ["ralf1108.github.io"], "trustProxy": true}
+   docker run -d --restart unless-stopped -v netplay-data:/data -p 127.0.0.1:8090:8090 \
+     ghcr.io/ralf1108/netplay-relay:latest
    ```
 
    behind Caddy (`relay.example.org { reverse_proxy localhost:8090 }`) for `wss://`.
