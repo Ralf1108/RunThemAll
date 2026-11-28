@@ -55,7 +55,8 @@ docker run -p 8090:8090 runthemall-netplay
 ```
 
 On the web page, click **Multiplayer** at the top right, enter the relay address under *Server*
-(`wss://relay.example.org`, or `ws://localhost:8090` for a local test), a name and a room.
+(`wss://relay.example.org`, or `ws://localhost:8090` for a local test), a name and a room. Or send an invitation link
+(*Invite* while a game runs): it carries room, relay, demo and, after the `#`, the password.
 
 ### Options
 

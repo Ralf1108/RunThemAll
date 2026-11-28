@@ -190,6 +190,9 @@
         <strong id="run-title"></strong>
         <span id="run-emulator" class="emu-badge" title="Running emulator"></span>
         <span id="run-netplay" class="emu-badge np-badge" title="Netplay room" hidden></span>
+        <button type="button" id="btn-invite" class="wx-btn wx-small wx-icon" title="Copy an invitation link: whoever opens it enters this room and starts this game" hidden>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>
+          <span>Invite</span></button>
         <span class="spacer"></span>
         <button type="button" id="btn-changes" class="wx-btn wx-small wx-icon" title="Save the files the program changed or created (e.g. save games)">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 1-2z"/><path d="M8 3v5h7V3"/><rect x="7" y="13" width="10" height="8" rx="1"/></svg>
@@ -221,6 +224,11 @@
         <button type="button" id="btn-restart" class="wx-btn wx-small wx-icon wx-toggle state-off" title="Stop the program and go back to the start page">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/></svg>
           <span>Quit</span></button>
+      </div>
+      <!-- Multiplayer demo started for fewer players than are in the room now (host only, app.js). -->
+      <div id="np-restart" class="np-restart" hidden>
+        <span id="np-restart-text"></span>
+        <button type="button" id="np-restart-btn" class="wx-btn wx-small wx-primary"></button>
       </div>
       <div id="keys-panel" class="keys-panel" role="toolbar" aria-label="Virtual keyboard" hidden></div>
       <div id="screen" class="screen">
@@ -291,6 +299,7 @@
       <p id="np-safety" class="mp-safety" hidden>Safety code <strong id="np-safety-code"></strong>
         <span>Everybody in the room sees the same code. A different code means that somebody
         (e.g. the relay server) sits in between.</span></p>
+      <p id="np-wait" class="mp-wait" hidden></p>
       <h3 class="mp-sub"><span id="np-count"></span></h3>
       <ul id="np-members" class="mp-members"></ul>
       <p id="np-role" class="hint"></p>

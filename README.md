@@ -68,6 +68,11 @@ Where they come from: [demos/README.md](demos/README.md)
 - **Multiplayer** (beta): *Multiplayer* at the top right, everybody enters the same room name
   (and password). Then start the same game; the multiplayer demos connect by themselves. Several
   players on one computer: one browser window each, not tabs. Needs a relay server ([netplay/](netplay/)).
+- **Invite a friend**: in a room, *Invite* next to the game (or *Share link* in the room) copies a
+  link. Whoever opens it enters the room by itself and starts the same demo. The link contains the
+  room password (after the `#`, which browsers never send to a server), so only send it to friends.
+  Multiplayer demos count the players when they start: when somebody joins later, the host gets
+  *Restart for N players*, and everybody's game starts again together.
 
 ## Playing together and encryption
 
@@ -86,6 +91,18 @@ through a **relay server** on the internet, a bit like a post office.
   code for everybody means nobody sits in between.
 - The *?* next to "Encrypted" in the room explains it on the page. What the relay still sees: that
   somebody is in a room, when and how much is sent, not what.
+
+**Rules of the relay server** (the defaults; whoever runs a relay can change them):
+
+- at most **8 players per room**, rooms close after 12 hours;
+- per player at most 2000 messages and 1 MB per second, a message at most 16 KB; more is dropped
+  like lost network packets;
+- per internet address: 10 new rooms, 30 join attempts and 60 connections per minute, at most 20
+  connections at the same time (enough for a LAN party behind one router);
+- **bans**: whoever overdoes it collects strike points: hitting these limits, wrong passwords,
+  room codes that do not exist, broken connections, sending far too much. 20 points within
+  10 minutes block the address for 10 minutes, every further block on the same day twice as long
+  (at most 24 hours). The page then shows until when.
 
 Details for the technically minded: [netplay/README.md](netplay/README.md#encryption) (comparable to
 TLS with a pre-shared key: the room password takes the place of the certificate).

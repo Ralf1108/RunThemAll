@@ -112,12 +112,23 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      sit in between, which the safety code shows, with a link *How is this protected?*.
      In the room: room name, lock with "Encrypted" or "Encrypted (room name)" (tooltip explains) and
      a *?* button, the safety code (12 digits, the same for everybody when nobody sits in between),
-     *Share link* (`?room=…&relay=…`,
-     Web Share API or clipboard), *Leave room*, and the members with host/you and what they run:
+     *Share link*, *Leave room*, and the members with host/you and what they run:
      every page sends `{lobby: 'status', activity: {title, system, net}}` to the room when it starts
      a program and when members change, so the list shows who is on the network in an emulator
      (e.g. "SkiFree · IP 192.168.78.2"). The button turns green and shows room and number of members.
      Quitting a program reloads the page; the tab enters the room again by itself (sessionStorage).
+     **Invitation link** (*Share link* in the room, *Invite* next to the room badge while a program
+     runs; Web Share API on touch devices, else clipboard): `?room=NAME&relay=URL[&demo=ID]#pw=PASSWORD`
+     (`js/lobby.js` `inviteLink`). The demo is the one running; the password sits in the fragment,
+     which browsers never send to a server. Opening the link is the click that enters the room: the
+     page removes the parameters from the address bar (no repeat after a reload), enters the room
+     with the stored name and starts the demo. **Restart for N players**: multiplayer demos count the
+     players at their start; when the room has more (or fewer) players than that, the host sees a bar
+     above the picture with this button. It sends `{lobby: 'restart', demo, round, players}` and
+     reloads; every other member reloads too (or starts from the start page). As reloading means
+     leaving and entering the room, the host may change on the way: the page that is host once
+     `players` members are back starts first (its game runs the IPX server), the others when the host's
+     status shows the same `round` (`app.js` `startRound`, at most 45 s of waiting, shown in the room).
      Demos with `netplay` in demos.json (Doom, Heretic, Duke Nukem 3D) start their network setup in a room
      with 2+ players (e.g. `IPXSETUP.EXE -nodes <players> -deathmatch`). While in a
      room, DOS programs start with IPX over the relay: the host with `startIpxServer`, guests with
@@ -324,8 +335,13 @@ with a pre-shared key and ECDHE, with the room password in place of a certificat
 - **Limits.** Without a password a relay that guesses the room name can sit in between actively
   (shown by the safety code). A weak password can be guessed offline from the check value. All
   members can read everything. The relay can drop or delay data.
-- **Relay protection.** Rate limits per player and address, connection limits, strikes for
-  guessing and flooding, temporary bans (`netplay/guard.go`, see netplay/README.md).
+- **Relay rules** (defaults, all flags of the relay): 8 players per room, 1000 rooms, a room closes
+  after 12 h; per player 2000 messages/s and 1 MiB/s, messages up to 16 KB (more is dropped); per
+  address (IPv4, IPv6 /64) 10 new rooms, 30 joins and 60 connections per minute, 20 open
+  connections; strikes for limits hit, wrong passwords, unknown rooms, broken handshakes, unknown
+  Ethernet tokens and flooding; 20 strikes in 10 minutes ban the address for 10 minutes (doubled
+  per further ban within a day, at most 24 h), open connections are closed, the page shows the end
+  of the ban (`netplay/guard.go`, see netplay/README.md).
 - **Tests.** `npm run test:netplay` against a running relay: `tests/netplay/encryption.test.mjs`
   (names, order, safety codes, forward secrecy, replays, relay sees no plain text, PCs) and
   `tests/netplay/mitm.test.mjs` with a malicious relay (`tests/netplay/mitm-relay.mjs`) that swaps
@@ -370,6 +386,7 @@ with a pre-shared key and ECDHE, with the room password in place of a certificat
 | Arrow keys, space, page down while a program runs | page does not scroll, the emulator still gets the keys |
 | Carousel: drag with the mouse, scroll bar, arrow buttons | scrolls and snaps; a drag never opens a platform |
 | Platform tile → demo list → demo info → *Start* (1440 and 400 px wide) | list and info open below, clicking the tile again closes both |
+| Invitation link with Doom running: guest opens it | guest enters the room with the password from the link and starts Doom for 2 players; host gets *Restart for 2 players*; after it both play deathmatch (the host changed on the way) |
 | Multiplayer room, three browsers (local relay) | same room for any case of the name, names and "SkiFree · IP 192.168.78.2" in the list, rejoin after reload, "Wrong password." |
 | Doom and Heretic (shareware), two browser windows in one room | deathmatch over IPX; two tabs do not work (a hidden tab stops) |
 | Duke Nukem 3D (shareware), two browsers | COMMIT connects; the "master" picks *New Game*, both in E1L1 |

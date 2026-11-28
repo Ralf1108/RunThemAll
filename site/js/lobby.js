@@ -33,6 +33,63 @@ const activities = new Map();
 let ownActivity = null;
 let render = () => {};
 let withPassword = false;
+/** Password of the room (for the invitation link; it travels after the #, never to a server). */
+let roomPassword = '';
+/** Demo this page runs (id from demos.json), for the invitation link. */
+let ownDemo = '';
+/** Hooks of app.js: start a demo from an invitation, restart a demo when the host restarted it. */
+let hooks = { startDemo: () => {}, restartDemo: () => {} };
+
+/**
+ * The invitation link: room and relay as parameters, the running demo too; the password after
+ * the # (browsers never send that part to a server). Opening it enters the room by itself and
+ * starts the same demo.
+ */
+export function inviteLink() {
+  const url = new URL(location.pathname, location.origin);
+  url.searchParams.set('room', client.room);
+  url.searchParams.set('relay', client.relay);
+  if (ownDemo) url.searchParams.set('demo', ownDemo);
+  if (roomPassword) url.hash = new URLSearchParams({ pw: roomPassword }).toString();
+  return url.href;
+}
+
+/** Shares the invitation link (share sheet on phones) or copies it; shows "Link copied" on the button. */
+export async function shareInvite(button) {
+  const href = inviteLink();
+  const text = ownDemo ? `Play ${ownActivity?.title ?? 'a game'} with me on RunThemAll (room ${client.room})` : `Join my room ${client.room} on RunThemAll`;
+  try {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'RunThemAll', text, url: href });
+    else {
+      await navigator.clipboard.writeText(href);
+      const label = button.querySelector('span') ?? button;
+      const before = label.textContent;
+      label.textContent = 'Link copied';
+      setTimeout(() => { label.textContent = before; }, 2000);
+    }
+  } catch { /* cancelled */ }
+}
+
+/**
+ * The host starts a multiplayer demo again for everybody in the room (round: random ID of this
+ * start, players: how many it is for). Everybody reloads or starts it; see app.js startRound().
+ */
+export function announceRestart(demo, round, players) {
+  if (client.connected && client.isHost) client.sendMessage(0, { lobby: 'restart', demo, round, players });
+}
+
+/** A line in the room panel (e.g. "Waiting for the others …"); '' hides it. Opens the panel. */
+export function lobbyNote(text) {
+  const note = document.getElementById('np-wait');
+  note.textContent = text;
+  note.hidden = !text;
+  if (text && document.getElementById('multiplayer').hidden) document.getElementById('btn-multiplayer').click();
+}
+
+/** The round of the demo the host runs now ('' when none), from its status messages. */
+export function hostRound() {
+  return (client.isHost ? ownActivity : activities.get(client.host))?.round ?? '';
+}
 
 /**
  * What a DOS start needs to join the network, or null when not in a room.
@@ -71,10 +128,11 @@ export function netplayStatus() {
 
 /**
  * Tells the room what this page runs now (null: nothing).
- * @param {{title:string, system:string, kind:'dos'|'pc'|'windows'|'console'}|null} what
+ * @param {{title:string, system:string, kind:'dos'|'pc'|'windows'|'console', demo?:string, round?:string}|null} what
  */
 export function setActivity(what) {
-  ownActivity = what && { title: what.title, system: what.system, net: networkText(what.kind) };
+  ownActivity = what && { title: what.title, system: what.system, net: networkText(what.kind), round: what.round ?? '' };
+  ownDemo = what?.demo ?? '';
   sendActivity(0);
   render();
 }
@@ -93,8 +151,14 @@ function sendActivity(to) {
   if (client.connected) client.sendMessage(to, { lobby: 'status', activity: ownActivity });
 }
 
-/** @param {(id:string)=>HTMLElement} $ */
-export function initLobby($) {
+/**
+ * @param {(id:string)=>HTMLElement} $
+ * @param {{startDemo:(id:string)=>void, restartDemo:(r:{demo:string, round:string, players:number})=>void}} appHooks
+ * @returns {Promise<void>} settles once the page has entered its room again (after a reload or
+ *   from an invitation link) or knows it will not: a restart waits for it before it starts.
+ */
+export function initLobby($, appHooks) {
+  hooks = appHooks;
   const panel = $('multiplayer');
   const button = $('btn-multiplayer');
   const relay = $('np-relay');
@@ -130,12 +194,22 @@ export function initLobby($) {
   $('mp-help-close').addEventListener('click', () => $('mp-help').close());
   $('mp-close').addEventListener('click', () => open(false));
 
-  // A shared link: ?room=NAME (and &relay=...) opens the panel with the room filled in.
+  // An invitation link: ?room=NAME&relay=URL[&demo=ID]#pw=PASSWORD. Opening it is the click that
+  // enters the room (below); the parameters leave the address bar at once, so a reload or
+  // quitting the game does not start anything again.
   const params = new URLSearchParams(location.search);
-  if (params.get('room')) {
-    $('np-code').value = params.get('room');
+  const invite = params.get('room') ? {
+    room: params.get('room'),
+    relay: params.get('relay') || relay.value,
+    demo: params.get('demo') ?? '',
+    password: new URLSearchParams(location.hash.slice(1)).get('pw') ?? '',
+  } : null;
+  if (invite) {
+    history.replaceState(null, '', location.pathname);
+    $('np-code').value = invite.room;
+    $('np-password').value = invite.password;
+    relay.value = invite.relay;
     checkName();
-    if (params.get('relay')) relay.value = params.get('relay');
     open(true);
   }
 
@@ -185,12 +259,17 @@ export function initLobby($) {
   });
   client.addEventListener('message', (e) => {
     const { from, data } = e.detail;
+    if (data?.lobby === 'restart' && from === client.host && typeof data.demo === 'string') {
+      hooks.restartDemo({ demo: data.demo, round: String(data.round ?? '').slice(0, 16), players: Number(data.players) || 2 });
+      return;
+    }
     if (data?.lobby !== 'status') return;
     if (data.activity && typeof data.activity === 'object') {
       activities.set(from, {
         title: String(data.activity.title ?? '').slice(0, 80),
         system: String(data.activity.system ?? '').slice(0, 40),
         net: String(data.activity.net ?? '').slice(0, 40),
+        round: String(data.activity.round ?? '').slice(0, 16),
       });
     } else activities.delete(from);
     render();
@@ -219,6 +298,7 @@ export function initLobby($) {
       await client.open(relayUrl, { type: 'enter', room: roomId, password: check, name: 'Player' },
         { cipher, pairSalt, room: cleanRoomName(room), name: who || 'Player' });
       withPassword = !!password;
+      roomPassword = password;
       sessionStorage.setItem(REJOIN_KEY, JSON.stringify({ relayUrl, room, password, who }));
       render();
       return true;
@@ -249,31 +329,24 @@ export function initLobby($) {
     client.close();
     render();
   });
-  $('np-share').addEventListener('click', async () => {
-    const url = new URL(location.href);
-    url.search = '';
-    url.searchParams.set('room', client.room);
-    url.searchParams.set('relay', client.relay);
-    const text = `Join my room ${client.room} on RunThemAll`;
-    try {
-      if (navigator.share) await navigator.share({ title: 'RunThemAll', text, url: url.href });
-      else {
-        await navigator.clipboard.writeText(url.href);
-        $('np-share').textContent = 'Link copied';
-        setTimeout(() => { $('np-share').textContent = 'Share link'; }, 2000);
-      }
-    } catch { /* cancelled */ }
-  });
+  $('np-share').addEventListener('click', () => shareInvite($('np-share')));
 
-  // Back on the start page after quitting a program (the page reloads): enter the room again.
-  try {
-    const again = JSON.parse(sessionStorage.getItem(REJOIN_KEY) ?? 'null');
-    if (again && !params.get('room')) {
-      $('np-code').value = again.room;
-      enter(again);
-    }
-  } catch { /* nothing stored */ }
   render();
+  // Invitation: enter the room and start the demo of the link. Otherwise, back on the page after
+  // quitting a program or a restart (the page reloads): enter the room of this tab again.
+  if (invite) {
+    const who = name.value.trim();
+    return enter({ relayUrl: invite.relay, room: invite.room, password: invite.password, who }).then((ok) => {
+      if (!ok) return;
+      localStorage.setItem(RELAY_KEY, invite.relay);
+      if (invite.demo) hooks.startDemo(invite.demo);
+    });
+  }
+  let again = null;
+  try { again = JSON.parse(sessionStorage.getItem(REJOIN_KEY) ?? 'null'); } catch { /* nothing stored */ }
+  if (!again) return Promise.resolve();
+  $('np-code').value = again.room;
+  return enter(again).then(() => {});
 }
 
 /** One line of the member list: name, host/you, and what the member runs on the network. */

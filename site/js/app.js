@@ -3,7 +3,7 @@ import { fromDataTransfer, fromDirectoryHandle, fromFileList, fromStoredFiles, f
 import { clearRestart, saveRestart, takeRestart } from './restart.js';
 import { KEY_BY_ID, VIRTUAL_KEYS } from './keys.js';
 import { createGamepad, loadMapping, PAD_BUTTONS, saveMapping } from './gamepad.js';
-import { client as netplayClient, initLobby, netplayForConsole, netplayForDos, netplayForPc, netplayForWindows, netplayStatus, setActivity } from './lobby.js';
+import { announceRestart, client as netplayClient, hostRound, initLobby, lobbyNote, netplayForConsole, netplayForDos, netplayForPc, netplayForWindows, netplayStatus, setActivity, shareInvite } from './lobby.js';
 import { fetchWithProgress } from './runner.js';
 import { WindowsRunner, canUseThreads, clearPersistentStorage } from './emulator.js';
 import { DosRunner } from './dos.js';
@@ -35,6 +35,10 @@ let emulator = null;
 let chosenBios = [];
 /** The demo that was opened, or null for the user's own files. */
 let currentDemo = null;
+/** Players a multiplayer demo was started for (its network setup counts them at the start), 0: none. */
+let demoPlayers = 0;
+/** Round of a multiplayer demo started again for the whole room (see startRound), '' otherwise. */
+let currentRound = '';
 /** What is running, for problem reports: { program, opts, crash }. */
 let runInfo = null;
 
@@ -430,10 +434,12 @@ async function start(overrides = {}) {
   else if (emulator instanceof WindowsRunner) emulator.netplay = netplayForWindows();
   $('run-netplay').hidden = !emulator.netplay;
   $('run-netplay').textContent = netplayStatus();
+  $('btn-invite').hidden = !emulator.netplay;
+  updateRestartHint();
   if (emulator.netplay) {
     log(`Netplay: ${netplayStatus()}`, false);
     const kind = emulator instanceof DosRunner ? 'dos' : emulator instanceof V86Runner ? 'pc' : emulator instanceof WindowsRunner ? 'windows' : 'console';
-    setActivity({ title: currentDemo?.title ?? program.path.split('/').pop(), system: what, kind });
+    setActivity({ title: currentDemo?.title ?? program.path.split('/').pop(), system: what, kind, demo: currentDemo?.id, round: currentRound });
   }
   // Touch gamepad: DOS games for now; shown at once on touch screens.
   const padFits = runningKind(program, opts) === 'dos';
@@ -599,13 +605,13 @@ function runningKind(program, opts) {
 }
 
 /** Restarts the running program with other options: keeps the files for one reload, then reloads. */
-async function restartWith(options) {
+async function restartWith(options, { round = null } = {}) {
   const { program, opts } = runInfo;
   const { biosFiles, ...rest } = { ...opts, ...options };
   try {
     if (currentDemo) {
       for (const [key, value] of Object.entries(options)) storeDemoOption(currentDemo, key, value);
-      await saveRestart({ demoId: currentDemo.id, program: program.path, options: {} });
+      await saveRestart({ demoId: currentDemo.id, program: program.path, options: {}, round });
     } else {
       const files = [];
       // Plain bytes, not Blobs: some browsers (e.g. Brave) cannot read Blobs from IndexedDB after a reload.
@@ -1012,6 +1018,7 @@ function demoStart(demo) {
   const options = demoOptions(demo);
   const np = demo.netplay;
   const players = netplayClient.connected ? netplayClient.members.length : 0;
+  demoPlayers = np && players >= 2 ? players : 0;
   if (!np || players < 2) return { program: demo.start, options };
   const fill = (s) => s.replaceAll('{players}', String(players));
   return {
@@ -1342,13 +1349,65 @@ const demoList = fetch('demos/demos.json')
   })
   .catch(() => []);
 
-// Netplay lobby (js/lobby.js).
-initLobby($);
+// Netplay lobby (js/lobby.js). An invitation link starts its demo once the page is in the room;
+// when the host restarts a multiplayer demo for more players, the others restart it as well.
+const lobbyReady = initLobby($, {
+  startDemo: async (id) => {
+    const demo = (await demoList).find((d) => d.id === id);
+    if (demo && !emulator) launchDemo(demo);
+  },
+  restartDemo: (r) => {
+    if (emulator) restartWith({}, { round: r }); // reload, then startRound
+    else startRound(r);
+  },
+});
 
-// After "Options → Restart": start the same program again with the new settings.
+/**
+ * Starts a multiplayer demo again for the whole room. Everybody reloads (or starts from the start
+ * page). Reloading means leaving and entering the room, so the host may change on the way: the
+ * page that is host once the room is full again starts first (its game runs the IPX server),
+ * the others when the host's status shows this round.
+ * @param {{demo:string, round:string, players:number}} r
+ */
+async function startRound(r) {
+  const demo = (await demoList).find((d) => d.id === r.demo);
+  if (!demo) return;
+  const until = Date.now() + 45000;
+  lobbyNote(`${demo.title} starts again for ${r.players} players: waiting for the others …`);
+  const ready = () => (netplayClient.isHost ? netplayClient.members.length >= r.players : hostRound() === r.round);
+  while (Date.now() < until && !(netplayClient.connected && ready())) await new Promise((t) => setTimeout(t, 300));
+  if (!netplayClient.isHost) await new Promise((t) => setTimeout(t, 1500)); // the host's game first
+  lobbyNote('');
+  currentRound = r.round;
+  launchDemo(demo);
+}
+
+// Multiplayer demos count the players when they start (e.g. "IPXSETUP -nodes 2"). When the room
+// grows or shrinks while one runs, the host gets a button to start it again for everybody.
+function updateRestartHint() {
+  const n = netplayClient.connected ? netplayClient.members.length : 0;
+  const show = Boolean(emulator && currentDemo?.netplay && netplayClient.isHost && n >= 2 && n !== demoPlayers);
+  $('np-restart').hidden = !show;
+  if (show) {
+    $('np-restart-text').textContent = `${n} players are in the room now, ${currentDemo.title} was started for ${demoPlayers || 1}.`;
+    $('np-restart-btn').textContent = `Restart for ${n} players`;
+  }
+}
+netplayClient.addEventListener('members', updateRestartHint);
+$('np-restart-btn').addEventListener('click', () => {
+  const r = { demo: currentDemo.id, round: Math.random().toString(36).slice(2, 10), players: netplayClient.members.length };
+  announceRestart(r.demo, r.round, r.players);
+  restartWith({}, { round: r });
+});
+$('btn-invite').addEventListener('click', () => shareInvite($('btn-invite')));
+
+// After "Options → Restart": start the same program again with the new settings. A demo in a
+// multiplayer room waits until the page is back in the room.
 takeRestart().then(async (plan) => {
   if (!plan) return;
   if (plan.demoId) {
+    await lobbyReady;
+    if (plan.round) { startRound(plan.round); return; }
     const demo = (await demoList).find((d) => d.id === plan.demoId);
     if (demo) launchDemo(demo);
     return;
