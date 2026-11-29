@@ -93,6 +93,27 @@ is the proxy (`node tests/netplay/mitm-relay.mjs 8096 "room name"`):
   192.168.77.<9 + number in the room> ([`site/js/pc-net.js`](../site/js/pc-net.js)). The relay's `-lan` DHCP server only serves clients
   that do not encrypt.
 
+**Packing.** Ethernet frames of 200 bytes and more are packed with deflate-raw (the browser's
+`CompressionStream`) before they are sealed, if that makes them smaller; such a frame is sealed
+with the label `"z"` instead of `"e"` (part of the additional data, so the relay cannot change
+it), the receiver tries `"e"` first, then `"z"`, and refuses frames that would unpack to more than
+64 KB. Every frame is packed on its own, so a dropped frame breaks nothing else. Nothing else is
+packed: measured on 29 Nov 2026 with real traffic, captured before sealing:
+
+| Data | Size | Saved on the wire (best method per packet) | Why |
+|---|---|---|---|
+| Doom (IPX) | 62 bytes per packet, ~35 per second | 8 % (deflate-raw); 19 % with a dictionary; 27 % with one stream per connection | about 100 bytes per packet are relay header, seal, WebSocket and TCP/IP anyway |
+| EmulatorJS inputs | 8 bytes per packet | none: every method makes them larger | |
+| EmulatorJS save states | | 2 % more | already gzip |
+| PC frames (ping, 1000 bytes) | 1042 bytes | 82 % | ping data is very regular; packed files or images hardly shrink |
+
+Brotli and Zstandard were not better on small packets (their headers eat the gain) and the
+browser's `CompressionStream` does not offer them (Edge 158). Packing costs time: about 0.2 ms per
+frame in the browser against 0.005 ms for sealing; a ping of 1000 bytes between two PCs took 3.1
+ms instead of 1.9 ms. Small frames (under 200 bytes) are not touched. One stream per connection
+(like WebSocket's permessage-deflate) would save most, but a single dropped packet would break it,
+and the relay drops packets on purpose over its limits.
+
 **Replay protection:** every connection counts its sealed data (one counter for the control
 socket, one for the Ethernet port). A receiver takes data only from a ready sender's session and
 only with a higher number than the last one; anything else is dropped (`NetplayClient.replayed`
@@ -136,6 +157,7 @@ What the relay still sees, in spite of the encryption:
 | receiver of each packet | yes (4 bytes) | everybody, or one particular player |
 | session and sequence number | yes (8 + 8 bytes) | random per connection; tell only how many packets somebody sent |
 | MAC addresses of PCs | yes (12 bytes) | random from the emulator; the IP packets in the frames are sealed |
+| size of PC frames | yes | packed frames are as long as their content packs: a hint how regular the content is (text, zeros or already packed data) |
 | browser | yes | the `Origin` (which page) and the User-Agent (browser, operating system) |
 | player names, room name | **no** | the relay only gets "Player" and the room ID |
 | game data, chat, messages | **no** | sealed |

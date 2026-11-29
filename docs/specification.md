@@ -329,7 +329,8 @@ with a pre-shared key and ECDHE, with the room password in place of a certificat
   fresh session) and only with a higher number than before.
 - **PCs (v86).** The frames go through `pc-net.js`: MAC addresses and the sender's session stay
   readable (the relay switches by MAC), the rest is sealed; DHCP and ARP for 192.168.77.1 are
-  answered in the browser (192.168.77.<9 + number in the room>).
+  answered in the browser (192.168.77.<9 + number in the room>). Frames of 200 bytes and more are
+  packed with deflate-raw before sealing when that makes them smaller (label "z" instead of "e").
 - **For everybody.** The *?* in the room and *How is this protected?* at the password open a
   dialog in plain words: the relay as a post office that passes on locked boxes, the browser locks
   everything before sending, new keys every time, what a password changes, how to compare the

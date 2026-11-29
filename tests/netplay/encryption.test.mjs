@@ -139,6 +139,21 @@ const n = eb.inbox.length;
 for (const f of frames.slice()) lb.ws.onmessage({ data: f });
 await sleep(300);
 ok(n === 2 && eb.inbox.length === 2, `replayed Ethernet frame dropped (${eb.inbox.length})`);
+// Large frames are packed (label "z"), small ones and incompressible ones are not.
+const big = new Uint8Array(14 + 1000);
+big.set([...macB, ...macA, 0x08, 0x00]);
+big.set(new TextEncoder().encode('ping '.repeat(200)), 14);
+const noise = big.slice(); crypto.getRandomValues(noise.subarray(14));
+const onWire = [];
+{ const orig = lb.ws.onmessage; lb.ws.onmessage = (e) => { onWire.push(e.data.byteLength); orig(e); }; }
+ea.out(big); ea.out(noise); ea.out(frame);
+await sleep(500);
+const last3 = eb.inbox.slice(-3);
+ok(last3.length === 3 && Buffer.from(last3[0]).equals(Buffer.from(big)) && Buffer.from(last3[1]).equals(Buffer.from(noise)) && Buffer.from(last3[2]).equals(Buffer.from(frame)),
+  'packed, incompressible and small frame arrive whole and in order');
+ok(la.packed === 1 && onWire[0] < 100 && onWire[1] > 1000, `only the compressible frame is packed (on the wire ${onWire.join(' / ')} bytes, saved ${la.saved})`);
+const { pack, unpack } = await import(root + 'pc-net.js');
+ok(await unpack(await pack(new Uint8Array(200000))).then(() => false, () => true), 'a packed frame that unpacks to more than 64 KB is refused');
 la.close(); lb.close();
 for (const x of [A, B, C, D]) x.c.close();
 await sleep(500);
