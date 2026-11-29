@@ -16,6 +16,7 @@ import (
 	"net/netip"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -41,9 +42,25 @@ type Config struct {
 	BytePerSec float64
 	ByteBurst  float64
 
-	// Per IP address: rooms created and join attempts per minute.
-	CreatePerMin float64
-	JoinPerMin   float64
+	// Per IP address: rooms created and join attempts per minute, rooms open at the same time
+	// (created by the address and not closed yet; 0: no limit).
+	CreatePerMin  float64
+	JoinPerMin    float64
+	MaxRoomsPerIP int
+	// Connections of an address that are not in a room yet (solving the proof of work): without
+	// this limit a few addresses could fill connections.max with idle connections. 0: no limit.
+	MaxWaitingPerIP int
+
+	// A connection must be in a room within JoinTimeout. QueueBytes: data waiting for a slow
+	// receiver, per connection; more is dropped like lost packets (0: only the 256 message queue).
+	JoinTimeout time.Duration
+	QueueBytes  int64
+
+	// Proof of work before creating or entering a room: the browser has to find a number whose
+	// SHA-256 hash with the relay's challenge starts with PowBits zero bits (about 2^PowBits
+	// hashes; 18: about a second). It costs a player a second, a bot that opens thousands of
+	// rooms hours. 0: off.
+	PowBits int
 
 	// Network of every room for the DHCP server (PCs with a network card); invalid: no DHCP.
 	LAN netip.Prefix
@@ -62,13 +79,19 @@ func DefaultConfig() Config {
 		RoomTTL:    12 * time.Hour,
 		// Measured (2 players, bytes delivered per player): Doom and Heretic 3.3 KB/s, NES lockstep
 		// 1.5 KB/s, Duke Nukem 3D 0.8 KB/s. Doom with 4 players: ~10 KB/s per player.
-		MsgPerSec:    600,
-		BytePerSec:   64 << 10,
-		ByteBurst:    8 << 20,
-		CreatePerMin: 10,
-		JoinPerMin:   30,
-		LAN:          netip.MustParsePrefix("192.168.77.0/24"),
+		MsgPerSec:       600,
+		BytePerSec:      64 << 10,
+		ByteBurst:       8 << 20,
+		CreatePerMin:    10,
+		JoinPerMin:      30,
+		MaxRoomsPerIP:   20,
+		MaxWaitingPerIP: 10, // a LAN party of 8 entering at the same moment
+		JoinTimeout:     time.Minute,
+		QueueBytes:      1 << 20, // save states go in windows of ~400 KB (ejs-netplay.js)
+		PowBits:         18,
+		LAN:             netip.MustParsePrefix("192.168.77.0/24"),
 		Guard: GuardConfig{
+			MaxConns:      2000,
 			MaxConnsPerIP: 20, // a LAN party of 8 behind one router: control socket + Ethernet port each
 			ConnPerMin:    60,
 			BanStrikes:    20,
@@ -81,7 +104,9 @@ func DefaultConfig() Config {
 			BanLog:        "bans.jsonl",
 			AutoOffBans:   10, // normal use causes no bans at all
 			AutoOffWindow: time.Hour,
+			AutoOffSoft:   true, // running rooms go on, nobody new gets in
 			StateFile:     "auto-off.json",
+			BanKeep:       24 * time.Hour,
 		},
 	}
 }
@@ -96,6 +121,8 @@ type Hub struct {
 	creates *IPLimiter
 	joins   *IPLimiter
 	guard   *Guard
+	owned   map[string]int // open rooms per address (ipKey of the creator)
+	waiting map[string]int // connections per address that are not in a room yet
 
 	proxyWarning sync.Once
 }
@@ -109,6 +136,8 @@ func NewHub(cfg Config) *Hub {
 		creates: NewIPLimiter(cfg.CreatePerMin/60, cfg.CreatePerMin),
 		joins:   NewIPLimiter(cfg.JoinPerMin/60, cfg.JoinPerMin),
 		guard:   NewGuard(cfg.Guard),
+		owned:   map[string]int{},
+		waiting: map[string]int{},
 	}
 }
 
@@ -119,6 +148,7 @@ type Room struct {
 	salt    []byte
 	pwHash  []byte // nil: no password
 	created time.Time
+	owner   string // ipKey of the address that created it ("" for exempt addresses)
 
 	mu      sync.Mutex
 	members map[uint32]*Client
@@ -141,7 +171,8 @@ type Client struct {
 	done  chan struct{}
 	once  sync.Once
 
-	ip       string // for the guard
+	ip       string       // for the guard
+	queued   atomic.Int64 // bytes waiting in out, see Config.QueueBytes
 	traffic  traffic
 	overMu   sync.Mutex
 	overMsgs float64 // dropped over the limit since the last strike
@@ -215,6 +246,7 @@ type ctrlIn struct {
 	Room     string          `json:"room,omitempty"`
 	Password string          `json:"password,omitempty"`
 	Name     string          `json:"name,omitempty"`
+	Pow      uint64          `json:"pow,omitempty"` // proof of work for create and enter
 	To       uint32          `json:"to,omitempty"`
 	Data     json.RawMessage `json:"data,omitempty"`
 }
@@ -239,6 +271,9 @@ type ctrlOut struct {
 	Code    string          `json:"code,omitempty"`
 	Message string          `json:"message,omitempty"`
 	Version string          `json:"version,omitempty"`
+
+	Challenge string `json:"challenge,omitempty"` // welcome: proof of work
+	Bits      int    `json:"bits,omitempty"`
 }
 
 // --- HTTP ---------------------------------------------------------------------
@@ -258,7 +293,8 @@ func (h *Hub) Routes() http.Handler {
 		rooms, peers := len(h.rooms), len(h.peers)
 		h.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		status := map[string]any{"ok": true, "version": Version, "rooms": rooms, "clients": peers, "banned": h.guard.Stats()}
+		banned, conns := h.guard.Stats()
+		status := map[string]any{"ok": true, "version": Version, "rooms": rooms, "clients": peers, "connections": conns, "banned": banned}
 		if off := h.guard.Off(); off != nil {
 			status["ok"] = false
 			status["off"] = off // switched off by itself: monitoring sees 503
@@ -289,8 +325,16 @@ func (h *Hub) accept(w http.ResponseWriter, r *http.Request) (*websocket.Conn, e
 // refuse answers a connection the guard did not let in. A banned page gets a readable error on
 // its control socket (as long as it does not hammer the relay), everything else a plain status.
 func (h *Hub) refuse(w http.ResponseWriter, r *http.Request, ip string, err error, control bool) {
-	if err == errOff {
-		http.Error(w, "The relay has switched itself off because of abuse. Please try again later.", http.StatusServiceUnavailable)
+	switch err {
+	case errOff:
+		text := "The relay has switched itself off because of abuse. Please try again later."
+		if h.cfg.Guard.AutoOffSoft {
+			text = "The relay takes no new players at the moment because of abuse (running games go on). Please try again later."
+		}
+		http.Error(w, text, http.StatusServiceUnavailable)
+		return
+	case errBusy:
+		http.Error(w, "The relay is full, please try again later.", http.StatusServiceUnavailable)
 		return
 	}
 	if err != errBanned {
@@ -330,7 +374,7 @@ func (h *Hub) clientIP(r *http.Request) string {
 		}
 	} else if r.Header.Get("X-Forwarded-For") != "" {
 		h.proxyWarning.Do(func() {
-			log.Print("warning: requests come through a reverse proxy, but -trust-proxy is off: all players count as one address for limits and bans")
+			log.Print("warning: requests come through a reverse proxy, but trustProxy is off: all players count as one address for limits and bans")
 		})
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
@@ -346,12 +390,19 @@ func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 	ip := h.clientIP(r)
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	release, err := h.guard.Admit(ip, cancel)
+	release, err := h.guard.Admit(ip, cancel, false)
 	if err != nil {
 		h.refuse(w, r, ip, err, true)
 		return
 	}
 	defer release()
+	joined, ok := h.wait(ip)
+	if !ok {
+		h.guard.Strike(ip, "too many waiting connections")
+		http.Error(w, "too many connections from this address that are not in a room", http.StatusTooManyRequests)
+		return
+	}
+	defer joined()
 	conn, err := h.accept(w, r)
 	if err != nil {
 		return
@@ -369,11 +420,20 @@ func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 	}
 	go c.writeLoop(ctx, conn)
 
-	// Handshake.
-	hello, err := readJSON(ctx, conn, 15*time.Second)
+	// Handshake: the relay speaks first (version, proof of work challenge), then the client
+	// creates or joins a room, within JoinTimeout.
+	challenge := make([]byte, 16)
+	_, _ = rand.Read(challenge)
+	c.sendJSON(ctrlOut{Type: "welcome", Version: Version, Challenge: hex.EncodeToString(challenge), Bits: h.cfg.PowBits})
+	hello, err := readJSON(ctx, conn, h.cfg.JoinTimeout)
 	if err != nil {
 		h.guard.Strike(ip, "broken handshake")
 		conn.Close(websocket.StatusPolicyViolation, "expected create or join")
+		return
+	}
+	if (hello.Type == "create" || hello.Type == "enter") && !powOK(challenge, hello.Pow, h.cfg.PowBits) {
+		h.guard.Strike(ip, "missing proof of work")
+		c.fail(conn, "proof-of-work", "Missing proof of work: please reload the page.")
 		return
 	}
 	c.name = cleanName(hello.Name)
@@ -385,7 +445,7 @@ func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 			c.fail(conn, "rate-limited", "Too many rooms created, please wait a minute.")
 			return
 		}
-		room, err = h.createRoom(hello.Password)
+		room, err = h.createRoom(hello.Password, ip)
 	case "join":
 		if !h.joins.Allow(ipKey(ip)) {
 			h.guard.Strike(ip, "rate limit (joins)")
@@ -399,7 +459,7 @@ func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 			c.fail(conn, "rate-limited", "Too many attempts, please wait a minute.")
 			return
 		}
-		room, err = h.enterRoom(hello.Room, hello.Password, func() bool { return h.creates.Allow(ipKey(ip)) })
+		room, err = h.enterRoom(hello.Room, hello.Password, ip, func() bool { return h.creates.Allow(ipKey(ip)) })
 	default:
 		err = errProtocol
 	}
@@ -411,6 +471,8 @@ func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 			h.guard.Strike(ip, "unknown rooms")
 		case errProtocol, errNoName:
 			h.guard.Strike(ip, "invalid requests")
+		case errOwnRooms:
+			h.guard.Strike(ip, "too many open rooms")
 		}
 		c.fail(conn, errCode(err), err.Error())
 		return
@@ -420,6 +482,7 @@ func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer h.removeMember(c)
+	joined()
 
 	room.mu.Lock()
 	host := room.order[0]
@@ -457,6 +520,31 @@ func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 			c.admit(len(data), 0)
 		}
 	}
+}
+
+// wait counts a connection of the address that is not in a room yet (MaxWaitingPerIP); the
+// returned function ends that (it may be called more than once).
+func (h *Hub) wait(ip string) (done func(), ok bool) {
+	if h.cfg.MaxWaitingPerIP <= 0 || h.guard.exempt(ip) {
+		return func() {}, true
+	}
+	key := ipKey(ip)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.waiting[key] >= h.cfg.MaxWaitingPerIP {
+		return nil, false
+	}
+	h.waiting[key]++
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			h.mu.Lock()
+			if h.waiting[key]--; h.waiting[key] <= 0 {
+				delete(h.waiting, key)
+			}
+			h.mu.Unlock()
+		})
+	}, true
 }
 
 // recipients: how many members get data from peer `from` sent to `to` (0: everybody else).
@@ -530,11 +618,18 @@ func (c *Client) forwardJSON(to uint32, data json.RawMessage) {
 	}
 }
 
-// push never blocks: a client that does not read fast enough loses packets (like UDP).
+// push never blocks: a client that does not read fast enough loses packets (like UDP), also
+// when more than QueueBytes wait for it.
 func (c *Client) push(m outMsg) {
+	n := int64(len(m.data))
+	if limit := c.hub.cfg.QueueBytes; limit > 0 && c.queued.Load()+n > limit {
+		return
+	}
+	c.queued.Add(n)
 	select {
 	case c.out <- m:
 	default:
+		c.queued.Add(-n)
 	}
 }
 
@@ -560,6 +655,7 @@ func (c *Client) writeLoop(ctx context.Context, conn *websocket.Conn) {
 			conn.Close(websocket.StatusGoingAway, "room closed")
 			return
 		case m := <-c.out:
+			c.queued.Add(-int64(len(m.data)))
 			typ := websocket.MessageText
 			if m.binary {
 				typ = websocket.MessageBinary
@@ -620,7 +716,25 @@ var (
 	errNoName      = errors.New("Enter a room name.")
 	errNoPassword  = errors.New("This room has no password: leave the password empty, or choose another room name.")
 	errRateLimited = errors.New("Too many rooms created, please wait a minute.")
+	errOwnRooms    = errors.New("Too many open rooms from this address: leave one first.")
 )
+
+// powOK: SHA-256(challenge, nonce as 8 bytes big endian) starts with `bits` zero bits.
+func powOK(challenge []byte, nonce uint64, bits int) bool {
+	if bits <= 0 {
+		return true
+	}
+	var buf [24]byte
+	copy(buf[:16], challenge)
+	binary.BigEndian.PutUint64(buf[16:], nonce)
+	sum := sha256.Sum256(buf[:])
+	for i := 0; i < bits; i++ {
+		if sum[i/8]&(0x80>>(i%8)) != 0 {
+			return false
+		}
+	}
+	return true
+}
 
 func errCode(err error) string {
 	switch err {
@@ -634,7 +748,7 @@ func errCode(err error) string {
 		return "busy"
 	case errNoPassword:
 		return "no-password"
-	case errRateLimited:
+	case errRateLimited, errOwnRooms:
 		return "rate-limited"
 	}
 	return "protocol"
@@ -678,13 +792,18 @@ func hashPassword(salt []byte, pw string) []byte {
 	return h.Sum(nil)
 }
 
-func (h *Hub) createRoom(password string) (*Room, error) {
+func (h *Hub) createRoom(password, ip string) (*Room, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(h.rooms) >= h.cfg.MaxRooms {
 		return nil, errTooMany
 	}
+	owner, err := h.ownRoomLocked(ip)
+	if err != nil {
+		return nil, err
+	}
 	r := h.newRoom(password)
+	r.owner = owner
 	for {
 		r.code = newCode()
 		if _, taken := h.rooms[r.code]; !taken {
@@ -694,6 +813,20 @@ func (h *Hub) createRoom(password string) (*Room, error) {
 	r.key = r.code
 	h.rooms[r.key] = r
 	return r, nil
+}
+
+// ownRoomLocked counts a new room of the address against MaxRoomsPerIP (h.mu held); it returns
+// the key to give back when the room closes.
+func (h *Hub) ownRoomLocked(ip string) (string, error) {
+	if h.cfg.MaxRoomsPerIP <= 0 || h.guard.exempt(ip) {
+		return "", nil
+	}
+	key := ipKey(ip)
+	if h.owned[key] >= h.cfg.MaxRoomsPerIP {
+		return "", errOwnRooms
+	}
+	h.owned[key]++
+	return key, nil
 }
 
 func (h *Hub) newRoom(password string) *Room {
@@ -725,7 +858,7 @@ func (r *Room) passwordOK(password string) bool {
 
 // enterRoom joins the named room, or creates it when nobody is in it yet (with the given
 // password; allowCreate applies the rate limit for new rooms). Names are compared ignoring case.
-func (h *Hub) enterRoom(name, password string, allowCreate func() bool) (*Room, error) {
+func (h *Hub) enterRoom(name, password, ip string, allowCreate func() bool) (*Room, error) {
 	name = cleanRoomName(name)
 	if name == "" {
 		return nil, errNoName
@@ -748,8 +881,12 @@ func (h *Hub) enterRoom(name, password string, allowCreate func() bool) (*Room, 
 	if !allowCreate() {
 		return nil, errRateLimited
 	}
+	owner, err := h.ownRoomLocked(ip)
+	if err != nil {
+		return nil, err
+	}
 	r := h.newRoom(password)
-	r.code, r.key = name, key
+	r.code, r.key, r.owner = name, key, owner
 	h.rooms[key] = r
 	return r, nil
 }
@@ -826,6 +963,11 @@ func (h *Hub) removeMember(c *Client) {
 	r.mu.Unlock()
 	if empty {
 		delete(h.rooms, r.key)
+		if r.owner != "" {
+			if h.owned[r.owner]--; h.owned[r.owner] <= 0 {
+				delete(h.owned, r.owner)
+			}
+		}
 	}
 	h.mu.Unlock()
 	c.close()

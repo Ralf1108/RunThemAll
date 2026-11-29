@@ -101,14 +101,19 @@ through a **relay server** on the internet, a bit like a post office.
 - per internet address at most **200 MB per hour** (a Doom player needs about 40 MB): more
   blocks the address at once;
 - per internet address: 10 new rooms, 30 join attempts and 60 connections per minute, at most 20
-  connections at the same time (enough for a LAN party behind one router);
+  connections and 20 open rooms at the same time (enough for a LAN party behind one router);
+- at most 2000 connections for the whole relay; whoever is not in a room after a minute is
+  disconnected;
+- a new room costs the browser about a second of computing (a "proof of work"): nothing for a
+  player, expensive for a bot that wants to open thousands of rooms;
 - **bans**: whoever overdoes it collects strike points: hitting these limits, wrong passwords,
   room codes that do not exist, broken connections, sending far too much. 20 points within
   10 minutes block the address for 10 minutes, every further block on the same day three times as
   long (30 minutes, 90 minutes … at most 24 hours). The page then shows until when;
-- blocked addresses go onto a **ban list** that survives a restart of the relay;
-- **auto-off**: more than 10 blocks within an hour mean an attack, and the relay switches itself
-  off completely until its operator switches it on again.
+- blocked addresses go onto a **ban list** that survives a restart of the relay and forgets
+  them after 24 hours;
+- **auto-off**: more than 10 blocks within an hour mean an attack, and the relay takes nobody new
+  until its operator switches it on again; games that already run go on.
 
 Details for the technically minded: [docs/multiplayer-encryption.md](docs/multiplayer-encryption.md) (comparable to
 TLS with a pre-shared key: the room password takes the place of the certificate).

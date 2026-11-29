@@ -344,13 +344,16 @@ with a pre-shared key and ECDHE, with the room password in place of a certificat
   SNES 1.2–1.9 KB/s, Duke Nukem 3D 0.8 KB/s; `js/wine-net.js` paces itself to 48 KB/s (4 MB
   reserve) so TCP streams are not cut; per
   address (IPv4, IPv6 /64) 10 new rooms, 30 joins and 60 connections per minute, 20 open
-  connections; strikes for limits hit, wrong passwords, unknown rooms, broken handshakes, unknown
-  Ethernet tokens and flooding; 20 strikes in 10 minutes ban the address for 10 minutes (three
+  connections, 20 open rooms; at most 2000 connections for the whole relay; a connection must be
+  in a room within 1 minute; at most 1 MB waiting for a slow receiver; a new room costs a proof of
+  work (18 bits, about a second in the browser: `solveProofOfWork` in `js/netplay.js`, after the
+  relay's `welcome`); strikes for limits hit, wrong passwords, unknown rooms, broken handshakes,
+  missing proof of work, unknown Ethernet tokens and flooding; 20 strikes in 10 minutes ban the address for 10 minutes (three
   times as long per further ban within a day: 30 min, 90 min … at most 24 h), open connections are closed, the page shows the end
   of the ban (`netplay/guard.go`, see netplay/README.md). Every ban is written to a ban list
-  (`bans.jsonl`, read again at a restart); more than 10 bans within an hour switch the relay off
-  (auto-off: all connections closed, new ones refused, kept over restarts until the operator
-  switches it on again).
+  (`bans.jsonl`, read again at a restart, entries removed after 24 hours); more than 10 bans
+  within an hour switch the relay off (auto-off, soft by default: running games go on, nobody new
+  gets in; kept over restarts until the operator switches it on again).
 - **Tests.** `npm run test:netplay` against a running relay: `tests/netplay/encryption.test.mjs`
   (names, order, safety codes, forward secrecy, replays, relay sees no plain text, PCs) and
   `tests/netplay/mitm.test.mjs` with a malicious relay (`tests/netplay/mitm-relay.mjs`) that swaps

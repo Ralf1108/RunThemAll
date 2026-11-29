@@ -23,14 +23,16 @@ import (
 //
 // Every ban is written as a JSON line to BanLog (the list of addresses that misbehaved); at the
 // start the log is read again, so bans and repeat offences survive a restart. More than
-// AutoOffBans bans within AutoOffWindow switch the whole relay off (auto-off): all connections
-// are closed, new ones refused (HTTP 503), and StateFile records it, so it stays off after a
-// restart until the operator deletes that file (or starts with -unlock).
+// AutoOffBans bans within AutoOffWindow switch the relay off (auto-off): new connections are
+// refused (HTTP 503), and without AutoOffSoft all open ones are closed too; StateFile records
+// it, so it stays off after a restart until the operator deletes that file (or starts with
+// -unlock). Entries older than BanKeep are removed from the log.
 type Guard struct {
 	cfg GuardConfig
 
 	mu       sync.Mutex
 	conns    map[string]map[*guardConn]struct{}
+	total    int // open connections, see MaxConns
 	strikes  map[string]*Bucket
 	bans     map[string]banEntry
 	offences map[string]offence // past bans, for longer bans of repeat offenders
@@ -39,6 +41,7 @@ type Guard struct {
 	banTimes []time.Time        // recent bans, for auto-off
 	off      *offState          // non-nil: switched off
 	logFile  *os.File
+	pruned   time.Time // last clean-up of the ban log
 }
 
 // offState: why and since when the relay is switched off (also the content of StateFile).
@@ -59,6 +62,7 @@ type logEntry struct {
 
 // GuardConfig: the limits, part of Config (flags in main.go).
 type GuardConfig struct {
+	MaxConns      int           // open WebSockets of the whole relay; 0: no limit
 	MaxConnsPerIP int           // open WebSockets per address (control and Ethernet ports together)
 	ConnPerMin    float64       // new WebSockets per minute per address
 	BanStrikes    int           // strikes within BanWindow that lead to a ban
@@ -73,7 +77,9 @@ type GuardConfig struct {
 	BanLog        string         // file: every ban as a JSON line; "": no log
 	AutoOffBans   int            // more bans than this within AutoOffWindow switch the relay off; 0: never
 	AutoOffWindow time.Duration
-	StateFile     string // file that records auto-off; "": not kept over a restart
+	AutoOffSoft   bool          // auto-off keeps the open connections: running games go on
+	StateFile     string        // file that records auto-off; "": not kept over a restart
+	BanKeep       time.Duration // ban log entries are removed after this time (running bans stay); 0: kept
 }
 
 type guardConn struct{ cancel context.CancelFunc }
@@ -95,6 +101,7 @@ var (
 	errTooManyConns = fmt.Errorf("too many connections from this address")
 	errConnRate     = fmt.Errorf("too many new connections from this address")
 	errOff          = fmt.Errorf("the relay has switched itself off")
+	errBusy         = fmt.Errorf("the relay is full")
 )
 
 func NewGuard(cfg GuardConfig) *Guard {
@@ -161,9 +168,10 @@ func (g *Guard) Banned(ip string) (bool, banEntry) {
 }
 
 // Admit checks a new connection. On success it returns a release function for its end; cancel
-// is called when the address gets banned while the connection is open.
-func (g *Guard) Admit(ip string, cancel context.CancelFunc) (release func(), err error) {
-	if g.Off() != nil {
+// is called when the address gets banned while the connection is open. member: the connection
+// belongs to somebody already in a room (an Ethernet port), let in after a soft auto-off.
+func (g *Guard) Admit(ip string, cancel context.CancelFunc, member bool) (release func(), err error) {
+	if g.Off() != nil && !(member && g.cfg.AutoOffSoft) {
 		return nil, errOff
 	}
 	if banned, _ := g.Banned(ip); banned {
@@ -171,7 +179,13 @@ func (g *Guard) Admit(ip string, cancel context.CancelFunc) (release func(), err
 	}
 	key := ipKey(ip)
 	if g.exempt(ip) {
-		return g.track(key, cancel), nil // never limited, but closed by auto-off
+		return g.track(key, cancel), nil // never limited, but closed by a hard auto-off
+	}
+	g.mu.Lock()
+	full := g.cfg.MaxConns > 0 && g.total >= g.cfg.MaxConns && !member
+	g.mu.Unlock()
+	if full {
+		return nil, errBusy // nobody's fault: no strike
 	}
 	if !g.rate.Allow(key) {
 		g.Strike(ip, "too many new connections")
@@ -198,9 +212,11 @@ func (g *Guard) track(key string, cancel context.CancelFunc) func() {
 	}
 	gc := &guardConn{cancel: cancel}
 	set[gc] = struct{}{}
+	g.total++
 	g.mu.Unlock()
 	return func() {
 		g.mu.Lock()
+		g.total--
 		delete(g.conns[key], gc)
 		if len(g.conns[key]) == 0 {
 			delete(g.conns, key)
@@ -328,8 +344,8 @@ func (g *Guard) Off() *offState {
 	return g.off
 }
 
-// SwitchOff closes every connection and refuses all new ones until the operator switches the
-// relay on again; it is logged and written to StateFile.
+// SwitchOff refuses all new connections until the operator switches the relay on again, and
+// closes the open ones unless AutoOffSoft; it is logged and written to StateFile.
 func (g *Guard) SwitchOff(reason string) {
 	g.mu.Lock()
 	if g.off != nil {
@@ -338,13 +354,16 @@ func (g *Guard) SwitchOff(reason string) {
 	}
 	g.off = &offState{Since: time.Now(), Reason: reason}
 	var open []*guardConn
-	for _, set := range g.conns {
-		for c := range set {
-			open = append(open, c)
+	if !g.cfg.AutoOffSoft {
+		for _, set := range g.conns {
+			for c := range set {
+				open = append(open, c)
+			}
 		}
 	}
 	g.writeLog(logEntry{Time: g.off.Since, Event: "auto-off", Reason: reason})
 	state := *g.off
+	running := g.total
 	g.mu.Unlock()
 	if g.cfg.StateFile != "" {
 		data, _ := json.MarshalIndent(state, "", "  ")
@@ -352,8 +371,12 @@ func (g *Guard) SwitchOff(reason string) {
 			log.Printf("guard: cannot write %s: %v", g.cfg.StateFile, err)
 		}
 	}
-	log.Printf("guard: AUTO-OFF: %s. All %d connection(s) closed, new ones refused. Switch on again: delete %q and restart (or start with -unlock).",
-		reason, len(open), g.cfg.StateFile)
+	what := fmt.Sprintf("All %d connection(s) closed, new ones refused", len(open))
+	if g.cfg.AutoOffSoft {
+		what = fmt.Sprintf("New connections refused, the %d open one(s) go on", running)
+	}
+	log.Printf("guard: AUTO-OFF: %s. %s. Switch on again: delete %q and restart (or start with -unlock).",
+		reason, what, g.cfg.StateFile)
 	for _, c := range open {
 		c.cancel()
 	}
@@ -408,12 +431,68 @@ func (g *Guard) Open() error {
 			log.Printf("guard: %d ban(s) from %s still running", restored, g.cfg.BanLog)
 		}
 	}
+	g.pruneLog(time.Now()) // after reading: repeat offences of the last day count in any case
+	return g.openLog()
+}
+
+func (g *Guard) openLog() error {
 	f, err := os.OpenFile(g.cfg.BanLog, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return fmt.Errorf("ban log: %w", err)
 	}
 	g.logFile = f
 	return nil
+}
+
+// pruneLog removes entries older than BanKeep from the ban log, except bans that still run
+// (g.mu held, or before the relay starts). Addresses are personal data: they are kept no longer
+// than needed.
+func (g *Guard) pruneLog(now time.Time) {
+	g.pruned = now
+	if g.cfg.BanLog == "" || g.cfg.BanKeep <= 0 {
+		return
+	}
+	data, err := os.ReadFile(g.cfg.BanLog)
+	if err != nil || len(strings.TrimSpace(string(data))) == 0 {
+		return
+	}
+	var kept []string
+	lines := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
+	for _, line := range lines {
+		var e logEntry
+		if json.Unmarshal([]byte(line), &e) != nil {
+			continue
+		}
+		if now.Sub(e.Time) <= g.cfg.BanKeep || e.Until.After(now) {
+			kept = append(kept, line)
+		}
+	}
+	if len(kept) == len(lines) {
+		return
+	}
+	out := strings.Join(kept, "\n")
+	if out != "" {
+		out += "\n"
+	}
+	reopen := g.logFile != nil
+	if reopen {
+		g.logFile.Close()
+		g.logFile = nil
+	}
+	tmp := g.cfg.BanLog + ".tmp"
+	if err := os.WriteFile(tmp, []byte(out), 0o644); err == nil {
+		err = os.Rename(tmp, g.cfg.BanLog)
+		if err != nil {
+			log.Printf("guard: cannot clean up the ban log: %v", err)
+		} else {
+			log.Printf("guard: ban log: %d entr(ies) older than %s removed", len(lines)-len(kept), formatWindow(g.cfg.BanKeep))
+		}
+	}
+	if reopen {
+		if err := g.openLog(); err != nil {
+			log.Print("guard: ", err)
+		}
+	}
 }
 
 // Forget drops strikes that have run out, ended bans and offences older than a day.
@@ -448,19 +527,23 @@ func (g *Guard) Forget() {
 			delete(g.offences, key)
 		}
 	}
+	if now.Sub(g.pruned) >= time.Hour {
+		g.pruneLog(now)
+	}
 }
 
-// Stats for /healthz.
-func (g *Guard) Stats() (banned int) {
+// Stats for /healthz: addresses banned now, open connections.
+func (g *Guard) Stats() (banned, conns int) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	conns = g.total
 	now := time.Now()
 	for _, b := range g.bans {
 		if now.Before(b.until) {
 			banned++
 		}
 	}
-	return banned
+	return banned, conns
 }
 
 // ParsePrefixes reads "1.2.3.4, 10.0.0.0/8, 2001:db8::/32" (single addresses become /32 or /128).

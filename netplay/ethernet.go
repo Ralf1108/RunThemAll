@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -17,17 +18,25 @@ import (
 
 // EthPort is one network card in the room.
 type EthPort struct {
-	out  chan []byte
-	done chan struct{}
-	once sync.Once
+	out    chan []byte
+	done   chan struct{}
+	once   sync.Once
+	limit  int64        // Config.QueueBytes
+	queued atomic.Int64 // bytes waiting in out
 }
 
 func (p *EthPort) close() { p.once.Do(func() { close(p.done) }) }
 
 func (p *EthPort) push(frame []byte) {
+	n := int64(len(frame))
+	if p.limit > 0 && p.queued.Load()+n > p.limit {
+		return // a slow port loses frames, like a real network under load
+	}
+	p.queued.Add(n)
 	select {
 	case p.out <- frame:
-	default: // a slow port loses frames, like a real network under load
+	default:
+		p.queued.Add(-n)
 	}
 }
 
@@ -129,15 +138,16 @@ func (h *Hub) serveEthernet(w http.ResponseWriter, r *http.Request) {
 	ip := h.clientIP(r)
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	release, err := h.guard.Admit(ip, cancel)
+	h.mu.Lock()
+	owner := h.tokens[r.URL.Query().Get("token")]
+	h.mu.Unlock()
+	// A member's own port is let in after a soft auto-off too: its game goes on.
+	release, err := h.guard.Admit(ip, cancel, owner != nil)
 	if err != nil {
 		h.refuse(w, r, ip, err, false)
 		return
 	}
 	defer release()
-	h.mu.Lock()
-	owner := h.tokens[r.URL.Query().Get("token")]
-	h.mu.Unlock()
 	if owner == nil {
 		h.guard.Strike(ip, "unknown Ethernet token")
 		http.Error(w, "unknown token: join a room first", http.StatusForbidden)
@@ -149,7 +159,7 @@ func (h *Hub) serveEthernet(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.CloseNow() // also when the guard ended the connection from inside the read loop
 	room := owner.room
-	port := &EthPort{out: make(chan []byte, 256), done: make(chan struct{})}
+	port := &EthPort{out: make(chan []byte, 256), done: make(chan struct{}), limit: h.cfg.QueueBytes}
 
 	room.mu.Lock()
 	if room.members[owner.peer] != owner {
@@ -172,6 +182,7 @@ func (h *Hub) serveEthernet(w http.ResponseWriter, r *http.Request) {
 				conn.Close(websocket.StatusGoingAway, "left the room")
 				return
 			case frame := <-port.out:
+				port.queued.Add(-int64(len(frame)))
 				wctx, wcancel := context.WithTimeout(ctx, 10*time.Second)
 				err := conn.Write(wctx, websocket.MessageBinary, frame)
 				wcancel()

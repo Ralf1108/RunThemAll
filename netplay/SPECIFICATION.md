@@ -14,7 +14,8 @@ settings and defaults: README, section Settings).
   works the same with encrypted and plain data. Room names, member names and passwords can be
   values derived by the client (hashes), the relay only compares them.
 - **Fail like a network.** Over a limit, data is dropped like a lost packet; the relay never blocks
-  a sender. Connections, rooms and bans live in memory only.
+  a sender. Connections and rooms live in memory only; on disk there is only the ban list
+  (kept 24 hours) and the auto-off state.
 - **Abuse costs the abuser.** Limits per member and per address, strikes for misbehaviour and
   temporary bans (section 6).
 
@@ -35,26 +36,42 @@ settings and defaults: README, section Settings).
 | Path | Kind | Purpose |
 |---|---|---|
 | `/` | HTTP GET | plain text: name and version |
-| `/healthz` | HTTP GET | JSON `{"ok":true,"version","rooms","clients","banned"}` |
+| `/healthz` | HTTP GET | JSON `{"ok":true,"version","rooms","clients","connections","banned"}` |
 | `/v1` | WebSocket | control socket: room handshake, packets, messages |
 | `/v1/eth?token=T` | WebSocket | Ethernet port of the member with token T |
 
-WebSocket connections check the `Origin` against `-origins` (`*`: any). A connection refused by
-the limits gets HTTP 429, a banned address HTTP 403 (control socket: see 4.2). Every message is at
-most `-max-message` bytes (16 KB); a larger one closes the connection. The relay sends a WebSocket
-ping every 25 s.
+WebSocket connections check the `Origin` against `origins` (`*`: any). A connection refused by
+the limits per address gets HTTP 429, a banned address HTTP 403 (control socket: see 4.2), and
+HTTP 503 when the relay has `connections.max` (2000) open connections or is switched off (6.3).
+Every message is at most `messages.maxSize` (16 KB); a larger one closes the connection. The
+relay sends a WebSocket ping every 25 s.
 
 ## 4. Control socket `/v1`
 
 ### 4.1 Handshake
 
-The first message must be a JSON text message within 15 s, one of:
+The relay speaks first:
+
+```json
+{"type":"welcome","version":"1.0.0","challenge":"<32 hex digits>","bits":18}
+```
+
+Then the client sends one JSON text message, within `connections.joinTimeout` (1 min) of
+connecting, else the connection is closed (and the address gets a strike):
 
 | Message | Effect |
 |---|---|
-| `{"type":"create","name":"Alice","password":"…"}` | creates a room with a generated code |
+| `{"type":"create","name":"Alice","password":"…","pow":12345}` | creates a room with a generated code |
 | `{"type":"join","room":"ABCDE-FGHJK","name":"Bob","password":"…"}` | joins the room with this code |
-| `{"type":"enter","room":"Doom night","name":"Carol","password":"…"}` | joins the room with this name, or creates it (with this password) when nobody is in it |
+| `{"type":"enter","room":"Doom night","name":"Carol","password":"…","pow":12345}` | joins the room with this name, or creates it (with this password) when nobody is in it |
+
+- **Proof of work** (`create` and `enter`, when `bits` > 0): `pow` is a number n (0 to 2^53)
+  such that SHA-256(challenge as 16 bytes ‖ n as 8 bytes big endian) starts with `bits` zero
+  bits. That takes about 2^`bits` hashes: with the default `rooms.proofOfWork` 18 about a second
+  in a browser, a few on a phone. A player pays it once per room; a bot that opens thousands of
+  rooms pays hours. The challenge is new for every connection, so a proof cannot be reused.
+  `join` needs none (it creates no room). Clients wait for `welcome`; if none comes within a
+  few seconds (a relay from before it), they send the message without `pow`.
 
 - `password` is optional. A room created with a password needs the same password to join; the
   relay keeps only a salted SHA-256 hash of it. `enter` with a password into a room without one
@@ -85,7 +102,8 @@ English text that can be shown to the user.
 | `no-password` | `enter` with a password into a room without one |
 | `full` | the room has `rooms.maxMembers` members |
 | `busy` | the relay has `rooms.max` rooms |
-| `rate-limited` | too many rooms created or join attempts from this address |
+| `rate-limited` | too many rooms created or join attempts from this address, or `perAddress.maxRooms` (20) rooms of this address still open |
+| `proof-of-work` | `create` or `enter` without a valid `pow` |
 | `banned` | the address is banned; the message says until when (sent only while the address does not hammer the relay, otherwise HTTP 403) |
 | `protocol` | no valid handshake (also: empty room name) |
 
@@ -103,8 +121,9 @@ English text that can be shown to the user.
 - A packet or message to an unknown peer, or to the sender itself, is dropped.
 - Packets and messages of one sender arrive in the order sent (one WebSocket per member); there is
   no order between different senders.
-- Every member has a send queue of 256 messages; when a receiver reads too slowly, the newest
-  data for it is dropped.
+- Every member (and every Ethernet port) has a send queue of at most 256 messages and
+  `connections.queue` (1 MB); when a receiver reads too slowly, the newest data for it is
+  dropped.
 - `data` of messages is passed on unchanged and not interpreted; clients can put sealed data
   (e.g. base64) there.
 
@@ -140,6 +159,11 @@ member and closes when the member leaves. A member can open several ports.
 | rooms | 1000 | `busy` |
 | room lifetime | 12 h | room closed, members disconnected |
 | new rooms per address | 10/min | `rate-limited` |
+| open rooms per address (created by it and not closed) | 20 | `rate-limited` |
+| open connections of the whole relay (Ethernet ports of members are let in above it) | 2000 | HTTP 503 |
+| connections per address not in a room yet | 10 | HTTP 429 |
+| time from connecting to being in a room | 1 min | connection closed |
+| data waiting for one slow receiver | 1 MB | dropped |
 | join attempts per address | 30/min | `rate-limited` |
 | new connections per address | 60/min | HTTP 429 |
 | open connections per address | 20 | HTTP 429 |
@@ -148,7 +172,7 @@ member and closes when the member leaves. A member can open several ports.
 
 An address gets a strike for: a rate limit hit (rooms, joins, connections), a wrong password, a
 room code that does not exist, a broken handshake (timeout, not JSON, unknown type, empty room
-name), an unknown Ethernet token, and every `messages.perSecond` messages or `traffic.perSecond` bytes dropped
+name, missing proof of work), too many open rooms, an unknown Ethernet token, and every `messages.perSecond` messages or `traffic.perSecond` bytes dropped
 over the traffic limit (one second's worth of flooding).
 
 Strikes are a token bucket of `bans.strikes` (20) refilled over `bans.window` (10 min). When it is
@@ -162,12 +186,15 @@ is banned the same way at once. `bans.always` lists addresses that are always re
 Every ban is appended as a JSON line to `bans.log` (default `bans.jsonl`):
 `{"time","event":"ban","address","until","ban","reason"}` (`ban`: number of the ban of this address
 within a day). At the start the relay reads it again: running bans stay, and bans of the last
-24 hours count for longer bans.
+24 hours count for longer bans. Entries older than `bans.keep` (24 h) are removed (at the start
+and every hour), except bans that still run: addresses are personal data.
 
 ### 6.3 Auto-off
 
-More than `autoOff.maxBans` (10) bans within `autoOff.window` (1 h) switch the relay off: all
-connections are closed, new ones refused with HTTP 503, `/healthz` answers 503 with
+More than `autoOff.maxBans` (10) bans within `autoOff.window` (1 h) switch the relay off. With
+`autoOff.mode` `"soft"` (default) running rooms go on (their members may still open Ethernet
+ports), but nobody new gets in; with `"hard"` all connections are closed as well. New
+connections are refused with HTTP 503, `/healthz` answers 503 with
 `{"ok":false,"off":{"since","reason"}}`, the ban list gets `{"event":"auto-off","reason"}`, and
 `autoOff.stateFile` (`auto-off.json`, the same `since` and `reason`) keeps it off over restarts.
 Only the operator switches it on again: delete the state file and restart, or start with
@@ -180,7 +207,8 @@ Only the operator switches it on again: delete the state file and restart, or st
   data as sent, MAC addresses of frames. Clients decide how much of it is meaningful: RunThemAll
   sends a derived room ID, a derived password check, the name "Player", and only sealed data (its
   scheme: [RunThemAll docs/multiplayer-encryption.md](https://github.com/Ralf1108/RunThemAll/blob/main/docs/multiplayer-encryption.md)).
-- **What the relay stores:** nothing on disk. In memory: rooms with a salted SHA-256 hash of the
+- **What the relay stores:** on disk only the ban list (address, time, reason; removed after
+  `bans.keep`) and the auto-off state. In memory: rooms with a salted SHA-256 hash of the
   password, members, rate limit and ban state. Logs: room names or codes, peer IDs, bans with
   addresses.
 - **What the relay guarantees:** data only reaches members of the same room; a member's token is
@@ -194,4 +222,7 @@ Only the operator switches it on again: delete the state file and restart, or st
 
 - `/v1` stays compatible: new fields in JSON messages may be added, clients ignore unknown fields
   and message types. Incompatible changes get a new path (`/v2`) while `/v1` keeps working.
-- `joined.version` is the version of the relay build, for diagnostics only.
+- `welcome.version` and `joined.version` are the version of the relay build, for diagnostics only.
+- The `welcome` message and the proof of work came before the first public release. Clients
+  that do not know them get `proof-of-work` for `create` and `enter`; a relay for such clients
+  sets `rooms.proofOfWork` to 0 (it still sends `welcome`, which they ignore).

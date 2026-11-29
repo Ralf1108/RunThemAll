@@ -28,10 +28,13 @@ its own repository (delete this file afterwards):
    docker volume create netplay-data
    # config.json into the volume: {"origins": ["ralf1108.github.io"], "trustProxy": true}
    docker run -d --restart unless-stopped -v netplay-data:/data -p 127.0.0.1:8090:8090 \
-     ghcr.io/ralf1108/netplay-relay:latest
+     --read-only --cap-drop ALL --security-opt no-new-privileges \
+     --memory 512m --cpus 2 --pids-limit 100 ghcr.io/ralf1108/netplay-relay:latest
    ```
 
-   behind Caddy (`relay.example.org { reverse_proxy localhost:8090 }`) for `wss://`.
+   behind Caddy (`relay.example.org { reverse_proxy localhost:8090 }`) for `wss://`; open only
+   ports 80 and 443 in the firewall (the options: README, section Run it). On a server with 1–2
+   cores set `"connections": {"max": 1000}`.
 6. **In RunThemAll:**
    - set the hosted relay as default in `site/js/lobby.js` (`defaultRelay()`), so players do not
      have to enter it under *Server*;

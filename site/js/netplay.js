@@ -33,6 +33,46 @@ export function ethernetUrl(relay, token) {
   return `${controlUrl(relay)}/eth?token=${encodeURIComponent(token)}`;
 }
 
+/**
+ * Proof of work before creating or entering a room (netplay/SPECIFICATION.md): the number n whose
+ * SHA-256 hash with the relay's challenge (16 bytes, then n as 8 bytes big endian) starts with
+ * `bits` zero bits. About 2^bits hashes: 18 take a computer about a second, a phone a few.
+ * @param {string} challengeHex
+ * @param {number} bits
+ * @param {() => boolean} [stop] gives up (returns 0) when true, e.g. the connection is closed
+ * @returns {Promise<number>}
+ */
+export async function solveProofOfWork(challengeHex, bits, stop = () => false) {
+  const challenge = fromHex(challengeHex);
+  if (!bits || challenge.length !== 16) return 0;
+  const BATCH = 1024; // hashes at once: Web Crypto is fast in parallel, slow one by one
+  for (let start = 0; ; start += BATCH) {
+    if (stop()) return 0;
+    const jobs = [];
+    for (let n = start; n < start + BATCH; n++) {
+      const buf = new Uint8Array(24);
+      buf.set(challenge);
+      const view = new DataView(buf.buffer);
+      view.setUint32(16, Math.floor(n / 2 ** 32));
+      view.setUint32(20, n >>> 0);
+      jobs.push(crypto.subtle.digest('SHA-256', buf));
+    }
+    const sums = await Promise.all(jobs);
+    for (let i = 0; i < sums.length; i++) {
+      if (leadingZeroBits(new Uint8Array(sums[i])) >= bits) return start + i;
+    }
+  }
+}
+
+function leadingZeroBits(bytes) {
+  let n = 0;
+  for (const b of bytes) {
+    if (b === 0) { n += 8; continue; }
+    return n + Math.clz32(b) - 24;
+  }
+  return n;
+}
+
 /** Room codes are typed in any case, with or without the dash. */
 export function normalizeCode(code) {
   const c = code.toUpperCase().replace(/[^ABCDEFGHJKMNPQRSTUVWXYZ23456789]/g, '');
@@ -115,8 +155,20 @@ export class NetplayClient extends EventTarget {
         settled = true;
         reject(new Error(message));
       };
-      const timer = setTimeout(() => { fail('The relay did not answer.'); ws.close(); }, 15000);
-      ws.onopen = () => ws.send(JSON.stringify(hello));
+      let timer = setTimeout(() => { fail('The relay did not answer.'); ws.close(); }, 15000);
+      // The relay speaks first: its welcome carries the proof of work challenge for a new room.
+      let welcomed = false;
+      const welcome = async (msg) => {
+        if (welcomed) return;
+        welcomed = true;
+        clearTimeout(timer);
+        timer = setTimeout(() => { fail('The relay did not answer.'); ws.close(); }, 60000);
+        const gone = () => this.ws !== ws || ws.readyState !== WebSocket.OPEN;
+        const pow = hello.type === 'join' ? 0 : await solveProofOfWork(msg.challenge ?? '', msg.bits ?? 0, gone);
+        if (!gone()) ws.send(JSON.stringify(pow ? { ...hello, pow } : hello));
+      };
+      // A relay from before the welcome message waits for the hello: send it without a proof.
+      ws.onopen = () => setTimeout(() => welcome({}), 5000);
       ws.onerror = () => fail(`Cannot reach the relay ${relay}.`);
       ws.onclose = () => {
         clearTimeout(timer);
@@ -146,7 +198,9 @@ export class NetplayClient extends EventTarget {
         }
         let msg;
         try { msg = JSON.parse(e.data); } catch { return; }
-        if (msg.type === 'error') {
+        if (msg.type === 'welcome') {
+          welcome(msg);
+        } else if (msg.type === 'error') {
           clearTimeout(timer);
           fail(msg.message || msg.code);
         } else if (msg.type === 'joined') {

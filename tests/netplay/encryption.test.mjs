@@ -5,7 +5,7 @@
 //   node tests/netplay/encryption.test.mjs
 const root = new URL('../../site/js/', import.meta.url).href;
 const { roomSecrets, cleanRoomName } = await import(root + 'netcrypt.js');
-const { NetplayClient } = await import(root + 'netplay.js');
+const { NetplayClient, solveProofOfWork } = await import(root + 'netplay.js');
 const { SealedEthernet } = await import(root + 'pc-net.js');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const RELAY = process.env.RELAY ?? 'ws://localhost:8090';
@@ -68,7 +68,18 @@ ok(got.length === before && msgs.length === 1 && B.c.replayed > rep0, `replayed 
 const raw = new WebSocket(RELAY + '/v1');
 raw.binaryType = 'arraybuffer';
 const seen = [];
-await new Promise((r) => { raw.onopen = () => raw.send(JSON.stringify({ type: 'enter', room: A.s.roomId, password: A.s.check, name: 'Eve' })); raw.onmessage = (e) => { seen.push(e.data); if (typeof e.data === 'string' && e.data.includes('joined')) r(); }; });
+await new Promise((r) => {
+  raw.onmessage = async (e) => {
+    seen.push(e.data);
+    if (typeof e.data !== 'string') return;
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'welcome') {
+      const pow = await solveProofOfWork(msg.challenge, msg.bits);
+      raw.send(JSON.stringify({ type: 'enter', room: A.s.roomId, password: A.s.check, name: 'Eve', pow }));
+    }
+    if (msg.type === 'joined') r();
+  };
+});
 await sleep(300);
 A.c.sendPacket(0, new TextEncoder().encode('ATTACK AT DAWN'));
 A.c.sendMessage(0, { secret: 'ATTACK AT DAWN' });

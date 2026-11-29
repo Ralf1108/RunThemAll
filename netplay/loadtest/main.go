@@ -1,6 +1,7 @@
-// Load test for the netplay relay. Start the relay with high limits first, e.g.
+// Load test for the netplay relay. Start the relay with high limits and without proof of work
+// first:
 //
-//	netplay -addr :8091 -msg-rate 1e9 -byte-rate 1e12 -create-rate 1e6 -join-rate 1e6 -max-rooms 100000
+//	netplay -config loadtest/config.json
 //
 // then one of
 //

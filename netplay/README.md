@@ -71,10 +71,26 @@ Docker (settings, ban log and auto-off state in the volume `/data`):
 
 ```sh
 docker build -t netplay-relay .
-docker run -d --restart unless-stopped -v netplay-data:/data -p 127.0.0.1:8090:8090 netplay-relay
+docker run -d --restart unless-stopped -v netplay-data:/data -p 127.0.0.1:8090:8090 \
+  --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --memory 512m --cpus 2 --pids-limit 100 netplay-relay
 ```
 
 Put `config.json` into the volume (`/data/config.json`), or start with `-config /path/in/container`.
+The options lock the container in, so that even a bug in the relay can do little harm:
+
+| Option | Effect |
+|---|---|
+| `-p 127.0.0.1:8090:8090` | only reachable from the server itself, i.e. through the reverse proxy; open only port 443 (and 80 for the certificate) in the firewall |
+| `--read-only` | the container's files cannot be changed; only the volume `/data` is writable |
+| `--cap-drop ALL` | no special Linux rights at all (the relay needs none, it runs as user 65534) |
+| `--security-opt no-new-privileges` | nothing inside can gain rights later (setuid programs) |
+| `--memory 512m` | at most 512 MB of RAM; more and Docker restarts it instead of the server running out |
+| `--cpus 2` | at most 2 CPU cores, the rest of the server stays free |
+| `--pids-limit 100` | at most 100 processes and threads in the container (the relay uses about 10–20); stops anything that would start processes without end. It does not limit the CPU |
+
+With systemd instead of Docker the same: `DynamicUser=yes`, `ProtectSystem=strict`,
+`StateDirectory=netplay`, `NoNewPrivileges=yes`, `MemoryMax=512M`, `CPUQuota=200%`, `TasksMax=100`.
 
 For local development: `go run . -config config.dev.json` (any page, no limits for this computer,
 no files written).
@@ -97,6 +113,10 @@ Missing fields keep their default, unknown fields are an error. Durations as `"9
 | `rooms.max` | `1000` | rooms at the same time |
 | `rooms.maxMembers` | `8` | members per room |
 | `rooms.ttl` | `"12h"` | a room is closed after this time |
+| `rooms.proofOfWork` | `18` | proof of work for a new room (`create`, `enter`) in bits: about 2^bits SHA-256 hashes, 18 ≈ 1 s in a browser (each bit more doubles it); `0`: off |
+| `connections.max` | `2000` | open connections of the whole relay (control sockets and Ethernet ports); more get HTTP 503; `0`: no limit |
+| `connections.joinTimeout` | `"1m"` | a connection that is not in a room after this time is closed |
+| `connections.queue` | `"1MB"` | data waiting for one slow receiver (per connection); more is dropped like lost packets |
 | `messages.maxSize` | `"16KB"` | largest message; a larger one closes the connection |
 | `messages.perSecond` | `600` | messages per second per member (bursts up to twice; more is dropped like lost packets) |
 | `traffic.perSecond` | `"64KB"` | bytes per second per member, counted as delivered (size times recipients) |
@@ -107,6 +127,8 @@ Missing fields keep their default, unknown fields are an error. Durations as `"9
 | `perAddress.joinsPerMinute` | `30` | join attempts per minute per address |
 | `perAddress.connectionsPerMinute` | `60` | new connections per minute per address |
 | `perAddress.maxConnections` | `20` | open connections per address (control sockets and Ethernet ports); `0`: no limit |
+| `perAddress.maxRooms` | `20` | rooms created by an address that are still open; `0`: no limit |
+| `perAddress.maxWaiting` | `10` | connections of an address that are not in a room yet (so that a few addresses cannot fill `connections.max` with idle connections); `0`: no limit |
 | `bans.strikes` | `20` | strikes within `bans.window` that ban an address; `0`: never ban for strikes |
 | `bans.window` | `"10m"` | strikes are forgotten at this pace |
 | `bans.time` | `"10m"` | first ban |
@@ -115,12 +137,14 @@ Missing fields keep their default, unknown fields are an error. Durations as `"9
 | `bans.always` | `[]` | always refused: addresses or networks, e.g. `["203.0.113.7", "198.51.100.0/24"]` |
 | `bans.exempt` | `[]` | never limited or banned, e.g. your own network |
 | `bans.log` | `"bans.jsonl"` | ban list: every ban as a JSON line, read again at the start; `""`: none |
+| `bans.keep` | `"24h"` | entries of the ban list are removed after this time (bans that still run stay); `0`: kept for ever |
 | `autoOff.maxBans` | `10` | more bans than this within `autoOff.window` switch the relay off; `0`: never |
 | `autoOff.window` | `"1h"` | time window of `maxBans` |
+| `autoOff.mode` | `"soft"` | `"soft"`: running games go on, nobody new gets in; `"hard"`: every connection is closed |
 | `autoOff.stateFile` | `"auto-off.json"` | records an auto-off, so it lasts over a restart; `""`: not kept |
 | `lan` | `"192.168.77.0/24"` | network of every room for the DHCP server (/16 to /28); `"off"`: no DHCP |
 
-`GET /healthz` answers `{"ok":true,"version":…,"rooms":…,"clients":…,"banned":…}` for monitoring;
+`GET /healthz` answers `{"ok":true,"version":…,"rooms":…,"clients":…,"connections":…,"banned":…}` for monitoring;
 after an auto-off HTTP 503 with `"ok":false` and `"off":{"since":…,"reason":…}`.
 
 ### Limits and bans
@@ -145,9 +169,18 @@ address over `traffic.volume` is banned at once. Copying files between emulated 
 64 KB/s; that is intended.
 
 Per member the relay drops traffic over `messages.perSecond` / `traffic.perSecond` (like lost
-packets); per address it limits new rooms, join attempts, new connections and open connections
-(`perAddress`). An address is an IPv4 address or an
-IPv6 /64 network (one home or phone connection). Rejected connections get HTTP 429.
+packets); per address it limits new rooms, open rooms, join attempts, new connections, open
+connections and connections still waiting outside a room (`perAddress`). An address is an IPv4 address or an IPv6 /64 network (one home or
+phone connection). Rejected connections get HTTP 429. The whole relay takes at most
+`connections.max` (2000) connections (HTTP 503 above): measured, 2000 game members need about 3
+CPU cores and 300 Mbit/s (see Performance); on a small server with 1–2 cores 1000 is a better
+value. A PC in a room uses two connections (control socket and Ethernet port).
+
+**Proof of work.** Before a new room (`create`, `enter`) the browser has to solve a small puzzle
+from the relay: find a number whose SHA-256 hash with a random challenge starts with 18 zero bits.
+That is about 260,000 hashes, about a second on a computer and a few seconds on a phone, once per
+room. A bot that wants to open thousands of rooms pays hours of CPU time. Joining by code needs no
+proof.
 
 Addresses that overdo it collect **strikes** (`guard.go`):
 
@@ -155,7 +188,7 @@ Addresses that overdo it collect **strikes** (`guard.go`):
 |---|---|
 | rate limit | a room or join attempt, a new or an open connection over the `perAddress` limits |
 | guessing | a wrong password, a room code that does not exist |
-| invalid | a broken handshake (nothing or garbage within 15 s), an unknown Ethernet token |
+| invalid | a broken handshake (not in a room within `connections.joinTimeout`, garbage, no proof of work), too many open rooms, an unknown Ethernet token |
 | flooding | for every second's worth of traffic dropped over the limit (`messages.perSecond` messages or `traffic.perSecond` bytes) |
 | volume | more than `traffic.volume` within `traffic.volumeWindow`: banned at once, without strikes |
 
@@ -177,22 +210,28 @@ as one JSON line, to `bans.log` (`bans.jsonl`), the list of addresses that misbe
 ```
 
 At the start the relay reads the list again: bans that still run stay in force, and earlier bans
-of the last 24 hours count for the longer bans of repeat offenders. Nothing else is kept on disk.
+of the last 24 hours count for the longer bans of repeat offenders. Entries older than
+`bans.keep` (24 hours) are removed at the start and every hour (addresses are personal data);
+bans that still run stay. Nothing else is kept on disk.
 
 ### Auto-off
 
 Normal use causes no bans at all. If more than `autoOff.maxBans` (10) addresses are banned within
 `autoOff.window` (1 hour), something is very wrong (an attack with many addresses), and the relay
-**switches itself off**: every connection is closed, every new one refused with HTTP 503, the
-ban list gets `{"event":"auto-off",…}`, the log
-`guard: AUTO-OFF: 11 bans within 1 hour. All 37 connection(s) closed, new ones refused …`, and
-`/healthz` answers 503, so monitoring notices. The state file (`auto-off.json`) keeps it off after
+**switches itself off**: every new connection is refused with HTTP 503, the ban list gets
+`{"event":"auto-off",…}`, the log
+`guard: AUTO-OFF: 11 bans within 1 hour. New connections refused, the 37 open one(s) go on …`, and
+`/healthz` answers 503, so monitoring notices.
+
+By default (`autoOff.mode` `"soft"`) games that already run **go on**: their members stay
+connected and may still plug in their PCs' network cards; banned addresses are thrown out as
+always. Only nobody new gets in. With `"hard"` every connection is closed as well. The state file (`auto-off.json`) keeps it off after
 a restart. To switch it on again, look at the ban list, then delete `auto-off.json` and restart, or
 restart with `-unlock`.
 
 This trades availability for safety: whoever can get more than 10 addresses banned within an hour
-can switch the relay off on purpose. Raise `maxBans`, or set it to `0`, if availability matters
-more.
+can stop new games on purpose (the soft mode at least keeps running games alive). Raise
+`maxBans`, or set it to `0`, if availability matters more.
 
 Normal use collects no strikes: tested with RunThemAll's multiplayer demos, PCs and console games
 (`banned: 0` afterwards, no data dropped). When a member leaves, the relay logs what it cost:
@@ -220,7 +259,7 @@ about 10 KB/s down and 3.5 KB/s up (plus TCP/WebSocket overhead, about half agai
 packets), 1000 members about 150 Mbit/s.
 
 Over the limits a member's packets are dropped (the relay never blocks); a receiver that reads
-too slowly loses packets from its queue of 256.
+too slowly loses packets from its queue (256 messages, at most `connections.queue` 1 MB).
 
 ```sh
 ./netplay -config loadtest/config.json    # :8091, no limits for this computer

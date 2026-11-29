@@ -21,10 +21,16 @@ type FileConfig struct {
 	Origins    []string `json:"origins"`
 	TrustProxy bool     `json:"trustProxy"`
 	Rooms      struct {
-		Max        int      `json:"max"`
-		MaxMembers int      `json:"maxMembers"`
-		TTL        Duration `json:"ttl"`
+		Max         int      `json:"max"`
+		MaxMembers  int      `json:"maxMembers"`
+		TTL         Duration `json:"ttl"`
+		ProofOfWork int      `json:"proofOfWork"`
 	} `json:"rooms"`
+	Connections struct {
+		Max         int      `json:"max"`
+		JoinTimeout Duration `json:"joinTimeout"`
+		Queue       Size     `json:"queue"`
+	} `json:"connections"`
 	Messages struct {
 		MaxSize   Size    `json:"maxSize"`
 		PerSecond float64 `json:"perSecond"`
@@ -40,6 +46,8 @@ type FileConfig struct {
 		JoinsPerMinute       float64 `json:"joinsPerMinute"`
 		ConnectionsPerMinute float64 `json:"connectionsPerMinute"`
 		MaxConnections       int     `json:"maxConnections"`
+		MaxRooms             int     `json:"maxRooms"`
+		MaxWaiting           int     `json:"maxWaiting"`
 	} `json:"perAddress"`
 	Bans struct {
 		Strikes int      `json:"strikes"`
@@ -50,10 +58,12 @@ type FileConfig struct {
 		Always  []string `json:"always"`
 		Exempt  []string `json:"exempt"`
 		Log     string   `json:"log"`
+		Keep    Duration `json:"keep"`
 	} `json:"bans"`
 	AutoOff struct {
 		MaxBans   int      `json:"maxBans"`
 		Window    Duration `json:"window"`
+		Mode      string   `json:"mode"`
 		StateFile string   `json:"stateFile"`
 	} `json:"autoOff"`
 	LAN string `json:"lan"`
@@ -120,16 +130,24 @@ func fileFromConfig(cfg Config) FileConfig {
 	f.Origins = cfg.Origins
 	f.TrustProxy = cfg.TrustProxy
 	f.Rooms.Max, f.Rooms.MaxMembers, f.Rooms.TTL = cfg.MaxRooms, cfg.MaxMembers, Duration(cfg.RoomTTL)
+	f.Rooms.ProofOfWork = cfg.PowBits
+	f.Connections.Max, f.Connections.JoinTimeout = cfg.Guard.MaxConns, Duration(cfg.JoinTimeout)
+	f.Connections.Queue = Size(cfg.QueueBytes)
 	f.Messages.MaxSize, f.Messages.PerSecond = Size(cfg.MaxMessage), cfg.MsgPerSec
 	f.Traffic.PerSecond, f.Traffic.Burst = Size(cfg.BytePerSec), Size(cfg.ByteBurst)
 	f.Traffic.Volume, f.Traffic.VolumeWindow = Size(cfg.Guard.VolumeBytes), Duration(cfg.Guard.VolumeWindow)
 	f.PerAddress.RoomsPerMinute, f.PerAddress.JoinsPerMinute = cfg.CreatePerMin, cfg.JoinPerMin
 	f.PerAddress.ConnectionsPerMinute, f.PerAddress.MaxConnections = cfg.Guard.ConnPerMin, cfg.Guard.MaxConnsPerIP
+	f.PerAddress.MaxRooms, f.PerAddress.MaxWaiting = cfg.MaxRoomsPerIP, cfg.MaxWaitingPerIP
 	g := cfg.Guard
 	f.Bans.Strikes, f.Bans.Window, f.Bans.Time = g.BanStrikes, Duration(g.BanWindow), Duration(g.BanTime)
-	f.Bans.Factor, f.Bans.Max, f.Bans.Log = g.BanFactor, Duration(g.BanMax), g.BanLog
+	f.Bans.Factor, f.Bans.Max, f.Bans.Log, f.Bans.Keep = g.BanFactor, Duration(g.BanMax), g.BanLog, Duration(g.BanKeep)
 	f.Bans.Always, f.Bans.Exempt = prefixStrings(g.Bans), prefixStrings(g.BanExempt)
 	f.AutoOff.MaxBans, f.AutoOff.Window, f.AutoOff.StateFile = g.AutoOffBans, Duration(g.AutoOffWindow), g.StateFile
+	f.AutoOff.Mode = "hard"
+	if g.AutoOffSoft {
+		f.AutoOff.Mode = "soft"
+	}
 	f.LAN = "off"
 	if cfg.LAN.IsValid() {
 		f.LAN = cfg.LAN.String()
@@ -145,12 +163,16 @@ func (f FileConfig) toConfig() (Config, error) {
 		MaxMessage: int(f.Messages.MaxSize), MsgPerSec: f.Messages.PerSecond,
 		BytePerSec: float64(f.Traffic.PerSecond), ByteBurst: float64(f.Traffic.Burst),
 		CreatePerMin: f.PerAddress.RoomsPerMinute, JoinPerMin: f.PerAddress.JoinsPerMinute,
+		MaxRoomsPerIP: f.PerAddress.MaxRooms, MaxWaitingPerIP: f.PerAddress.MaxWaiting, PowBits: f.Rooms.ProofOfWork,
+		JoinTimeout: time.Duration(f.Connections.JoinTimeout), QueueBytes: int64(f.Connections.Queue),
 		Guard: GuardConfig{
+			MaxConns:      f.Connections.Max,
 			MaxConnsPerIP: f.PerAddress.MaxConnections, ConnPerMin: f.PerAddress.ConnectionsPerMinute,
 			BanStrikes: f.Bans.Strikes, BanWindow: time.Duration(f.Bans.Window), BanTime: time.Duration(f.Bans.Time),
 			BanFactor: f.Bans.Factor, BanMax: time.Duration(f.Bans.Max), BanLog: f.Bans.Log,
 			VolumeBytes: int64(f.Traffic.Volume), VolumeWindow: time.Duration(f.Traffic.VolumeWindow),
 			AutoOffBans: f.AutoOff.MaxBans, AutoOffWindow: time.Duration(f.AutoOff.Window), StateFile: f.AutoOff.StateFile,
+			AutoOffSoft: f.AutoOff.Mode == "soft", BanKeep: time.Duration(f.Bans.Keep),
 		},
 	}
 	var err error
@@ -174,6 +196,14 @@ func (f FileConfig) toConfig() (Config, error) {
 		return cfg, fmt.Errorf("messages and traffic: maxSize >= 1KB, perSecond > 0")
 	case (cfg.TLSCert == "") != (cfg.TLSKey == ""):
 		return cfg, fmt.Errorf("tls: cert and key together, or neither")
+	case f.AutoOff.Mode != "soft" && f.AutoOff.Mode != "hard":
+		return cfg, fmt.Errorf("autoOff.mode: \"soft\" (running games go on) or \"hard\" (everything closed)")
+	case cfg.PowBits < 0 || cfg.PowBits > 22:
+		return cfg, fmt.Errorf("rooms.proofOfWork: 0 (off) to 22 bits; 18 takes a browser about a second, every bit doubles it")
+	case cfg.QueueBytes != 0 && cfg.QueueBytes < int64(cfg.MaxMessage):
+		return cfg, fmt.Errorf("connections.queue: at least messages.maxSize, or 0")
+	case cfg.JoinTimeout < 5*time.Second:
+		return cfg, fmt.Errorf("connections.joinTimeout: at least \"5s\"")
 	}
 	return cfg, nil
 }

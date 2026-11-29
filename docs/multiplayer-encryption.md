@@ -123,9 +123,28 @@ elliptic curve code beyond the browser's and a short room ID; planned once such 
 
 ### Limits
 
-What the relay still sees: who is in a room (peer IDs, IP addresses), when and how much they send,
-the MAC addresses of PCs, and how long a room exists. It can drop or delay data, or keep players
-apart.
+What the relay still sees, in spite of the encryption:
+
+| What | Visible | Meaning |
+|---|---|---|
+| IP addresses | yes | who connects, roughly from where |
+| times | yes | when somebody comes and goes, how long a room exists |
+| amount and rhythm of data | yes | how much and how often each player sends; that hints at **which game** runs (Doom ~3.3 KB/s, NES ~1.5 KB/s, a burst at the start is a save state) |
+| room ID | derived (32 hex digits) | not the name; but the same name and password always give the same ID, so the relay **recognises the same group** on every evening |
+| password check value | derived | lets the relay **guess a weak password or room name offline** (slowed down by the 600,000 rounds; a PAKE would stop it) |
+| members | yes | how many are in the room, their peer IDs and numbers, who created it (host) |
+| receiver of each packet | yes (4 bytes) | everybody, or one particular player |
+| session and sequence number | yes (8 + 8 bytes) | random per connection; tell only how many packets somebody sent |
+| MAC addresses of PCs | yes (12 bytes) | random from the emulator; the IP packets in the frames are sealed |
+| browser | yes | the `Origin` (which page) and the User-Agent (browser, operating system) |
+| player names, room name | **no** | the relay only gets "Player" and the room ID |
+| game data, chat, messages | **no** | sealed |
+
+In short: the relay knows **who (IP address) sends how much to whom in the same room, and when**,
+not **what**, and it recognises a group that comes back. It can drop or delay data, or keep
+players apart. IP addresses and times cannot be hidden from any relay (only with a VPN or Tor on
+the players' side); a room ID that changes every day, padding packets to fixed sizes and a PAKE
+would hide more and are not built in.
 
 - **Without a password** a relay that guesses the room name can sit in between (active, not by just
   recording). The safety code shows it, if the players compare it. A password or a random room

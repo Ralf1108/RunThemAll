@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"net/http/httptest"
 	"strings"
@@ -22,10 +23,14 @@ func startRelay(t *testing.T, cfg Config) string {
 }
 
 type testClient struct {
-	t    *testing.T
-	conn *websocket.Conn
+	t       *testing.T
+	conn    *websocket.Conn
+	welcome ctrlOut // the relay's first message: proof of work challenge
+	pending []ctrlOut
 }
 
+// dial connects; on the control socket it reads the relay's welcome (an Ethernet port or a
+// refused connection has none: that message stays for next).
 func dial(t *testing.T, url string) *testClient {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -35,11 +40,38 @@ func dial(t *testing.T, url string) *testClient {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.CloseNow() })
-	return &testClient{t, conn}
+	c := &testClient{t: t, conn: conn}
+	if strings.HasSuffix(url, "/v1") {
+		if msg, _ := c.next(); msg.Type == "welcome" {
+			c.welcome = msg
+		} else {
+			c.pending = append(c.pending, msg)
+		}
+	}
+	return c
 }
 
+// solvePow finds the proof of work for a welcome message, like the page does.
+func solvePow(t *testing.T, w ctrlOut) uint64 {
+	challenge, err := hex.DecodeString(w.Challenge)
+	if err != nil || len(challenge) != 16 {
+		t.Fatalf("bad challenge %q", w.Challenge)
+	}
+	for n := uint64(0); ; n++ {
+		if powOK(challenge, n, w.Bits) {
+			return n
+		}
+	}
+}
+
+// sendJSON sends a message; "create" and "enter" get the proof of work, unless they have one.
 func (c *testClient) sendJSON(v any) {
 	b, _ := json.Marshal(v)
+	var m map[string]any
+	if json.Unmarshal(b, &m) == nil && (m["type"] == "create" || m["type"] == "enter") && m["pow"] == nil && c.welcome.Bits > 0 {
+		m["pow"] = solvePow(c.t, c.welcome)
+		b, _ = json.Marshal(m)
+	}
 	if err := c.conn.Write(context.Background(), websocket.MessageText, b); err != nil {
 		c.t.Fatal(err)
 	}
@@ -48,6 +80,11 @@ func (c *testClient) sendJSON(v any) {
 // next returns the next message; text messages are decoded.
 func (c *testClient) next() (ctrlOut, []byte) {
 	c.t.Helper()
+	if len(c.pending) > 0 {
+		msg := c.pending[0]
+		c.pending = c.pending[1:]
+		return msg, nil
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	typ, data, err := c.conn.Read(ctx)

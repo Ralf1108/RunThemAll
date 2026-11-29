@@ -11,7 +11,13 @@
   "rooms": {
     "max": 1000,
     "maxMembers": 8,
-    "ttl": "12h"
+    "ttl": "12h",
+    "proofOfWork": 18
+  },
+  "connections": {
+    "max": 2000,
+    "joinTimeout": "1m",
+    "queue": "1MB"
   },
   "messages": {
     "maxSize": "16KB",
@@ -27,7 +33,9 @@
     "roomsPerMinute": 10,
     "joinsPerMinute": 30,
     "connectionsPerMinute": 60,
-    "maxConnections": 20
+    "maxConnections": 20,
+    "maxRooms": 20,
+    "maxWaiting": 10
   },
   "bans": {
     "strikes": 20,
@@ -37,11 +45,13 @@
     "max": "24h",
     "always": [],
     "exempt": [],
-    "log": "bans.jsonl"
+    "log": "bans.jsonl",
+    "keep": "24h"
   },
   "autoOff": {
     "maxBans": 10,
     "window": "1h",
+    "mode": "soft",
     "stateFile": "auto-off.json"
   },
   "lan": "192.168.77.0/24"
