@@ -55,7 +55,8 @@ relay.example.org {
 ```
 
 A public relay behind such a proxy, used only by RunThemAll, needs just this `config.json`
-(in the repository as `config.prod.json`; everything else keeps its default):
+(everything else keeps its default). The repository has it as `config.prod.json`, there with
+`trustProxy` off until the relay is known to be reachable only through the proxy:
 
 ```json
 {
@@ -67,7 +68,10 @@ A public relay behind such a proxy, used only by RunThemAll, needs just this `co
 - `trustProxy`: rate limits and bans use the real client IP, the last entry of `X-Forwarded-For`
   (the one your proxy adds; entries before it come from the client and could be made up). Without
   it all clients behind the proxy count as one address; the relay logs a warning when it sees
-  `X-Forwarded-For` then.
+  `X-Forwarded-For` then. Only switch it on when nobody can reach the relay directly (port bound to
+  127.0.0.1, firewall): whoever can, sends any `X-Forwarded-For` and dodges limits and bans, or gets
+  other addresses banned. Check from another computer that `http://your-server:8090/healthz` does
+  not answer.
 - `origins` keeps other **web pages** from using your relay in a browser. It does not stop programs
   outside a browser (they can send any `Origin` header); the traffic limits and bans below do.
 

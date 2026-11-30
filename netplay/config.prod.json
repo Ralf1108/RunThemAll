@@ -1,4 +1,4 @@
 {
   "origins": ["ralf1108.github.io"],
-  "trustProxy": true
+  "trustProxy": false
 }
