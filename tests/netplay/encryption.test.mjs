@@ -94,11 +94,16 @@ raw.close();
   M.c.close();
 }
 
-// Three players (the library also takes rooms without a password; the page always asks for one).
-const C = await enter('Open room', '', 'Carol');
-const D = await enter('open  ROOM', '', 'Dave');
+// Three players; no room without a password.
+{
+  let refused = false;
+  try { await roomSecrets('Open room', ''); } catch { refused = true; }
+  ok(refused, 'a room without a password is refused');
+}
+const C = await enter('Open room', 'pw2', 'Carol');
+const D = await enter('open  ROOM', 'pw2', 'Dave');
 await sleep(400);
-const E = await enter('Open Room', '', 'Erin');
+const E = await enter('Open Room', 'pw2', 'Erin');
 await sleep(600);
 ok(C.c.safetyCode && C.c.safetyCode === D.c.safetyCode && D.c.safetyCode === E.c.safetyCode, `three players, one safety code ${C.c.safetyCode}`);
 // Erin leaves: Carol and Dave make new sending keys, Erin's copies are worthless.

@@ -21,8 +21,8 @@ between browser and server: room name and password take the place of the certifi
 
 ### Room key: what the relay gets
 
-Room name and password **together** make the room. The page always asks for both (*New* makes
-random ones); the relay gets neither:
+Room name and password **together** make the room. Both are required, a room without a password
+does not exist (*New* makes random ones); the relay gets neither:
 
 | The page knows | The relay gets |
 |---|---|

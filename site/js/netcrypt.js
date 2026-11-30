@@ -16,7 +16,7 @@
 //
 //   nameBits = PBKDF2-SHA256(NAME, "RunThemAll netplay v3", 600 000 rounds)   NAME: the room name
 //              with spaces collapsed, in upper case
-//   secret   = PBKDF2-SHA256(password, nameBits, 600 000 rounds)   (no password: nameBits)
+//   secret   = PBKDF2-SHA256(password, nameBits, 600 000 rounds)   (a password is required)
 //   room ID  = HKDF(secret, "room id"), 16 bytes as hex: the room the relay sees
 //   key      = HKDF(secret, "packets"): AES-256-GCM, the room key
 //   pairSalt = HKDF(secret, "pair salt"), 32 bytes: salt of the ECDH pair keys
@@ -64,13 +64,14 @@ async function hkdfBytes(bits, info, length) {
 /**
  * Derives what the relay gets (the room ID) and the key of the room.
  * @param {string} name room name as typed
- * @param {string} password the page always asks for one; empty works too (then the name is all)
+ * @param {string} password required: without it the room name alone would be the key
  * @returns {Promise<{roomId:string, cipher:RoomCipher, pairSalt:Uint8Array}>}
  */
 export async function roomSecrets(name, password) {
   if (!crypto?.subtle) throw new Error('Encryption needs a secure page (https or localhost).');
+  if (!password) throw new Error('A room needs a password.');
   const nameBits = await pbkdf2(enc.encode(cleanRoomName(name).toUpperCase()), enc.encode(LABEL));
-  const secret = password ? await pbkdf2(enc.encode(password), nameBits) : nameBits;
+  const secret = await pbkdf2(enc.encode(password), nameBits);
   const roomId = hex(await hkdfBytes(secret, 'room id', 16));
   const { base, params } = await hkdf(secret, 'packets');
   const key = await crypto.subtle.deriveKey(params, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);

@@ -19,11 +19,14 @@ const RELAY_KEY = 'runthemall-netplay-relay';
 const NAME_KEY = 'runthemall-netplay-name';
 const REJOIN_KEY = 'runthemall-netplay-room'; // sessionStorage: the room of this tab
 
-/** Default relay: the one used last; on a local copy of the site the local relay. */
+/** The public relay (BlindSwitch) of RunThemAll. */
+export const PUBLIC_RELAY = 'wss://blindswitch.calmbush-df741883.swedencentral.azurecontainerapps.io';
+
+/** Default relay: the one used last; on a local copy of the site the local relay, else the public one. */
 function defaultRelay() {
   const saved = localStorage.getItem(RELAY_KEY);
   if (saved) return saved;
-  return /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'ws://localhost:8090' : '';
+  return /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'ws://localhost:8090' : PUBLIC_RELAY;
 }
 
 export const client = new NetplayClient();
@@ -318,6 +321,10 @@ export function initLobby($, appHooks) {
   });
 
   async function enter({ relayUrl, room, password, who }) {
+    if (!password) {
+      error('Enter the password of the room, or press New for a new room.');
+      return false;
+    }
     if (!relayUrl) {
       $('np-server').open = true;
       error('Enter the address of a relay server first (under Server).');

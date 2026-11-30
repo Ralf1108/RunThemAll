@@ -109,7 +109,8 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      one makes the room, and a wrong password is another, empty room. The panel starts with a
      random name and password filled in (*New* makes another pair, `js/roomname.js`). A field
      *Got an invitation link?* takes a pasted link and enters its room. The relay address is
-     under *Server* (remembered; `ws://localhost:8090` on localhost; open when empty).
+     under *Server* (remembered; by default the public relay `wss://blindswitch.calmbush-df741883.swedencentral.azurecontainerapps.io`,
+     `ws://localhost:8090` on localhost; open when empty).
      Everything in the room is end-to-end encrypted, the relay server cannot read it (section 5.6),
      with a link *How is this protected?*.
      In the room: room name, lock with "Encrypted" (tooltip explains) and a *?* button, the
@@ -445,7 +446,6 @@ home computers, BIOS files, CD images with `.cue`, muting Boxedwine and v86 (the
   - **Argon2id** instead of PBKDF2 for the room secret: memory-hard, so graphics cards
     help an attacker much less. Not in Web Crypto; needs a reviewed WebAssembly library (e.g.
     hash-wasm, MIT, ~30 KB). Costs ~0.3–1 s when entering a room.
-  - No public relay is set as default yet: players enter a relay address under *Server*.
   - OpenTTD (Boxedwine) over the virtual LAN: the client stops with its own crash report after
     receiving the map.
   - Doom shareware: the licence text is only in the original LHA-packed package, not checked yet.

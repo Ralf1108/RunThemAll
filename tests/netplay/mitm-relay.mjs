@@ -29,7 +29,7 @@ const fromHex = (h) => Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16));
  *   guess: the password the attacker believes in; rounds: play the safety code rounds
  * @returns {Promise<{stats:object, read:string[], close:()=>void}>}
  */
-export async function startMitm({ port, room, guess = '', rounds = true, upstream = 'ws://localhost:8090', log = () => {} }) {
+export async function startMitm({ port, room, guess, rounds = true, upstream = 'ws://localhost:8090', log = () => {} }) {
   const secrets = await roomSecrets(room, guess);
   const M = await sessionKeys(); // the attacker's key pair, shown to everybody in place of the others
   const players = new Map(); // peer -> {session, pub} (the real keys)
@@ -241,7 +241,7 @@ function readFrames(socket, onMessage) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [port = '8096', room = 'mitm test', guess = ''] = process.argv.slice(2);
+  const [port = '8096', room = 'mitm test', guess = 'password'] = process.argv.slice(2);
   const m = await startMitm({ port: Number(port), room, guess, upstream: process.env.RELAY ?? 'ws://localhost:8090', log: (t) => console.log('[mitm]', t) });
   setInterval(() => console.log('[mitm] stats', JSON.stringify(m.stats)), 10000);
 }

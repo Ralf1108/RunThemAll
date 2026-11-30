@@ -165,4 +165,5 @@ git clone https://github.com/Ralf1108/Blindswitch.git ../Blindswitch
 cd ../Blindswitch && go test ./... && go run . -config config.dev.json   # relay on ws://localhost:8090
 ```
 
-The page uses `ws://localhost:8090` as relay by default when it runs on localhost.
+The page uses `ws://localhost:8090` as relay by default when it runs on localhost; on GitHub Pages
+the public relay `wss://blindswitch.calmbush-df741883.swedencentral.azurecontainerapps.io` (`PUBLIC_RELAY` in `site/js/lobby.js`).
