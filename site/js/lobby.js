@@ -37,6 +37,8 @@ const activities = new Map();
 /** What this page runs, sent to the others. */
 let ownActivity = null;
 let render = () => {};
+/** The relay answered the current attempt to enter (proof of work asked): it is awake. */
+let relayAnswered = false;
 /** Password of the room (for the invitation link; it travels after the #, never to a server). */
 let roomPassword = '';
 /** Demo this page runs (id from demos.json), for the invitation link. */
@@ -310,6 +312,7 @@ export function initLobby($, appHooks) {
   // A new room costs a proof of work (SPECIFICATION.md of BlindSwitch); 18 bits are about a second.
   // More bits: the relay is busy or this address opened many rooms. Each bit doubles the time.
   client.addEventListener('proof', (e) => {
+    relayAnswered = true;
     const bits = e.detail;
     $('np-enter').textContent = bits <= 18 ? 'Entering …' : 'Entering … (busy relay, a few seconds)';
   });
@@ -333,12 +336,18 @@ export function initLobby($, appHooks) {
     }
     error('');
     $('np-enter').disabled = true;
+    let waking = 0;
     try {
       // End-to-end encryption (netcrypt.js): the relay gets a room ID made from name and
       // password instead of them, and "Player" instead of the player's name.
       $('np-enter').textContent = 'Encrypting …';
       const { roomId, cipher, pairSalt } = await roomSecrets(room, password);
       $('np-enter').textContent = 'Entering …'; // a new room costs a second or more (proof of work)
+      // No answer after a few seconds: the relay is probably waking up (up to a minute).
+      relayAnswered = false;
+      waking = setTimeout(() => {
+        if (!relayAnswered && !client.connected) $('np-enter').textContent = 'Waking up the relay, up to a minute …';
+      }, 4000);
       await client.open(relayUrl, { type: 'enter', room: roomId, name: 'Player' },
         { cipher, pairSalt, room: cleanRoomName(room), name: who || 'Player' });
       roomPassword = password;
@@ -351,6 +360,7 @@ export function initLobby($, appHooks) {
       error(err.message);
       return false;
     } finally {
+      clearTimeout(waking);
       $('np-enter').disabled = false;
       $('np-enter').textContent = 'Enter room';
     }

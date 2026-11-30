@@ -176,7 +176,9 @@ export class NetplayClient extends EventTarget {
         settled = true;
         reject(new Error(message));
       };
-      let timer = setTimeout(() => { fail('The relay did not answer.'); ws.close(); }, 15000);
+      // Up to a minute for the first answer: a relay that sleeps while nobody uses it (cold start
+      // of a cloud container) needs that long to wake up.
+      let timer = setTimeout(() => { fail('The relay did not answer within a minute.'); ws.close(); }, 60000);
       // The relay speaks first (welcome), then we ask for the room. If the room has to be made,
       // the relay answers with a puzzle (proof of work) and we ask again with the solution.
       const gone = () => this.ws !== ws || ws.readyState !== WebSocket.OPEN;
