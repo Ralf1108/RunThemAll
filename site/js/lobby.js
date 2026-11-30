@@ -387,10 +387,10 @@ export function initLobby($, appHooks) {
       $('np-enter').textContent = 'Encrypting …';
       const { roomId, cipher, pairSalt } = await roomSecrets(room, password);
       $('np-enter').textContent = 'Entering …'; // a new room costs a second or more (proof of work)
-      // No answer after a few seconds: the relay is probably waking up (up to a minute).
+      // No answer after a few seconds: the relay is probably waking up (a cold start takes up to 90 s).
       relayAnswered = false;
       waking = setTimeout(() => {
-        if (!relayAnswered && !client.connected) $('np-enter').textContent = 'Waking up the relay, up to a minute …';
+        if (!relayAnswered && !client.connected) $('np-enter').textContent = 'Waking up the relay, up to 90 seconds …';
       }, 4000);
       await client.open(relayUrl, { type: 'enter', room: roomId, name: 'Player' },
         { cipher, pairSalt, room: cleanRoomName(room), name: who || 'Player' });
