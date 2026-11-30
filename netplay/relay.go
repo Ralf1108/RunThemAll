@@ -92,7 +92,7 @@ func DefaultConfig() Config {
 		MaxMembers: 8,
 		MaxMessage: 16 * 1024,
 		RoomTTL:    12 * time.Hour,
-		RoomIdle:   30 * time.Minute,
+		RoomIdle:   15 * time.Minute,
 		// Measured (2 players, bytes delivered per player): Doom and Heretic 3.3 KB/s, NES lockstep
 		// 1.5 KB/s, Duke Nukem 3D 0.8 KB/s. Doom with 4 players: ~10 KB/s per player.
 		MsgPerSec:       600,
@@ -107,7 +107,7 @@ func DefaultConfig() Config {
 		QueueTotal:      256 << 20, // far more than 2000 connections ever have waiting in normal use
 		PowBits:         18,
 		PowBusy:         30,
-		DayBytes:        100 << 30, // about 100 Doom players (10 KB/s each) around the clock
+		DayBytes:        1 << 30, // for a start: about 10 Doom players (10 KB/s each) for 3 hours
 		LAN:             netip.MustParsePrefix("192.168.77.0/24"),
 		Guard: GuardConfig{
 			MaxConns:      2000,

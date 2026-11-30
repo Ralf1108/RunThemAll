@@ -345,9 +345,9 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
   between actively (shown by the safety code). All members can read everything. The relay can
   drop or delay data. The page itself has to be trusted (whoever delivers it could change it).
 - **Relay rules** (defaults; all settings in the relay's `config.json`): 8 players per room, 1000 rooms, a room closes
-  after 12 h, or after 30 minutes in which nothing was sent; per player 600 messages/s and 64 KB/s counted as delivered (size × recipients), with
+  after 12 h, or after 15 minutes in which nothing was sent; per player 600 messages/s and 64 KB/s counted as delivered (size × recipients), with
   8 MB in reserve for save states, messages up to 16 KB (more is dropped); per address 200 MB per
-  hour (more: banned at once); for the whole relay 100 GB per day (more: nobody new until midnight
+  hour (more: banned at once); for the whole relay 1 GB per day (more: nobody new until midnight
   UTC, running games go on); measured need: Doom/Heretic 3.3 KB/s per player (2 players), NES and
   SNES 1.2–1.9 KB/s, Duke Nukem 3D 0.8 KB/s; `js/wine-net.js` paces itself to 48 KB/s (4 MB
   reserve) so TCP streams are not cut; per

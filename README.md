@@ -99,13 +99,13 @@ through a **relay server** on the internet, a bit like a post office.
 
 **Rules of the relay server** (the defaults; whoever runs a relay can change them in its `config.json`):
 
-- at most **8 players per room**, rooms close after 12 hours, or after 30 minutes in which
+- at most **8 players per room**, rooms close after 12 hours, or after 15 minutes in which
   nothing was sent;
 - per player at most **64 KB per second** (what arrives at all the others together; games need
   1–10 KB/s) with a reserve of 8 MB for a save state, 600 messages per second, a message at most
   16 KB; more is dropped like lost network packets;
 - per internet address at most **200 MB per hour** (a Doom player needs about 40 MB): more
-  blocks the address at once; for the whole relay at most **100 GB per day**, then nobody new
+  blocks the address at once; for the whole relay at most **1 GB per day** (for a start), then nobody new
   gets in until midnight (UTC) and running games go on;
 - per internet address: 10 new rooms, 30 entries and 60 connections per minute, at most 20
   connections and 20 open rooms at the same time (enough for a LAN party behind one router);

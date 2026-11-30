@@ -12,7 +12,7 @@
     "max": 1000,
     "maxMembers": 8,
     "ttl": "12h",
-    "idle": "30m",
+    "idle": "15m",
     "proofOfWork": 18,
     "proofOfWorkBusy": 30
   },
@@ -31,7 +31,7 @@
     "burst": "8MB",
     "volume": "200MB",
     "volumeWindow": "1h",
-    "perDay": "100GB"
+    "perDay": "1GB"
   },
   "perAddress": {
     "roomsPerMinute": 10,

@@ -209,7 +209,7 @@ closes when the member leaves. A member can open several ports.
 | messages per member (control socket and ports together) | 600/s, bursts up to twice | dropped |
 | bytes per member, counted as delivered (size × recipients: a broadcast to 7 costs 7 times) | 64 KB/s, reserve 8 MB | dropped |
 | bytes per address, counted as delivered | 200 MB per hour | address banned at once |
-| bytes of the whole relay, counted as delivered | 100 GB per UTC day | nobody new until 00:00 UTC (6.4) |
+| bytes of the whole relay, counted as delivered | 1 GB per UTC day | nobody new until 00:00 UTC (6.4) |
 | message size | 16 KB | connection closed |
 | members per room | 8 | `full` |
 | rooms | 1000 | `busy` |
@@ -279,7 +279,7 @@ Only the operator switches it on again: delete the state file and restart, or st
 ### 6.4 Traffic of the day
 
 The relay adds up all bytes it delivers (the same count as the limits per member: size ×
-recipients) per UTC day; `/healthz` shows them as `trafficToday`. Over `traffic.perDay` (100 GB)
+recipients) per UTC day; `/healthz` shows them as `trafficToday`. Over `traffic.perDay` (1 GB)
 it takes no new control sockets until 00:00 UTC: they get HTTP 503 with a text that says so.
 Running rooms go on, and their members may still open Ethernet ports, like after a soft auto-off;
 but it ends by itself at midnight. Meanwhile `/healthz` answers 503 with

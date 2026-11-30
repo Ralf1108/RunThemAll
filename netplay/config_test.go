@@ -31,12 +31,12 @@ func TestConfigDefaultsRoundTrip(t *testing.T) {
 	}
 	if cfg.BytePerSec != 64<<10 || cfg.Guard.VolumeBytes != 200<<20 || cfg.Guard.BanTime != 10*time.Minute ||
 		cfg.Guard.AutoOffBans != 10 || cfg.MaxMembers != 8 || cfg.LAN.String() != "192.168.77.0/24" ||
-		cfg.RoomIdle != 30*time.Minute || cfg.PowBusy != 30 || cfg.QueueTotal != 256<<20 || cfg.DayBytes != 100<<30 ||
+		cfg.RoomIdle != 15*time.Minute || cfg.PowBusy != 30 || cfg.QueueTotal != 256<<20 || cfg.DayBytes != 1<<30 ||
 		cfg.Guard.IPv6Wide != 4 || cfg.LogRooms {
 		t.Fatalf("defaults changed on the way: %+v", cfg)
 	}
 	for _, want := range []string{`"perSecond": "64KB"`, `"volume": "200MB"`, `"time": "10m"`, `"maxBans": 10`,
-		`"idle": "30m"`, `"proofOfWorkBusy": 30`, `"queueTotal": "256MB"`, `"perDay": "100GB"`, `"ipv6Wide": 4`, `"rooms": false`} {
+		`"idle": "15m"`, `"proofOfWorkBusy": 30`, `"queueTotal": "256MB"`, `"perDay": "1GB"`, `"ipv6Wide": 4`, `"rooms": false`} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("printed config lacks %s:\n%s", want, data)
 		}

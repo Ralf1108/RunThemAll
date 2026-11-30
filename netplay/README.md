@@ -121,7 +121,7 @@ Missing fields keep their default, unknown fields are an error. Durations as `"9
 | `rooms.max` | `1000` | rooms at the same time |
 | `rooms.maxMembers` | `8` | members per room |
 | `rooms.ttl` | `"12h"` | a room is closed after this time |
-| `rooms.idle` | `"30m"` | a room in which nothing was passed on for this time is closed (a forgotten browser tab); at least `"1m"`; `0`: never |
+| `rooms.idle` | `"15m"` | a room in which nothing was passed on for this time is closed (a forgotten browser tab); at least `"1m"`; `0`: never |
 | `rooms.proofOfWork` | `18` | proof of work for a new room in bits: about 2^bits SHA-256 hashes, 18 ≈ 1 s in a browser (each bit more doubles it); it gets harder by up to 3 bits, see below; `0`: off |
 | `rooms.proofOfWorkBusy` | `30` | from this many new rooms per minute on the whole relay the proof of work gets harder for everybody; `0`: never |
 | `connections.max` | `2000` | open connections of the whole relay (control sockets and Ethernet ports); more get HTTP 503; also limits the TCP connections (to 256 more); `0`: no limit |
@@ -134,7 +134,7 @@ Missing fields keep their default, unknown fields are an error. Durations as `"9
 | `traffic.burst` | `"8MB"` | reserve per member above `perSecond`, for one-off transfers (a save state) |
 | `traffic.volume` | `"200MB"` | traffic an address may cause within `volumeWindow` (delivered); more bans it at once; `0`: no limit |
 | `traffic.volumeWindow` | `"1h"` | time window of `volume` |
-| `traffic.perDay` | `"100GB"` | traffic of the whole relay per UTC day (delivered); over it nobody new gets in until 00:00 UTC, running games go on; `0`: no limit |
+| `traffic.perDay` | `"1GB"` | traffic of the whole relay per UTC day (delivered); over it nobody new gets in until 00:00 UTC, running games go on; `0`: no limit |
 | `perAddress.roomsPerMinute` | `10` | new rooms per minute per address |
 | `perAddress.joinsPerMinute` | `30` | attempts to enter a room per minute per address (one per connection, new room or not) |
 | `perAddress.connectionsPerMinute` | `60` | new connections per minute per address |
@@ -216,16 +216,16 @@ With `rooms.proofOfWork` 22 (the maximum) the hardest puzzle has 25 bits; that t
 `connections.joinTimeout` on most devices, so keep the base value well below.
 
 **Traffic of the day.** A rented server has a traffic allowance. The relay adds up everything it
-delivers per UTC day (`trafficToday` in `/healthz`). Over `traffic.perDay` (100 GB, about 100 Doom
-players around the clock) it takes no new players until 00:00 UTC (HTTP 503 with a text that says
+delivers per UTC day (`trafficToday` in `/healthz`). Over `traffic.perDay` (1 GB, about 10 Doom
+players for 3 hours; a small start for testing, raise it for real use) it takes no new players until 00:00 UTC (HTTP 503 with a text that says
 so, `/healthz` 503 with `"budget":true`); games that already run go on, and their members may
 still plug in their PCs' network cards. It ends by itself at midnight, and the log gets one line
 when it starts and one when it ends. The count is kept in memory only: **a restart starts it at
 0**, so restarting several times a day lets through more than the budget.
 
-**Idle rooms.** A room in which nothing was passed on for `rooms.idle` (30 minutes) is closed:
+**Idle rooms.** A room in which nothing was passed on for `rooms.idle` (15 minutes) is closed:
 no packet, message or frame went from one member to another, and nobody entered. That is a
-browser tab somebody forgot, or a player waiting alone for more than half an hour. The members
+browser tab somebody forgot, or a player waiting alone for more than a quarter of an hour. The members
 get a `bye` message that says why (also when a room reaches `rooms.ttl`), so the page can tell
 the player instead of just showing a lost connection.
 
