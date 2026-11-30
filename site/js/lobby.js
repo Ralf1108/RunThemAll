@@ -307,8 +307,7 @@ export function initLobby($, appHooks) {
   // More bits: the relay is busy or this address opened many rooms. Each bit doubles the time.
   client.addEventListener('proof', (e) => {
     const bits = e.detail;
-    if (bits <= 18) $('np-enter').textContent = 'Making the room …';
-    else $('np-enter').textContent = `Making the room: the relay is busy, about ${2 ** (bits - 18)} s …`;
+    $('np-enter').textContent = bits <= 18 ? 'Entering …' : 'Entering … (busy relay, a few seconds)';
   });
   client.addEventListener('close', (e) => {
     activities.clear();
