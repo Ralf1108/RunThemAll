@@ -360,7 +360,7 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
   strikes for limits hit, broken handshakes, missing proof of work, unknown Ethernet tokens and
   flooding; 20 strikes in 10 minutes ban the address for 10 minutes (three
   times as long per further ban within a day: 30 min, 90 min … at most 24 h), open connections are closed, the page shows the end
-  of the ban (`guard.go` and README of BlindSwitch); four banned IPv6 /64 networks of one
+  of the ban (`guard.go` and [docs/protection.md](https://github.com/Ralf1108/Blindswitch/blob/main/docs/protection.md) of BlindSwitch); four banned IPv6 /64 networks of one
   /48 ban the /48. Every ban is written to a ban list
   (`bans.jsonl`, read again at a restart, entries removed after 24 hours); more than 10 bans
   within an hour switch the relay off (auto-off, soft by default: running games go on, nobody new

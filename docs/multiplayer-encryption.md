@@ -9,7 +9,7 @@ described here happens in the browser. Overview for everybody: the *?* in the ro
 
 Two layers protect the traffic:
 
-- **Transport (TLS):** run the relay with `wss://` (certificate or reverse proxy, see [BlindSwitch's README](https://github.com/Ralf1108/Blindswitch#run-it)).
+- **Transport (TLS):** run the relay with `wss://` (certificate or reverse proxy, see [BlindSwitch: Hosting](https://github.com/Ralf1108/Blindswitch/blob/main/docs/hosting.md#2-add-tls-wss)).
   This hides everything from the networks in between. Pages on https can only use `wss://`.
 - **End to end (in the browser, [`site/js/netcrypt.js`](../site/js/netcrypt.js), [`site/js/netplay.js`](../site/js/netplay.js)):** everything the
   players send each other is sealed with AES-256-GCM before it leaves the browser. The relay, its

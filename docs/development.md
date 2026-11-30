@@ -154,7 +154,7 @@ scripts/
 ## Multiplayer relay (BlindSwitch)
 
 The relay server for playing together over the network is **BlindSwitch**, a separate Go program
-in its own repository: [https://github.com/Ralf1108/Blindswitch](https://github.com/Ralf1108/Blindswitch) (README for running and options, SPECIFICATION.md for the
+in its own repository: [https://github.com/Ralf1108/Blindswitch](https://github.com/Ralf1108/Blindswitch) (README; running it in docs/hosting.md, settings in docs/configuration.md, SPECIFICATION.md for the
 protocol). Its history up to 30 Nov 2026 is also here, in the folders `netplay/` and
 `blindswitch/`; `concepts/netplay-recherche.md` has the research behind it. It is not part of the
 static site and not deployed by the Pages workflow. For local multiplayer tests, check it out next
