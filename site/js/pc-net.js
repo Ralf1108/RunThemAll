@@ -1,57 +1,25 @@
-// The network card of a PC (v86) in an encrypted multiplayer room. v86 hands every Ethernet
-// frame to us ("net0-send") instead of talking to the relay itself; the frames go over the
-// player's Ethernet port of the relay (/v1/eth), sealed with the player's sending key
-// (netplay.js, netcrypt.js). On the wire: [12 bytes MAC addresses][8 bytes session][sealed:
-// 8 bytes sequence number + rest of the frame]. The MAC addresses stay readable, the relay
-// switches by them; the session tells the receivers whose key opens the frame. Type and content
-// of every frame are encrypted; the sequence number (own numbering for the Ethernet port) stops
-// the relay from sending a frame again (replay protection, see NetplayClient.accept).
-//
-// Frames of PACK_FROM bytes and more are packed with deflate-raw (the browser's
-// CompressionStream) before sealing, if that makes them smaller: measured, ping frames shrink by
-// 90 %, while small frames and packed data (archives, images) do not. Each frame is packed on its
-// own, so a lost frame costs nothing else. A packed frame is sealed with the label "z" instead of
-// "e"; the receiver tries "e" first, then "z" (the label is authenticated, the relay cannot
-// change it). A page from before packing drops packed frames.
+// The network card of a PC (v86) in a multiplayer room. v86 hands every Ethernet frame to us
+// ("net0-send") instead of talking to the relay itself; the frames go over the player's
+// Ethernet port of the relay (/v1/eth), sealed with the player's sending key (netplay.js,
+// netcrypt.js). On the wire: [12 bytes MAC addresses][8 bytes session][8 bytes sequence
+// number][sealed rest of the frame]. The MAC addresses stay readable, the relay switches by
+// them; the session tells the receivers whose key opens the frame. Type and content of every
+// frame are encrypted. The sequence number (own numbering for the Ethernet port) is the nonce
+// and stops the relay from sending a frame again (replay protection, see NetplayClient.accept).
 //
 // Because the relay cannot read the frames, it cannot hand out addresses either: every browser
 // answers DHCP (and ARP for the server address) of its own PC. The address comes from the
 // player's number in the room, so the PCs of a room never get the same one:
 // 192.168.77.<9 + number>/24, the virtual server is 192.168.77.1 (like the relay's own DHCP).
 
-import { context } from './netcrypt.js';
-import { ethernetUrl, hexOf } from './netplay.js';
+import { ETHERNET, context, counterNonce } from './netcrypt.js';
+import { ethernetProtocol, ethernetUrl, hexOf } from './netplay.js';
 
+const HEAD = 28; // MAC addresses, session, sequence number
 const SERVER_MAC = [0x02, 0x52, 0x54, 0x41, 0x00, 0x01];
 const NET = [192, 168, 77];
 const SERVER_IP = [...NET, 1];
 const LEASE_SECONDS = 24 * 60 * 60;
-const PACK_FROM = 200; // bytes after the MAC addresses; smaller frames hardly shrink
-const UNPACK_MAX = 65536; // an unpacked frame is never larger (Ethernet: 1500, jumbo 9000)
-
-/** deflate-raw of one frame body. */
-export async function pack(bytes) {
-  const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
-}
-
-/** Unpacks one frame body; refuses more than `max` bytes (a packed "bomb" from a member). */
-export async function unpack(bytes, max = UNPACK_MAX) {
-  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
-  const parts = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > max) { reader.cancel().catch(() => {}); throw new Error('frame too large'); }
-    parts.push(value);
-  }
-  const out = new Uint8Array(size);
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
-}
 
 export class SealedEthernet {
   /**
@@ -65,10 +33,8 @@ export class SealedEthernet {
     this.waiting = []; // frames before the port is open
     this.tx = Promise.resolve();
     this.rx = Promise.resolve();
-    this.seq = 0n;
-    this.packed = 0; // frames sent packed
-    this.saved = 0; // bytes saved by packing
-    this.ws = new WebSocket(ethernetUrl(client.relay, client.token));
+    // The token as subprotocol: not in the URL, so not in the access log of a proxy.
+    this.ws = new WebSocket(ethernetUrl(client.relay), [ethernetProtocol(client.token)]);
     this.ws.binaryType = 'arraybuffer';
     this.ws.onopen = () => { for (const f of this.waiting.splice(0)) this.ws.send(f); };
     this.ws.onmessage = (e) => this.receive(new Uint8Array(e.data));
@@ -84,48 +50,42 @@ export class SealedEthernet {
       if (reply) setTimeout(() => this.emulator.bus.send('net0-receive', reply), 0);
       return;
     }
-    const header = new Uint8Array(20);
+    const header = new Uint8Array(HEAD);
     header.set(frame.subarray(0, 12));
     header.set(this.client.session, 12);
-    const seq = ++this.seq; // numbered now: frames go out in the order of the calls
-    const body = frame.slice(12);
-    const packed = body.length < PACK_FROM ? Promise.resolve(null)
-      : pack(body).then((z) => (z.length < body.length ? z : null), () => null);
-    const sealed = packed.then((z) => {
-      const content = z ?? body;
-      const plain = new Uint8Array(8 + content.length);
-      new DataView(plain.buffer).setBigUint64(0, seq);
-      plain.set(content, 8);
-      if (z) { this.packed++; this.saved += body.length - z.length; }
-      return this.client.keys.sender.seal(plain, context(z ? 'z' : 'e', header));
-    });
+    // The counter lives with the keys (client): a second network card must not start at 1 again.
+    new DataView(header.buffer).setBigUint64(20, ++this.client.ethSeq);
+    // The whole header is bound to the frame (additional data), its last 8 bytes are the nonce.
+    const sealed = this.client.keys.sender.sealAt(counterNonce(ETHERNET, header.subarray(20)), frame.subarray(12), context('e', header));
     this.tx = this.tx.then(() => sealed).then((s) => {
-      const out = new Uint8Array(20 + s.length);
+      const out = new Uint8Array(HEAD + s.length);
       out.set(header);
-      out.set(s, 20);
+      out.set(s, HEAD);
       if (this.ws.readyState === WebSocket.OPEN) this.ws.send(out);
       else if (this.ws.readyState === WebSocket.CONNECTING && this.waiting.length < 64) this.waiting.push(out);
     }).catch(() => {});
   }
 
   receive(data) {
-    if (data.length < 20) return;
-    const header = data.slice(0, 20);
+    if (data.length < HEAD + 16) return;
+    const header = data.slice(0, HEAD);
     const session = hexOf(header.subarray(12, 20));
     const sender = this.client.senderBySession(session);
     if (!sender?.ready) return; // unknown or not yet introduced: dropped
-    const sealed = data.slice(20);
-    const opened = sender.cipher.open(sealed, context('e', header)).then((plain) => ({ plain, packed: false }),
-      () => sender.cipher.open(sealed, context('z', header)).then((plain) => ({ plain, packed: true })));
-    this.rx = this.rx.then(() => opened).then(async ({ plain, packed }) => {
-      if (plain.length < 8) return;
-      if (!this.client.accept(null, session, new DataView(plain.buffer, plain.byteOffset).getBigUint64(0), 'eseq')) return;
-      const body = packed ? await unpack(plain.subarray(8)) : plain.subarray(8);
-      const frame = new Uint8Array(12 + body.length);
+    const nonce = counterNonce(ETHERNET, header.subarray(20)), body = data.slice(HEAD), bound = context('e', header);
+    // After a member left, the sender has a new key; frames sealed just before may still arrive.
+    const before = Date.now() < sender.previousUntil ? sender.previous : null;
+    const opened = sender.cipher.openAt(nonce, body, bound).catch((err) => {
+      if (!before) throw err;
+      return before.openAt(nonce, body, bound);
+    });
+    this.rx = this.rx.then(() => opened).then((plain) => {
+      if (!this.client.accept(null, session, new DataView(header.buffer).getBigUint64(20), 'eseq')) return;
+      const frame = new Uint8Array(12 + plain.length);
       frame.set(header.subarray(0, 12));
-      frame.set(body, 12);
+      frame.set(plain, 12);
       this.emulator.bus.send('net0-receive', frame);
-    }).catch(() => { /* not sealed with the sender's key, or broken packing: dropped */ });
+    }).catch(() => { /* not sealed with the sender's key: dropped */ });
   }
 
   close() {

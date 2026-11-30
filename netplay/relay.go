@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
@@ -34,6 +33,9 @@ type Config struct {
 	MaxMembers int
 	MaxMessage int
 	RoomTTL    time.Duration
+	// A room in which nothing was passed on for RoomIdle is closed: a forgotten browser tab
+	// should not hold a room (and its connections) until RoomTTL. 0: never.
+	RoomIdle time.Duration
 
 	// Traffic per client: messages per second (bursts up to twice as much), bytes delivered per
 	// second (sent times recipients) with a reserve of ByteBurst for one-off transfers (a save
@@ -53,14 +55,27 @@ type Config struct {
 
 	// A connection must be in a room within JoinTimeout. QueueBytes: data waiting for a slow
 	// receiver, per connection; more is dropped like lost packets (0: only the 256 message queue).
+	// QueueTotal: the same for all connections together, so that many slow receivers cannot use
+	// up the memory (0: no limit).
 	JoinTimeout time.Duration
 	QueueBytes  int64
+	QueueTotal  int64
 
-	// Proof of work before creating or entering a room: the browser has to find a number whose
-	// SHA-256 hash with the relay's challenge starts with PowBits zero bits (about 2^PowBits
-	// hashes; 18: about a second). It costs a player a second, a bot that opens thousands of
-	// rooms hours. 0: off.
+	// Proof of work before a new room: the browser has to find a number whose SHA-256 hash with
+	// the relay's challenge starts with PowBits zero bits (about 2^PowBits hashes; 18: about a
+	// second). It costs a player a second, a bot that opens thousands of rooms hours. 0: off.
+	// It gets harder, by up to 3 bits, when the relay is busy (PowBusy or more new rooms within
+	// a minute; 0: never) and for an address that opens many rooms, see powBits.
 	PowBits int
+	PowBusy int
+
+	// DayBytes: bytes the whole relay delivers per UTC day; over it nobody new gets in until
+	// midnight UTC (0: no limit). A rented server has a traffic allowance.
+	DayBytes int64
+
+	// LogRooms: log lines about rooms and peers (joined, left, closed). Off by default: the log
+	// of a public relay should not record who played when.
+	LogRooms bool
 
 	// Network of every room for the DHCP server (PCs with a network card); invalid: no DHCP.
 	LAN netip.Prefix
@@ -77,6 +92,7 @@ func DefaultConfig() Config {
 		MaxMembers: 8,
 		MaxMessage: 16 * 1024,
 		RoomTTL:    12 * time.Hour,
+		RoomIdle:   30 * time.Minute,
 		// Measured (2 players, bytes delivered per player): Doom and Heretic 3.3 KB/s, NES lockstep
 		// 1.5 KB/s, Duke Nukem 3D 0.8 KB/s. Doom with 4 players: ~10 KB/s per player.
 		MsgPerSec:       600,
@@ -87,8 +103,11 @@ func DefaultConfig() Config {
 		MaxRoomsPerIP:   20,
 		MaxWaitingPerIP: 10, // a LAN party of 8 entering at the same moment
 		JoinTimeout:     time.Minute,
-		QueueBytes:      1 << 20, // save states go in windows of ~400 KB (ejs-netplay.js)
+		QueueBytes:      1 << 20,   // save states go in windows of ~400 KB (ejs-netplay.js)
+		QueueTotal:      256 << 20, // far more than 2000 connections ever have waiting in normal use
 		PowBits:         18,
+		PowBusy:         30,
+		DayBytes:        100 << 30, // about 100 Doom players (10 KB/s each) around the clock
 		LAN:             netip.MustParsePrefix("192.168.77.0/24"),
 		Guard: GuardConfig{
 			MaxConns:      2000,
@@ -107,48 +126,134 @@ func DefaultConfig() Config {
 			AutoOffSoft:   true, // running rooms go on, nobody new gets in
 			StateFile:     "auto-off.json",
 			BanKeep:       24 * time.Hour,
+			IPv6Wide:      4,
 		},
 	}
 }
 
-// Hub knows all rooms. Room codes and peer IDs are unique per hub.
+// Hub knows all rooms. Room names and peer IDs are unique per hub.
 type Hub struct {
 	cfg     Config
 	mu      sync.Mutex
 	rooms   map[string]*Room
 	peers   map[uint32]*Client
 	tokens  map[string]*Client
+	clients map[*Client]struct{} // every control socket, also before it is in a room (Shutdown)
 	creates *IPLimiter
 	joins   *IPLimiter
 	guard   *Guard
 	owned   map[string]int // open rooms per address (ipKey of the creator)
 	waiting map[string]int // connections per address that are not in a room yet
 
+	// When rooms were created, for the proof of work that gets harder (powBits): the newest ones
+	// of the whole relay and of every address. Only as many as the hardest proof needs.
+	created   []time.Time
+	createdBy map[string][]time.Time
+
+	queued  atomic.Int64 // bytes waiting in all out queues, see Config.QueueTotal
+	budget  dayBudget
+	closing atomic.Bool // Shutdown: no new connections
+
 	proxyWarning sync.Once
 }
 
 func NewHub(cfg Config) *Hub {
 	return &Hub{
-		cfg:     cfg,
-		rooms:   map[string]*Room{},
-		peers:   map[uint32]*Client{},
-		tokens:  map[string]*Client{},
-		creates: NewIPLimiter(cfg.CreatePerMin/60, cfg.CreatePerMin),
-		joins:   NewIPLimiter(cfg.JoinPerMin/60, cfg.JoinPerMin),
-		guard:   NewGuard(cfg.Guard),
-		owned:   map[string]int{},
-		waiting: map[string]int{},
+		cfg:       cfg,
+		rooms:     map[string]*Room{},
+		peers:     map[uint32]*Client{},
+		tokens:    map[string]*Client{},
+		clients:   map[*Client]struct{}{},
+		creates:   NewIPLimiter(cfg.CreatePerMin/60, cfg.CreatePerMin),
+		joins:     NewIPLimiter(cfg.JoinPerMin/60, cfg.JoinPerMin),
+		guard:     NewGuard(cfg.Guard),
+		owned:     map[string]int{},
+		waiting:   map[string]int{},
+		createdBy: map[string][]time.Time{},
+		budget:    dayBudget{limit: cfg.DayBytes},
 	}
 }
 
+// logRoom logs a line about a room or a peer, if the operator wants them (Config.LogRooms).
+func (h *Hub) logRoom(format string, args ...any) {
+	if h.cfg.LogRooms {
+		log.Printf(format, args...)
+	}
+}
+
+// reserve counts n bytes that are about to wait in an out queue against QueueTotal; false: no
+// room, the data is dropped. Whoever takes the data out of the queue gives the bytes back.
+func (h *Hub) reserve(n int64) bool {
+	if h.queued.Add(n) > h.cfg.QueueTotal && h.cfg.QueueTotal > 0 {
+		h.queued.Add(-n)
+		return false
+	}
+	return true
+}
+
+// account hands traffic a client caused (bytes delivered) to the limit per address and to the
+// budget of the day. Clients collect their traffic and call this about once a second (see
+// traffic.add): both take a lock shared by the whole relay, too costly for every packet.
+func (h *Hub) account(ip string, n int64) {
+	if n <= 0 {
+		return
+	}
+	h.guard.Volume(ip, n)
+	h.budget.add(n, time.Now())
+}
+
+// dayBudget counts the bytes the relay delivered today (UTC). Over the limit the relay takes
+// no new connections until the day ends; running games go on. In memory only: a restart starts
+// at 0.
+type dayBudget struct {
+	limit int64 // 0: none
+
+	mu   sync.Mutex
+	day  int64 // days since 1970, UTC
+	used int64
+	over bool
+}
+
+// roll starts a new day when the date has changed (b.mu held).
+func (b *dayBudget) roll(now time.Time) {
+	day := now.Unix() / 86400
+	if day == b.day {
+		return
+	}
+	if b.over {
+		log.Print("traffic: a new day (UTC) has begun, the relay takes new connections again")
+	}
+	b.day, b.used, b.over = day, 0, false
+}
+
+func (b *dayBudget) add(n int64, now time.Time) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.roll(now)
+	b.used += n
+	if b.limit > 0 && !b.over && b.used > b.limit {
+		b.over = true
+		log.Printf("traffic: the budget of %s for today is used up: no new connections until 00:00 UTC, running games go on", formatSize(b.limit))
+	}
+}
+
+// state: bytes delivered today, and whether that is over the budget.
+func (b *dayBudget) state(now time.Time) (used int64, over bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.roll(now)
+	return b.used, b.over
+}
+
+const budgetText = "The relay has used up its traffic for today and takes no new players until 00:00 UTC (running games go on). Please try again tomorrow."
+
 // Room is one virtual network segment.
 type Room struct {
-	code    string // shown to the players: a generated code or the name of a named room
-	key     string // in Hub.rooms: the code, or the name in upper case
-	salt    []byte
-	pwHash  []byte // nil: no password
+	code    string // the name as its creator wrote it (RunThemAll: an ID derived from name and password)
+	key     string // in Hub.rooms: the name in upper case
 	created time.Time
-	owner   string // ipKey of the address that created it ("" for exempt addresses)
+	owner   string       // ipKey of the address that created it ("" for exempt addresses)
+	active  atomic.Int64 // when something was last passed on (Unix nanoseconds), see Config.RoomIdle
 
 	mu      sync.Mutex
 	members map[uint32]*Client
@@ -170,6 +275,10 @@ type Client struct {
 	bytes *Bucket
 	done  chan struct{}
 	once  sync.Once
+	bye   []byte // last message when the relay closes the connection itself; set before done closes
+
+	flushed   chan struct{} // closed when the write loop has sent the bye, or has ended (Shutdown waits for it)
+	flushOnce sync.Once
 
 	ip       string       // for the guard
 	queued   atomic.Int64 // bytes waiting in out, see Config.QueueBytes
@@ -187,14 +296,43 @@ type traffic struct {
 	in, out  int64
 	messages int64
 	dropped  int64 // messages over the limits
+
+	// Cost not yet handed to Hub.account, and when that was last done.
+	pending int64
+	handed  time.Time
 }
 
-func (t *traffic) add(in, out int) {
+// The cost of a client goes to Hub.account when this much has gathered or this much time has
+// passed. So the ban for too much traffic (traffic.volume) can come up to a second late.
+const (
+	accountBytes = 256 << 10
+	accountEvery = time.Second
+)
+
+// add counts one message. due > 0: this much cost is to be handed to Hub.account now.
+func (t *traffic) add(in, out, cost int) (due int64) {
 	t.mu.Lock()
+	defer t.mu.Unlock()
 	t.in += int64(in)
 	t.out += int64(out)
 	t.messages++
-	t.mu.Unlock()
+	t.pending += int64(cost)
+	now := time.Now()
+	if t.pending < accountBytes && now.Sub(t.handed) < accountEvery {
+		return 0
+	}
+	t.handed = now
+	due, t.pending = t.pending, 0
+	return due
+}
+
+// take: the cost not handed over yet (the client leaves).
+func (t *traffic) take() int64 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	due := t.pending
+	t.pending = 0
+	return due
 }
 
 func (t *traffic) String() string {
@@ -239,16 +377,15 @@ type outMsg struct {
 	data   []byte
 }
 
-// --- protocol (see README.md) -------------------------------------------------
+// --- protocol (see SPECIFICATION.md) ------------------------------------------
 
 type ctrlIn struct {
-	Type     string          `json:"type"`
-	Room     string          `json:"room,omitempty"`
-	Password string          `json:"password,omitempty"`
-	Name     string          `json:"name,omitempty"`
-	Pow      uint64          `json:"pow,omitempty"` // proof of work for create and enter
-	To       uint32          `json:"to,omitempty"`
-	Data     json.RawMessage `json:"data,omitempty"`
+	Type string          `json:"type"`
+	Room string          `json:"room,omitempty"`
+	Name string          `json:"name,omitempty"`
+	Pow  uint64          `json:"pow,omitempty"` // enter: proof of work for a new room
+	To   uint32          `json:"to,omitempty"`
+	Data json.RawMessage `json:"data,omitempty"`
 }
 
 type member struct {
@@ -272,7 +409,7 @@ type ctrlOut struct {
 	Message string          `json:"message,omitempty"`
 	Version string          `json:"version,omitempty"`
 
-	Challenge string `json:"challenge,omitempty"` // welcome: proof of work
+	Challenge string `json:"challenge,omitempty"` // proof: the proof of work to do for a new room
 	Bits      int    `json:"bits,omitempty"`
 }
 
@@ -294,12 +431,21 @@ func (h *Hub) Routes() http.Handler {
 		h.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		banned, conns := h.guard.Stats()
-		status := map[string]any{"ok": true, "version": Version, "rooms": rooms, "clients": peers, "connections": conns, "banned": banned}
+		today, over := h.budget.state(time.Now())
+		status := map[string]any{"ok": true, "version": Version, "rooms": rooms, "clients": peers, "connections": conns,
+			"banned": banned, "trafficToday": today}
+		code := http.StatusOK
+		if over {
+			status["ok"] = false
+			status["budget"] = true // out of traffic for today: ends by itself at midnight UTC
+			code = http.StatusServiceUnavailable
+		}
 		if off := h.guard.Off(); off != nil {
 			status["ok"] = false
 			status["off"] = off // switched off by itself: monitoring sees 503
-			w.WriteHeader(http.StatusServiceUnavailable)
+			code = http.StatusServiceUnavailable
 		}
+		w.WriteHeader(code)
 		_ = json.NewEncoder(w).Encode(status)
 	})
 	mux.HandleFunc("/v1", h.serveControl)
@@ -307,12 +453,17 @@ func (h *Hub) Routes() http.Handler {
 	return mux
 }
 
-func (h *Hub) accept(w http.ResponseWriter, r *http.Request) (*websocket.Conn, error) {
+// accept upgrades to a WebSocket. subprotocol: the one to select from those the client offers
+// (the Ethernet port, see ethToken); "": none.
+func (h *Hub) accept(w http.ResponseWriter, r *http.Request, subprotocol string) (*websocket.Conn, error) {
 	opts := &websocket.AcceptOptions{OriginPatterns: h.cfg.Origins}
 	for _, o := range h.cfg.Origins {
 		if o == "*" {
 			opts = &websocket.AcceptOptions{InsecureSkipVerify: true} // any page may use this relay
 		}
+	}
+	if subprotocol != "" {
+		opts.Subprotocols = []string{subprotocol}
 	}
 	conn, err := websocket.Accept(w, r, opts)
 	if err != nil {
@@ -346,7 +497,7 @@ func (h *Hub) refuse(w http.ResponseWriter, r *http.Request, ip string, err erro
 		http.Error(w, "banned", http.StatusForbidden)
 		return
 	}
-	conn, aerr := h.accept(w, r)
+	conn, aerr := h.accept(w, r, "")
 	if aerr != nil {
 		return
 	}
@@ -384,10 +535,18 @@ func (h *Hub) clientIP(r *http.Request) string {
 	return host
 }
 
-// serveControl: the first text message must be "create" or "join"; after that binary
-// messages are packets for other members and text messages are small JSON messages.
+// serveControl: the relay says "welcome", the client enters a room (handshake); after that
+// binary messages are packets for other members and text messages are small JSON messages.
 func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 	ip := h.clientIP(r)
+	if h.closing.Load() {
+		http.Error(w, "The relay is restarting, please try again in a moment.", http.StatusServiceUnavailable)
+		return
+	}
+	if _, over := h.budget.state(time.Now()); over {
+		http.Error(w, budgetText, http.StatusServiceUnavailable)
+		return
+	}
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 	release, err := h.guard.Admit(ip, cancel, false)
@@ -403,7 +562,7 @@ func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer joined()
-	conn, err := h.accept(w, r)
+	conn, err := h.accept(w, r, "")
 	if err != nil {
 		return
 	}
@@ -411,74 +570,27 @@ func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 
 	c := &Client{
 		ip:      ip,
-		traffic: traffic{start: time.Now()},
+		traffic: traffic{start: time.Now(), handed: time.Now()},
 		hub:     h,
 		out:     make(chan outMsg, 256),
 		quota:   NewBucket(h.cfg.MsgPerSec, 2*h.cfg.MsgPerSec),
 		bytes:   NewBucket(h.cfg.BytePerSec, max(h.cfg.ByteBurst, 2*h.cfg.BytePerSec)),
 		done:    make(chan struct{}),
+		flushed: make(chan struct{}),
 	}
+	h.mu.Lock()
+	h.clients[c] = struct{}{}
+	h.mu.Unlock()
+	defer func() {
+		h.mu.Lock()
+		delete(h.clients, c)
+		h.mu.Unlock()
+		c.drain() // runs after removeMember: nothing is pushed any more
+	}()
 	go c.writeLoop(ctx, conn)
 
-	// Handshake: the relay speaks first (version, proof of work challenge), then the client
-	// creates or joins a room, within JoinTimeout.
-	challenge := make([]byte, 16)
-	_, _ = rand.Read(challenge)
-	c.sendJSON(ctrlOut{Type: "welcome", Version: Version, Challenge: hex.EncodeToString(challenge), Bits: h.cfg.PowBits})
-	hello, err := readJSON(ctx, conn, h.cfg.JoinTimeout)
-	if err != nil {
-		h.guard.Strike(ip, "broken handshake")
-		conn.Close(websocket.StatusPolicyViolation, "expected create or join")
-		return
-	}
-	if (hello.Type == "create" || hello.Type == "enter") && !powOK(challenge, hello.Pow, h.cfg.PowBits) {
-		h.guard.Strike(ip, "missing proof of work")
-		c.fail(conn, "proof-of-work", "Missing proof of work: please reload the page.")
-		return
-	}
-	c.name = cleanName(hello.Name)
-	var room *Room
-	switch hello.Type {
-	case "create":
-		if !h.creates.Allow(ipKey(ip)) {
-			h.guard.Strike(ip, "rate limit (rooms)")
-			c.fail(conn, "rate-limited", "Too many rooms created, please wait a minute.")
-			return
-		}
-		room, err = h.createRoom(hello.Password, ip)
-	case "join":
-		if !h.joins.Allow(ipKey(ip)) {
-			h.guard.Strike(ip, "rate limit (joins)")
-			c.fail(conn, "rate-limited", "Too many attempts, please wait a minute.")
-			return
-		}
-		room, err = h.findRoom(hello.Room, hello.Password)
-	case "enter":
-		if !h.joins.Allow(ipKey(ip)) {
-			h.guard.Strike(ip, "rate limit (joins)")
-			c.fail(conn, "rate-limited", "Too many attempts, please wait a minute.")
-			return
-		}
-		room, err = h.enterRoom(hello.Room, hello.Password, ip, func() bool { return h.creates.Allow(ipKey(ip)) })
-	default:
-		err = errProtocol
-	}
-	if err != nil {
-		switch err { // guessing passwords or room codes, or not our client
-		case errBadPassword:
-			h.guard.Strike(ip, "wrong passwords")
-		case errNotFound:
-			h.guard.Strike(ip, "unknown rooms")
-		case errProtocol, errNoName:
-			h.guard.Strike(ip, "invalid requests")
-		case errOwnRooms:
-			h.guard.Strike(ip, "too many open rooms")
-		}
-		c.fail(conn, errCode(err), err.Error())
-		return
-	}
-	if err := h.addMember(room, c); err != nil {
-		c.fail(conn, errCode(err), err.Error())
+	room, how, ok := h.handshake(ctx, conn, c)
+	if !ok {
 		return
 	}
 	defer h.removeMember(c)
@@ -489,7 +601,7 @@ func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 	room.mu.Unlock()
 	c.sendJSON(ctrlOut{Type: "joined", Room: room.code, Peer: c.peer, Token: c.token, Host: host, Num: c.num, Version: Version})
 	room.broadcastMembers()
-	log.Printf("room %s: peer %d joined (%s)", room.code, c.peer, hello.Type)
+	h.logRoom("room %s: peer %d joined (%s)", room.code, c.peer, how)
 
 	go keepAlive(ctx, conn)
 	for {
@@ -519,6 +631,80 @@ func (h *Hub) serveControl(w http.ResponseWriter, r *http.Request) {
 		default:
 			c.admit(len(data), 0)
 		}
+	}
+}
+
+// handshake: the relay speaks first (its version), then the client enters a room within
+// JoinTimeout. A room that exists is joined at once. A new room costs a proof of work: the
+// relay answers the first "enter" with "proof" (once per connection) and waits for a second
+// "enter" with the solution. The relay knows no passwords: clients put everything that
+// identifies a room into its name (RunThemAll: an ID derived from room name and password).
+// ok false: the connection is finished (answered and closed here).
+func (h *Hub) handshake(ctx context.Context, conn *websocket.Conn, c *Client) (room *Room, how string, ok bool) {
+	ip := c.ip
+	deadline := time.Now().Add(h.cfg.JoinTimeout) // for the whole handshake, the proof included
+	c.sendJSON(ctrlOut{Type: "welcome", Version: Version})
+	var challenge []byte // nil: no proof asked for yet
+	bits := 0
+	for {
+		hello, err := readJSON(ctx, conn, time.Until(deadline))
+		if err != nil {
+			select {
+			case <-c.done: // closed by the relay itself (shutdown): not the client's fault
+			default:
+				// A page closed while it solved the proof of work is no offence either (its
+				// attempts are limited by the join and connection rates all the same).
+				if challenge == nil || websocket.CloseStatus(err) == -1 {
+					h.guard.Strike(ip, "broken handshake")
+				}
+			}
+			conn.Close(websocket.StatusPolicyViolation, "expected enter")
+			return nil, "", false
+		}
+		name := cleanRoomName(hello.Room)
+		switch {
+		case hello.Type != "enter":
+			err = errProtocol
+		case name == "":
+			err = errNoName
+		}
+		if err != nil {
+			h.guard.Strike(ip, "invalid requests")
+			c.fail(conn, errCode(err), err.Error())
+			return nil, "", false
+		}
+		if challenge == nil && !h.joins.Allow(ipKey(ip)) { // one attempt per connection
+			h.guard.Strike(ip, "rate limit (joins)")
+			c.fail(conn, "rate-limited", "Too many attempts, please wait a minute.")
+			return nil, "", false
+		}
+		c.name = cleanName(hello.Name)
+		proven := h.cfg.PowBits <= 0 || (challenge != nil && powOK(challenge, hello.Pow, bits))
+		r, created, err := h.enter(name, ip, proven, c)
+		switch err {
+		case nil:
+			if created {
+				return r, "created", true
+			}
+			return r, "joined", true
+		case errNeedProof:
+			if challenge != nil {
+				h.guard.Strike(ip, "missing proof of work")
+				c.fail(conn, "proof-of-work", "Missing proof of work: please reload the page.")
+				return nil, "", false
+			}
+			challenge = make([]byte, 16)
+			_, _ = rand.Read(challenge)
+			bits = h.powBits(ip) // fixed from here on, whatever happens until the answer
+			c.sendJSON(ctrlOut{Type: "proof", Challenge: hex.EncodeToString(challenge), Bits: bits})
+			continue
+		case errRateLimited:
+			h.guard.Strike(ip, "rate limit (rooms)")
+		case errOwnRooms:
+			h.guard.Strike(ip, "too many open rooms")
+		}
+		c.fail(conn, errCode(err), err.Error())
+		return nil, "", false
 	}
 }
 
@@ -572,8 +758,12 @@ func (c *Client) admit(size, recipients int) bool {
 		c.overLimit(cost)
 		return false
 	}
-	c.traffic.add(size, size*recipients)
-	c.hub.guard.Volume(c.ip, cost)
+	if recipients > 0 {
+		c.room.active.Store(time.Now().UnixNano()) // something is passed on: the room is in use
+	}
+	if due := c.traffic.add(size, size*recipients, cost); due > 0 {
+		c.hub.account(c.ip, due)
+	}
 	return true
 }
 
@@ -619,17 +809,39 @@ func (c *Client) forwardJSON(to uint32, data json.RawMessage) {
 }
 
 // push never blocks: a client that does not read fast enough loses packets (like UDP), also
-// when more than QueueBytes wait for it.
+// when more than QueueBytes wait for it, or more than QueueTotal for all connections together.
 func (c *Client) push(m outMsg) {
 	n := int64(len(m.data))
 	if limit := c.hub.cfg.QueueBytes; limit > 0 && c.queued.Load()+n > limit {
+		return
+	}
+	if !c.hub.reserve(n) {
 		return
 	}
 	c.queued.Add(n)
 	select {
 	case c.out <- m:
 	default:
-		c.queued.Add(-n)
+		c.unqueue(n)
+	}
+}
+
+// unqueue: n bytes no longer wait in out.
+func (c *Client) unqueue(n int64) {
+	c.queued.Add(-n)
+	c.hub.queued.Add(-n)
+}
+
+// drain empties the out queue of a client that is gone, so that its bytes no longer count
+// against QueueTotal. Only when nothing pushes any more.
+func (c *Client) drain() {
+	for {
+		select {
+		case m := <-c.out:
+			c.unqueue(int64(len(m.data)))
+		default:
+			return
+		}
 	}
 }
 
@@ -647,15 +859,25 @@ func (c *Client) fail(conn *websocket.Conn, code, message string) {
 }
 
 func (c *Client) writeLoop(ctx context.Context, conn *websocket.Conn) {
+	defer c.markFlushed()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-c.done:
-			conn.Close(websocket.StatusGoingAway, "room closed")
+			reason := "room closed"
+			if c.bye != nil {
+				// What still waits in the queue is given up: the reason must get through.
+				wctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+				_ = conn.Write(wctx, websocket.MessageText, c.bye)
+				cancel()
+				reason = "bye"
+			}
+			c.markFlushed() // Close waits for the client's answer, Shutdown need not
+			conn.Close(websocket.StatusGoingAway, reason)
 			return
 		case m := <-c.out:
-			c.queued.Add(-int64(len(m.data)))
+			c.unqueue(int64(len(m.data)))
 			typ := websocket.MessageText
 			if m.binary {
 				typ = websocket.MessageBinary
@@ -670,7 +892,31 @@ func (c *Client) writeLoop(ctx context.Context, conn *websocket.Conn) {
 	}
 }
 
+func (c *Client) markFlushed() { c.flushOnce.Do(func() { close(c.flushed) }) }
+
 func (c *Client) close() { c.once.Do(func() { close(c.done) }) }
+
+// Reasons the relay closes a control socket by itself, told to the client in a "bye" message
+// just before (a ban closes without one).
+const (
+	byeIdle    = "idle"
+	byeExpired = "expired"
+	byeRestart = "restart"
+)
+
+var byeText = map[string]string{
+	byeIdle:    "The room was closed because nothing happened in it for a long time.",
+	byeExpired: "The room was closed because it was open for too long. Please enter it again.",
+	byeRestart: "The relay is restarting. Please enter the room again in a moment.",
+}
+
+// closeWith tells the client why (a "bye" message the page can show) and closes the connection.
+func (c *Client) closeWith(code string) {
+	c.once.Do(func() {
+		c.bye, _ = json.Marshal(ctrlOut{Type: "bye", Code: code, Message: byeText[code]})
+		close(c.done)
+	})
+}
 
 func keepAlive(ctx context.Context, conn *websocket.Conn) {
 	t := time.NewTicker(25 * time.Second)
@@ -708,15 +954,13 @@ func readJSON(ctx context.Context, conn *websocket.Conn, timeout time.Duration) 
 // --- rooms ----------------------------------------------------------------------
 
 var (
-	errProtocol    = errors.New("expected create or join")
-	errNotFound    = errors.New("No room with this code.")
-	errBadPassword = errors.New("Wrong password.")
+	errProtocol    = errors.New("expected enter")
 	errFull        = errors.New("The room is full.")
 	errTooMany     = errors.New("The relay has no free rooms, please try later.")
 	errNoName      = errors.New("Enter a room name.")
-	errNoPassword  = errors.New("This room has no password: leave the password empty, or choose another room name.")
 	errRateLimited = errors.New("Too many rooms created, please wait a minute.")
 	errOwnRooms    = errors.New("Too many open rooms from this address: leave one first.")
+	errNeedProof   = errors.New("proof of work needed") // not sent: the relay asks with "proof"
 )
 
 // powOK: SHA-256(challenge, nonce as 8 bytes big endian) starts with `bits` zero bits.
@@ -736,83 +980,76 @@ func powOK(challenge []byte, nonce uint64, bits int) bool {
 	return true
 }
 
+// The proof of work gets harder by at most powExtra bits. Per address: one bit for every room
+// more than powFree that it created within powAddrWindow.
+const (
+	powExtra      = 3
+	powFree       = 3
+	powBusyWindow = time.Minute
+	powAddrWindow = 10 * time.Minute
+)
+
+// powBits: the proof of work a new room costs this address now. PowBits, and up to powExtra
+// bits more (each bit doubles the work):
+//   - for everybody while the relay is busy: 1 bit from PowBusy new rooms within a minute, 2
+//     from twice as many, 3 from four times as many. A wave of new rooms slows itself down.
+//   - for an address that opens many rooms: with m rooms created within 10 minutes, m-3 bits.
+//     Players open a room or two; a bot pays more and more.
+func (h *Hub) powBits(ip string) int {
+	now := time.Now()
+	h.mu.Lock()
+	n := newerThan(h.created, now.Add(-powBusyWindow))
+	m := newerThan(h.createdBy[ipKey(ip)], now.Add(-powAddrWindow))
+	h.mu.Unlock()
+	extra := max(0, m-powFree)
+	if busy := h.cfg.PowBusy; busy > 0 {
+		for t := busy; n >= t && extra < powExtra; t *= 2 {
+			extra++
+		}
+	}
+	return h.cfg.PowBits + min(extra, powExtra)
+}
+
+// newerThan: how many of the times (oldest first) are after t.
+func newerThan(times []time.Time, t time.Time) int {
+	n := 0
+	for i := len(times) - 1; i >= 0 && times[i].After(t); i-- {
+		n++
+	}
+	return n
+}
+
+// noteCreatedLocked remembers that the address created a room now, for powBits (h.mu held).
+// Only the newest entries are kept, as many as the hardest proof needs: memory stays small
+// however many rooms are opened.
+func (h *Hub) noteCreatedLocked(ip string) {
+	now := time.Now()
+	if busy := h.cfg.PowBusy; busy > 0 {
+		h.created = keepNewest(append(h.created, now), busy<<(powExtra-1))
+	}
+	if !h.guard.exempt(ip) {
+		key := ipKey(ip)
+		h.createdBy[key] = keepNewest(append(h.createdBy[key], now), powFree+powExtra)
+	}
+}
+
+func keepNewest(times []time.Time, n int) []time.Time {
+	if len(times) > n {
+		times = append(times[:0], times[len(times)-n:]...)
+	}
+	return times
+}
+
 func errCode(err error) string {
 	switch err {
-	case errNotFound:
-		return "not-found"
-	case errBadPassword:
-		return "bad-password"
 	case errFull:
 		return "full"
 	case errTooMany:
 		return "busy"
-	case errNoPassword:
-		return "no-password"
 	case errRateLimited, errOwnRooms:
 		return "rate-limited"
 	}
 	return "protocol"
-}
-
-// Room codes: 10 characters without look-alikes (0/O, 1/I/L), about 49 bits.
-const codeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-
-func newCode() string {
-	b := make([]byte, 10)
-	_, _ = rand.Read(b)
-	out := make([]byte, 0, 11)
-	for i, v := range b {
-		if i == 5 {
-			out = append(out, '-')
-		}
-		out = append(out, codeAlphabet[int(v)%len(codeAlphabet)])
-	}
-	return string(out)
-}
-
-// NormalizeCode accepts codes typed in lower case, with spaces or without the dash.
-func NormalizeCode(s string) string {
-	var b strings.Builder
-	for _, r := range strings.ToUpper(s) {
-		if strings.ContainsRune(codeAlphabet, r) {
-			b.WriteRune(r)
-		}
-	}
-	c := b.String()
-	if len(c) != 10 {
-		return ""
-	}
-	return c[:5] + "-" + c[5:]
-}
-
-func hashPassword(salt []byte, pw string) []byte {
-	h := sha256.New()
-	h.Write(salt)
-	h.Write([]byte(pw))
-	return h.Sum(nil)
-}
-
-func (h *Hub) createRoom(password, ip string) (*Room, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if len(h.rooms) >= h.cfg.MaxRooms {
-		return nil, errTooMany
-	}
-	owner, err := h.ownRoomLocked(ip)
-	if err != nil {
-		return nil, err
-	}
-	r := h.newRoom(password)
-	r.owner = owner
-	for {
-		r.code = newCode()
-		if _, taken := h.rooms[r.code]; !taken {
-			break
-		}
-	}
-	r.key = r.code
-	h.rooms[r.key] = r
-	return r, nil
 }
 
 // ownRoomLocked counts a new room of the address against MaxRoomsPerIP (h.mu held); it returns
@@ -829,66 +1066,34 @@ func (h *Hub) ownRoomLocked(ip string) (string, error) {
 	return key, nil
 }
 
-func (h *Hub) newRoom(password string) *Room {
-	r := &Room{created: time.Now(), members: map[uint32]*Client{}, sw: NewSwitch(NewLAN(h.cfg.LAN))}
-	if password != "" {
-		r.salt = make([]byte, 16)
-		_, _ = rand.Read(r.salt)
-		r.pwHash = hashPassword(r.salt, password)
-	}
-	return r
-}
-
-func (h *Hub) findRoom(code, password string) (*Room, error) {
-	h.mu.Lock()
-	r := h.rooms[NormalizeCode(code)]
-	h.mu.Unlock()
-	if r == nil {
-		return nil, errNotFound
-	}
-	if !r.passwordOK(password) {
-		return nil, errBadPassword
-	}
-	return r, nil
-}
-
-func (r *Room) passwordOK(password string) bool {
-	return r.pwHash == nil || subtle.ConstantTimeCompare(r.pwHash, hashPassword(r.salt, password)) == 1
-}
-
-// enterRoom joins the named room, or creates it when nobody is in it yet (with the given
-// password; allowCreate applies the rate limit for new rooms). Names are compared ignoring case.
-func (h *Hub) enterRoom(name, password, ip string, allowCreate func() bool) (*Room, error) {
-	name = cleanRoomName(name)
-	if name == "" {
-		return nil, errNoName
-	}
+// enter puts the client into the named room (name: cleaned, not empty), or creates the room
+// when nobody is in it. Names are compared ignoring case. Finding (or creating) the room and
+// becoming a member is one step, so a room cannot close in between. A new room needs
+// `proven` (the proof of work is done, or none is asked for): without it errNeedProof.
+func (h *Hub) enter(name, ip string, proven bool, c *Client) (room *Room, created bool, err error) {
 	key := strings.ToUpper(name)
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if r := h.rooms[key]; r != nil {
-		if r.pwHash == nil && password != "" {
-			return nil, errNoPassword
-		}
-		if !r.passwordOK(password) {
-			return nil, errBadPassword
-		}
-		return r, nil
+	r := h.rooms[key]
+	if r != nil {
+		return r, false, h.addMemberLocked(r, c)
 	}
-	if len(h.rooms) >= h.cfg.MaxRooms {
-		return nil, errTooMany
-	}
-	if !allowCreate() {
-		return nil, errRateLimited
+	switch {
+	case len(h.rooms) >= h.cfg.MaxRooms:
+		return nil, false, errTooMany // before the proof: nobody should work for nothing
+	case !proven:
+		return nil, false, errNeedProof
+	case !h.creates.Allow(ipKey(ip)):
+		return nil, false, errRateLimited
 	}
 	owner, err := h.ownRoomLocked(ip)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	r := h.newRoom(password)
-	r.code, r.key, r.owner = name, key, owner
+	r = &Room{code: name, key: key, owner: owner, created: time.Now(), members: map[uint32]*Client{}, sw: NewSwitch(NewLAN(h.cfg.LAN))}
 	h.rooms[key] = r
-	return r, nil
+	h.noteCreatedLocked(ip)
+	return r, true, h.addMemberLocked(r, c) // cannot fail: the room is empty
 }
 
 // cleanRoomName: printable characters, spaces collapsed, at most 32 characters.
@@ -911,12 +1116,8 @@ func cleanRoomName(s string) string {
 	return strings.TrimSpace(b.String())
 }
 
-func (h *Hub) addMember(r *Room, c *Client) error {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.rooms[r.key] != r {
-		return errNotFound // closed in the meantime
-	}
+// addMemberLocked makes the client a member of the room (h.mu held).
+func (h *Hub) addMemberLocked(r *Room, c *Client) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if len(r.members) >= h.cfg.MaxMembers {
@@ -941,6 +1142,8 @@ func (h *Hub) addMember(r *Room, c *Client) error {
 	r.order = append(r.order, c.peer)
 	h.peers[c.peer] = c
 	h.tokens[c.token] = c
+	// Somebody new counts as life in the room: nobody is thrown out the moment they come in.
+	r.active.Store(time.Now().UnixNano())
 	return nil
 }
 
@@ -974,11 +1177,12 @@ func (h *Hub) removeMember(c *Client) {
 	for _, p := range ports {
 		p.close()
 	}
-	log.Printf("room %s: peer %d left (%s)", r.code, c.peer, &c.traffic)
+	h.account(c.ip, c.traffic.take()) // what was not handed over yet
+	h.logRoom("room %s: peer %d left (%s)", r.code, c.peer, &c.traffic)
 	if !empty {
 		r.broadcastMembers()
 	} else {
-		log.Printf("room %s: closed", r.code)
+		h.logRoom("room %s: closed", r.code)
 	}
 }
 
@@ -1000,7 +1204,7 @@ func (r *Room) broadcastMembers() {
 	}
 }
 
-// Janitor closes rooms that are older than RoomTTL and forgets old rate limit entries.
+// Janitor cleans up once a minute (sweep) until ctx ends.
 func (h *Hub) Janitor(ctx context.Context) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
@@ -1008,25 +1212,68 @@ func (h *Hub) Janitor(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-t.C:
+		case now := <-t.C:
+			h.sweep(now)
 		}
-		h.creates.Forget(10 * time.Minute)
-		h.joins.Forget(10 * time.Minute)
-		h.guard.Forget()
-		var old []*Client
-		h.mu.Lock()
-		for _, r := range h.rooms {
-			if time.Since(r.created) > h.cfg.RoomTTL {
-				r.mu.Lock()
-				for _, m := range r.members {
-					old = append(old, m)
-				}
-				r.mu.Unlock()
-			}
+	}
+}
+
+// sweep closes rooms that are older than RoomTTL or idle for RoomIdle (their members get a
+// "bye" first) and forgets old rate limit entries.
+func (h *Hub) sweep(now time.Time) {
+	h.creates.Forget(10 * time.Minute)
+	h.joins.Forget(10 * time.Minute)
+	h.guard.Forget()
+	h.budget.state(now) // a new day is noticed (and logged) also when nobody connects
+	closing := map[*Client]string{}
+	h.mu.Lock()
+	for key, times := range h.createdBy {
+		if newerThan(times, now.Add(-powAddrWindow)) == 0 {
+			delete(h.createdBy, key)
 		}
-		h.mu.Unlock()
-		for _, c := range old {
-			c.close() // the read loop ends and removes the member
+	}
+	for _, r := range h.rooms {
+		why := ""
+		switch {
+		case now.Sub(r.created) > h.cfg.RoomTTL:
+			why = byeExpired
+		case h.cfg.RoomIdle > 0 && now.Sub(time.Unix(0, r.active.Load())) > h.cfg.RoomIdle:
+			why = byeIdle
+		default:
+			continue
+		}
+		r.mu.Lock()
+		for _, m := range r.members {
+			closing[m] = why
+		}
+		r.mu.Unlock()
+		h.logRoom("room %s: closed by the relay (%s)", r.code, why)
+	}
+	h.mu.Unlock()
+	for c, why := range closing {
+		c.closeWith(why) // the read loop ends and removes the member
+	}
+}
+
+// Shutdown: the relay is about to end. No new connections; every client gets a "bye" (so the
+// page can say why and come back by itself) and the write loops get up to `wait` to send it.
+func (h *Hub) Shutdown(wait time.Duration) {
+	h.closing.Store(true)
+	h.mu.Lock()
+	clients := make([]*Client, 0, len(h.clients))
+	for c := range h.clients {
+		clients = append(clients, c)
+	}
+	h.mu.Unlock()
+	for _, c := range clients {
+		c.closeWith(byeRestart)
+	}
+	timeout := time.After(wait)
+	for _, c := range clients {
+		select {
+		case <-c.flushed:
+		case <-timeout:
+			return
 		}
 	}
 }

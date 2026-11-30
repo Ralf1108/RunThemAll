@@ -21,15 +21,18 @@ type FileConfig struct {
 	Origins    []string `json:"origins"`
 	TrustProxy bool     `json:"trustProxy"`
 	Rooms      struct {
-		Max         int      `json:"max"`
-		MaxMembers  int      `json:"maxMembers"`
-		TTL         Duration `json:"ttl"`
-		ProofOfWork int      `json:"proofOfWork"`
+		Max             int      `json:"max"`
+		MaxMembers      int      `json:"maxMembers"`
+		TTL             Duration `json:"ttl"`
+		Idle            Duration `json:"idle"`
+		ProofOfWork     int      `json:"proofOfWork"`
+		ProofOfWorkBusy int      `json:"proofOfWorkBusy"`
 	} `json:"rooms"`
 	Connections struct {
 		Max         int      `json:"max"`
 		JoinTimeout Duration `json:"joinTimeout"`
 		Queue       Size     `json:"queue"`
+		QueueTotal  Size     `json:"queueTotal"`
 	} `json:"connections"`
 	Messages struct {
 		MaxSize   Size    `json:"maxSize"`
@@ -40,6 +43,7 @@ type FileConfig struct {
 		Burst        Size     `json:"burst"`
 		Volume       Size     `json:"volume"`
 		VolumeWindow Duration `json:"volumeWindow"`
+		PerDay       Size     `json:"perDay"`
 	} `json:"traffic"`
 	PerAddress struct {
 		RoomsPerMinute       float64 `json:"roomsPerMinute"`
@@ -50,15 +54,16 @@ type FileConfig struct {
 		MaxWaiting           int     `json:"maxWaiting"`
 	} `json:"perAddress"`
 	Bans struct {
-		Strikes int      `json:"strikes"`
-		Window  Duration `json:"window"`
-		Time    Duration `json:"time"`
-		Factor  float64  `json:"factor"`
-		Max     Duration `json:"max"`
-		Always  []string `json:"always"`
-		Exempt  []string `json:"exempt"`
-		Log     string   `json:"log"`
-		Keep    Duration `json:"keep"`
+		Strikes  int      `json:"strikes"`
+		Window   Duration `json:"window"`
+		Time     Duration `json:"time"`
+		Factor   float64  `json:"factor"`
+		Max      Duration `json:"max"`
+		IPv6Wide int      `json:"ipv6Wide"`
+		Always   []string `json:"always"`
+		Exempt   []string `json:"exempt"`
+		Log      string   `json:"log"`
+		Keep     Duration `json:"keep"`
 	} `json:"bans"`
 	AutoOff struct {
 		MaxBans   int      `json:"maxBans"`
@@ -66,6 +71,9 @@ type FileConfig struct {
 		Mode      string   `json:"mode"`
 		StateFile string   `json:"stateFile"`
 	} `json:"autoOff"`
+	Log struct {
+		Rooms bool `json:"rooms"`
+	} `json:"log"`
 	LAN string `json:"lan"`
 }
 
@@ -130,19 +138,21 @@ func fileFromConfig(cfg Config) FileConfig {
 	f.Origins = cfg.Origins
 	f.TrustProxy = cfg.TrustProxy
 	f.Rooms.Max, f.Rooms.MaxMembers, f.Rooms.TTL = cfg.MaxRooms, cfg.MaxMembers, Duration(cfg.RoomTTL)
-	f.Rooms.ProofOfWork = cfg.PowBits
+	f.Rooms.Idle, f.Rooms.ProofOfWork, f.Rooms.ProofOfWorkBusy = Duration(cfg.RoomIdle), cfg.PowBits, cfg.PowBusy
 	f.Connections.Max, f.Connections.JoinTimeout = cfg.Guard.MaxConns, Duration(cfg.JoinTimeout)
-	f.Connections.Queue = Size(cfg.QueueBytes)
+	f.Connections.Queue, f.Connections.QueueTotal = Size(cfg.QueueBytes), Size(cfg.QueueTotal)
 	f.Messages.MaxSize, f.Messages.PerSecond = Size(cfg.MaxMessage), cfg.MsgPerSec
 	f.Traffic.PerSecond, f.Traffic.Burst = Size(cfg.BytePerSec), Size(cfg.ByteBurst)
 	f.Traffic.Volume, f.Traffic.VolumeWindow = Size(cfg.Guard.VolumeBytes), Duration(cfg.Guard.VolumeWindow)
+	f.Traffic.PerDay = Size(cfg.DayBytes)
 	f.PerAddress.RoomsPerMinute, f.PerAddress.JoinsPerMinute = cfg.CreatePerMin, cfg.JoinPerMin
 	f.PerAddress.ConnectionsPerMinute, f.PerAddress.MaxConnections = cfg.Guard.ConnPerMin, cfg.Guard.MaxConnsPerIP
 	f.PerAddress.MaxRooms, f.PerAddress.MaxWaiting = cfg.MaxRoomsPerIP, cfg.MaxWaitingPerIP
 	g := cfg.Guard
 	f.Bans.Strikes, f.Bans.Window, f.Bans.Time = g.BanStrikes, Duration(g.BanWindow), Duration(g.BanTime)
 	f.Bans.Factor, f.Bans.Max, f.Bans.Log, f.Bans.Keep = g.BanFactor, Duration(g.BanMax), g.BanLog, Duration(g.BanKeep)
-	f.Bans.Always, f.Bans.Exempt = prefixStrings(g.Bans), prefixStrings(g.BanExempt)
+	f.Bans.Always, f.Bans.Exempt, f.Bans.IPv6Wide = prefixStrings(g.Bans), prefixStrings(g.BanExempt), g.IPv6Wide
+	f.Log.Rooms = cfg.LogRooms
 	f.AutoOff.MaxBans, f.AutoOff.Window, f.AutoOff.StateFile = g.AutoOffBans, Duration(g.AutoOffWindow), g.StateFile
 	f.AutoOff.Mode = "hard"
 	if g.AutoOffSoft {
@@ -165,6 +175,8 @@ func (f FileConfig) toConfig() (Config, error) {
 		CreatePerMin: f.PerAddress.RoomsPerMinute, JoinPerMin: f.PerAddress.JoinsPerMinute,
 		MaxRoomsPerIP: f.PerAddress.MaxRooms, MaxWaitingPerIP: f.PerAddress.MaxWaiting, PowBits: f.Rooms.ProofOfWork,
 		JoinTimeout: time.Duration(f.Connections.JoinTimeout), QueueBytes: int64(f.Connections.Queue),
+		QueueTotal: int64(f.Connections.QueueTotal), RoomIdle: time.Duration(f.Rooms.Idle), PowBusy: f.Rooms.ProofOfWorkBusy,
+		DayBytes: int64(f.Traffic.PerDay), LogRooms: f.Log.Rooms,
 		Guard: GuardConfig{
 			MaxConns:      f.Connections.Max,
 			MaxConnsPerIP: f.PerAddress.MaxConnections, ConnPerMin: f.PerAddress.ConnectionsPerMinute,
@@ -172,7 +184,7 @@ func (f FileConfig) toConfig() (Config, error) {
 			BanFactor: f.Bans.Factor, BanMax: time.Duration(f.Bans.Max), BanLog: f.Bans.Log,
 			VolumeBytes: int64(f.Traffic.Volume), VolumeWindow: time.Duration(f.Traffic.VolumeWindow),
 			AutoOffBans: f.AutoOff.MaxBans, AutoOffWindow: time.Duration(f.AutoOff.Window), StateFile: f.AutoOff.StateFile,
-			AutoOffSoft: f.AutoOff.Mode == "soft", BanKeep: time.Duration(f.Bans.Keep),
+			AutoOffSoft: f.AutoOff.Mode == "soft", BanKeep: time.Duration(f.Bans.Keep), IPv6Wide: f.Bans.IPv6Wide,
 		},
 	}
 	var err error
@@ -200,6 +212,14 @@ func (f FileConfig) toConfig() (Config, error) {
 		return cfg, fmt.Errorf("autoOff.mode: \"soft\" (running games go on) or \"hard\" (everything closed)")
 	case cfg.PowBits < 0 || cfg.PowBits > 22:
 		return cfg, fmt.Errorf("rooms.proofOfWork: 0 (off) to 22 bits; 18 takes a browser about a second, every bit doubles it")
+	case cfg.PowBusy < 0:
+		return cfg, fmt.Errorf("rooms.proofOfWorkBusy: new rooms per minute from which the proof of work gets harder, or 0 (never)")
+	case cfg.RoomIdle != 0 && cfg.RoomIdle < time.Minute:
+		return cfg, fmt.Errorf("rooms.idle: at least \"1m\" (rooms are checked once a minute), or 0 (never)")
+	case cfg.QueueTotal != 0 && cfg.QueueTotal < cfg.QueueBytes:
+		return cfg, fmt.Errorf("connections.queueTotal: at least connections.queue, or 0")
+	case cfg.Guard.IPv6Wide < 0 || cfg.Guard.IPv6Wide == 1:
+		return cfg, fmt.Errorf("bans.ipv6Wide: 2 or more banned /64 networks that ban their /48, or 0 (off)")
 	case cfg.QueueBytes != 0 && cfg.QueueBytes < int64(cfg.MaxMessage):
 		return cfg, fmt.Errorf("connections.queue: at least messages.maxSize, or 0")
 	case cfg.JoinTimeout < 5*time.Second:

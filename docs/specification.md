@@ -103,15 +103,19 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      the *Play/Pause* button shows the state. Hints (no sound yet, mouse in v86, crash) appear below the picture.
    - Keys that games use (arrows, space, page up/down, home/end) do not scroll the page while a program runs.
    - *Multiplayer* (beta): a prominent button at the top right opens the room panel in place of the
-     two side panels (on phones above the main column). Name, room (any name or number, up to 32
-     characters, case does not matter) and an optional password, *Enter room*: whoever enters the
-     same room name lands in the same room (the first one creates it, with the password). The relay
-     address is under *Server* (remembered; `ws://localhost:8090` on localhost; open when empty).
-     Everything in the room is end-to-end encrypted, the relay server cannot read it (section 5.6).
-     A note at the password says that without a password a relay that guesses the room name could
-     sit in between, which the safety code shows, with a link *How is this protected?*.
-     In the room: room name, lock with "Encrypted" or "Encrypted (room name)" (tooltip explains) and
-     a *?* button, the safety code (12 digits, the same for everybody when nobody sits in between),
+     two side panels (on phones above the main column). Name, room name (up to 32 characters,
+     case does not matter) and password, both required, *Enter room*: whoever enters the same
+     room name and password lands in the same room; there is no "create" and "join", the first
+     one makes the room, and a wrong password is another, empty room. The panel starts with a
+     random name and password filled in (*New* makes another pair, `js/roomname.js`). A field
+     *Got an invitation link?* takes a pasted link and enters its room. The relay address is
+     under *Server* (remembered; `ws://localhost:8090` on localhost; open when empty).
+     Everything in the room is end-to-end encrypted, the relay server cannot read it (section 5.6),
+     with a link *How is this protected?*.
+     In the room: room name, lock with "Encrypted" (tooltip explains) and a *?* button, the
+     safety code (12 digits, the same for everybody when nobody sits in between; "not confirmed
+     yet" until its round is finished), a hint while nobody else is there (check name and
+     password, or send the link),
      *Share link*, *Leave room*, and the members with host/you and what they run:
      every page sends `{lobby: 'status', activity: {title, system, net}}` to the room when it starts
      a program and when members change, so the list shows who is on the network in an emulator
@@ -134,7 +138,7 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      room, DOS programs start with IPX over the relay: the host with `startIpxServer`, guests with
      `connectIpxAddress` = host peer ID, js-dos' network replaced by `sharedNet` (`js/netplay.js`).
      Operating systems (v86) get an NE2000 network card whose cable is the relay's Ethernet port
-     (`/v1/eth?token=…`); the frames are sealed in `js/pc-net.js` (MAC addresses readable), which
+     (`/v1/eth`, the player's token as WebSocket subprotocol); the frames are sealed in `js/pc-net.js` (MAC addresses readable), which
      also answers DHCP itself: 192.168.77.<9 + number in the room>, no internet.
      Console games (EmulatorJS) share the inputs in lockstep (`js/ejs-netplay.js`): the host's save
      state is copied to everybody whose game runs, each local input takes effect 4 frames later on
@@ -301,65 +305,72 @@ server (`netplay/`, Go, a pure switch without game logic; a self-contained compo
 README, SPECIFICATION.md and release workflows, see netplay/MOVING.md). The relay must
 not be able to read anything: everything is end-to-end encrypted in the browser with the Web
 Crypto API (`site/js/netcrypt.js`, `site/js/netplay.js`, `site/js/pc-net.js`), comparable to TLS
-with a pre-shared key and ECDHE, with the room password in place of a certificate. Details:
+with a pre-shared key and ECDHE, with room name and password in place of a certificate. Details:
 [multiplayer-encryption.md](multiplayer-encryption.md).
 
-- **What the relay gets.** Never the room name, the password or the player names: the room is
-  found by a room ID (PBKDF2-SHA256 with 600,000 rounds of the room name in upper case, fixed salt,
-  then HKDF), the password is checked with a check value derived from password and name (empty
-  without a password), every player is called "Player". The real names travel encrypted. The relay
-  only learns the ID; it can test guessed names against it, but not compute the name back.
-- **Guessing room names.** The relay can test guessed names against the room ID offline; nothing
-  computed from the name alone can prevent that. So guesses are slow (600,000 rounds) and *Random*
-  next to the room field makes names nobody can guess (`site/js/roomname.js`: four of 256 words and
-  a number, ~38 bits, e.g. `amber-otter-cloud-river-42`). Without a password, an easy name (rough
-  estimate below 36 bits) gets a hint under the field: use *Random* or a password.
-- **Room key.** From the password, or from the room name without one (HKDF of the PBKDF2 bits). It
-  only seals the handshake: hello messages `{name, pub, know}` and key messages.
+- **What the relay gets.** Never the room name, the password or the player names: one room ID
+  (PBKDF2-SHA256 with 600,000 rounds of the room name in upper case, again with the password,
+  then HKDF) and "Player" for every player. The real names travel encrypted. The relay knows no
+  passwords and has one operation, `enter`: whoever asks for a room ID gets in, the first one
+  makes the room. A wrong password is another ID, i.e. another room.
+- **Guessing.** Name and password can be tested offline against the room ID (and the handshake);
+  nothing computed from them can prevent that. So guesses are slow (2 × 600,000 rounds), must hit
+  both at once, and *New* makes a name and a password nobody can guess (`site/js/roomname.js`:
+  four and three of 256 words and a number each, ~38 + 30 bits). A pair that is easy to guess
+  (rough estimate below 36 bits) gets a hint under the fields.
+- **Room key.** HKDF of the PBKDF2 bits of password and name. It only seals the handshake: hello
+  messages `{name, pub, know}`, key messages and the rounds of the safety code.
 - **Session keys.** Every connection makes an ECDH key pair (P-256) and a random sending key. Each
   pair of players derives a pair key (ECDH, HKDF with a salt from the room secret and both sessions)
   and hands its sending key over with it. All packets, messages and Ethernet frames are sealed with
-  the sender's sending key (AES-256-GCM, random 12-byte nonce, sender and kind as additional data):
-  forward secrecy, and without a password a relay that guesses the name still cannot read along
-  passively.
-- **Safety code.** 12 digits from SHA-256 over the sessions and public keys of all players a page
-  exchanges data with; the same for everybody exactly when nobody replaced keys. Shown in the room.
-- **Replay protection.** Sealed data carries the receiver, a random session (8 bytes) and a sequence
-  number; data counts only from a session that proved to be live (its hello lists the receiver's own
-  fresh session) and only with a higher number than before.
-- **PCs (v86).** The frames go through `pc-net.js`: MAC addresses and the sender's session stay
-  readable (the relay switches by MAC), the rest is sealed; DHCP and ARP for 192.168.77.1 are
-  answered in the browser (192.168.77.<9 + number in the room>). Frames of 200 bytes and more are
-  packed with deflate-raw before sealing when that makes them smaller (label "z" instead of "e").
+  the sender's sending key (AES-256-GCM; the nonce is the sender's 8-byte sequence number, which
+  travels in front; sender, receiver and kind as additional data; 24 bytes more per packet):
+  forward secrecy. When a member leaves, everybody makes a new sending key, so who left cannot
+  read on.
+- **Safety code.** 12 digits, made in a round of commit and reveal for every set of members
+  (each player sends the hash of a random number, then the number once it has all hashes; the
+  code is the hash of all numbers and keys): the same for everybody exactly when nobody replaced
+  keys, and nobody in between can try keys until the codes match. Shown in the room.
+- **Replay protection.** Data counts only from a session that proved to be live (its hello lists
+  the receiver's own fresh session) and only with a higher sequence number than before.
+- **PCs (v86).** The frames go through `pc-net.js`: MAC addresses, the sender's session and the
+  sequence number stay readable (the relay switches by MAC), the rest is sealed; DHCP and ARP for
+  192.168.77.1 are answered in the browser (192.168.77.<9 + number in the room>). The player's
+  token for its Ethernet port is sent as WebSocket subprotocol, not in the URL.
 - **For everybody.** The *?* in the room and *How is this protected?* at the password open a
   dialog in plain words: the relay as a post office that passes on locked boxes, the browser locks
   everything before sending, new keys every time, what a password changes, how to compare the
   safety code, what the relay still sees (who, when, how much; not what).
-- **Limits.** Without a password a relay that guesses the room name can sit in between actively
-  (shown by the safety code). A weak password can be guessed offline from the check value. All
-  members can read everything. The relay can drop or delay data.
+- **Limits.** A weak name and password can be guessed offline; with them a relay can sit in
+  between actively (shown by the safety code). All members can read everything. The relay can
+  drop or delay data. The page itself has to be trusted (whoever delivers it could change it).
 - **Relay rules** (defaults; all settings in the relay's `config.json`): 8 players per room, 1000 rooms, a room closes
-  after 12 h; per player 600 messages/s and 64 KB/s counted as delivered (size × recipients), with
+  after 12 h, or after 30 minutes in which nothing was sent; per player 600 messages/s and 64 KB/s counted as delivered (size × recipients), with
   8 MB in reserve for save states, messages up to 16 KB (more is dropped); per address 200 MB per
-  hour (more: banned at once); measured need: Doom/Heretic 3.3 KB/s per player (2 players), NES and
+  hour (more: banned at once); for the whole relay 100 GB per day (more: nobody new until midnight
+  UTC, running games go on); measured need: Doom/Heretic 3.3 KB/s per player (2 players), NES and
   SNES 1.2–1.9 KB/s, Duke Nukem 3D 0.8 KB/s; `js/wine-net.js` paces itself to 48 KB/s (4 MB
   reserve) so TCP streams are not cut; per
-  address (IPv4, IPv6 /64) 10 new rooms, 30 joins and 60 connections per minute, 20 open
+  address (IPv4, IPv6 /64) 10 new rooms, 30 entries and 60 connections per minute, 20 open
   connections, 20 open rooms; at most 2000 connections for the whole relay; a connection must be
-  in a room within 1 minute; at most 1 MB waiting for a slow receiver; a new room costs a proof of
-  work (18 bits, about a second in the browser: `solveProofOfWork` in `js/netplay.js`, after the
-  relay's `welcome`); strikes for limits hit, wrong passwords, unknown rooms, broken handshakes,
-  missing proof of work, unknown Ethernet tokens and flooding; 20 strikes in 10 minutes ban the address for 10 minutes (three
+  in a room within 1 minute; at most 1 MB waiting for a slow receiver, 256 MB for all together; a
+  new room costs a proof of work (18 bits, about a second in the browser: `solveProofOfWork` in
+  `js/netplay.js`, asked for by the relay's `proof` message when the room does not exist yet; up
+  to 3 bits more when the relay makes many rooms per minute or the address made several);
+  strikes for limits hit, broken handshakes, missing proof of work, unknown Ethernet tokens and
+  flooding; 20 strikes in 10 minutes ban the address for 10 minutes (three
   times as long per further ban within a day: 30 min, 90 min … at most 24 h), open connections are closed, the page shows the end
-  of the ban (`netplay/guard.go`, see netplay/README.md). Every ban is written to a ban list
+  of the ban (`netplay/guard.go`, see netplay/README.md); four banned IPv6 /64 networks of one
+  /48 ban the /48. Every ban is written to a ban list
   (`bans.jsonl`, read again at a restart, entries removed after 24 hours); more than 10 bans
   within an hour switch the relay off (auto-off, soft by default: running games go on, nobody new
-  gets in; kept over restarts until the operator switches it on again).
+  gets in; kept over restarts until the operator switches it on again). Before the relay closes a
+  connection itself (idle room, old room, restart) it says why (`bye`), the page shows it.
 - **Tests.** `npm run test:netplay` against a running relay: `tests/netplay/encryption.test.mjs`
   (names, order, safety codes, forward secrecy, replays, relay sees no plain text, PCs) and
   `tests/netplay/mitm.test.mjs` with a malicious relay (`tests/netplay/mitm-relay.mjs`) that swaps
-  keys: without a password it reads along but the safety codes differ; with a password it reads
-  nothing. The relay itself: `go test ./...` in `netplay/`.
+  keys: when it knows name and password it reads along but the safety codes differ (or none
+  appears); without the password it reads nothing. The relay itself: `go test ./...` in `netplay/`.
 
 ## 6. Build and delivery
 
@@ -400,13 +411,13 @@ with a pre-shared key and ECDHE, with the room password in place of a certificat
 | Carousel: drag with the mouse, scroll bar, arrow buttons | scrolls and snaps; a drag never opens a platform |
 | Platform tile → demo list → demo info → *Start* (1440 and 400 px wide) | list and info open below, clicking the tile again closes both |
 | Invitation link with Doom running: guest opens it | guest enters the room with the password from the link and starts Doom for 2 players; host gets *Restart for 2 players*; after it both play deathmatch (the host changed on the way) |
-| Multiplayer room, three browsers (local relay) | same room for any case of the name, names and "SkiFree · IP 192.168.78.2" in the list, rejoin after reload, "Wrong password." |
+| Multiplayer room, three browsers (local relay) | same room for any case of the name, names and "SkiFree · IP 192.168.78.2" in the list, rejoin after reload; a wrong password is an empty room with a hint |
 | Doom and Heretic (shareware), two browser windows in one room | deathmatch over IPX; two tabs do not work (a hidden tab stops) |
 | Duke Nukem 3D (shareware), two browsers | COMMIT connects; the "master" picks *New Game*, both in E1L1 |
 | Tiny Core in two browsers, encrypted room | DHCP 192.168.77.10 / .11, ping ~1.9 ms |
 | NES game, two browsers, encrypted room | lockstep runs, frames advance on both |
-| `npm run test:netplay` (encryption, malicious relay) | all ok; with the malicious relay and no password the safety codes differ, with a password it reads nothing |
-| Relay `go test ./...` | rooms, limits, bans (guessing, wrong passwords, flooding, connection limits), proxy IP |
+| `npm run test:netplay` (encryption, malicious relay) | all ok; a malicious relay that knows the password reads along but the safety codes differ, without the password it reads nothing |
+| Relay `go test ./...` | rooms, proof of work, limits, bans (flooding, connection limits, IPv6 networks), day budget, idle rooms, proxy IP |
 
 Not tested yet: a long multiplayer session, more than two players in a game, multiplayer on phones,
 Windows programs (Boxedwine) in an encrypted room, drag & drop of files, writing back into a folder, DOS/4GW programs, most consoles and
@@ -423,15 +434,15 @@ home computers, BIOS files, CD images with `.cue`, muting Boxedwine and v86 (the
 - ZIP files packed with the old PKZIP method "Implode" cannot be opened.
 - Multiplayer:
   - **PAKE, once the libraries are mature.** A password-authenticated key exchange (CPace, an IETF
-    draft; or SPAKE2) between every pair of players, with the room name or password as the secret,
+    draft; or SPAKE2) between every pair of players, with room name and password as the secret,
     would make offline guessing impossible: a relay could only try one guess per connection it
     attacks, and a wrong guess breaks that connection visibly. Needed for it: elliptic curve code
     beyond Web Crypto (hash-to-curve, e.g. ristretto255 from a reviewed library such as
     noble-curves), and a short room ID (e.g. 16 bits) so the room ID itself no longer confirms a
     guessed name; players of different rooms who share such an ID would have to ignore each other.
     Pairwise for up to 8 players (28 exchanges). Worth it when the multiplayer is used publicly by
-    people who pick weak room names; until then *Random* and passwords cover it.
-  - **Argon2id** instead of PBKDF2 for room ID and password check: memory-hard, so graphics cards
+    people who pick weak names and passwords; until then the random ones of *New* cover it.
+  - **Argon2id** instead of PBKDF2 for the room secret: memory-hard, so graphics cards
     help an attacker much less. Not in Web Crypto; needs a reviewed WebAssembly library (e.g.
     hash-wasm, MIT, ~30 KB). Costs ~0.3–1 s when entering a room.
   - No public relay is set as default yet: players enter a relay address under *Server*.

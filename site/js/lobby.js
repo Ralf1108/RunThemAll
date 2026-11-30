@@ -1,6 +1,7 @@
 // Multiplayer: the room panel of the start page (opened with the Multiplayer button at the top
-// right). Everybody who enters the same room name (and password) lands in the same room on the
-// relay server. While the page is in a room, programs start connected to the room: DOS programs
+// right). Everybody who enters the same room name and password lands in the same room on the
+// relay server; there is no "create" and "join": the first one in makes the room. A wrong
+// password is simply another, empty room (the relay knows neither name nor password). While the page is in a room, programs start connected to the room: DOS programs
 // with IPX networking (dos.js), PCs (v86) with a network card on the room's LAN (v86.js),
 // Windows programs on a virtual LAN (wine-net.js) and console games with their inputs shared
 // between the players (ejs-netplay.js).
@@ -10,8 +11,8 @@
 // room is entered again by itself (sessionStorage, this tab only).
 
 import { cleanRoomName, roomSecrets } from './netcrypt.js';
-import { STRONG_NAME_BITS, nameStrength, randomRoomName } from './roomname.js';
-import { NetplayClient, ethernetUrl, jsdosNet } from './netplay.js';
+import { STRONG_NAME_BITS, nameStrength, randomPassword, randomRoomName } from './roomname.js';
+import { NetplayClient, jsdosNet } from './netplay.js';
 import { wineAddress } from './wine-net.js';
 
 const RELAY_KEY = 'runthemall-netplay-relay';
@@ -32,7 +33,6 @@ const activities = new Map();
 /** What this page runs, sent to the others. */
 let ownActivity = null;
 let render = () => {};
-let withPassword = false;
 /** Password of the room (for the invitation link; it travels after the #, never to a server). */
 let roomPassword = '';
 /** Demo this page runs (id from demos.json), for the invitation link. */
@@ -52,6 +52,23 @@ export function inviteLink() {
   if (ownDemo) url.searchParams.set('demo', ownDemo);
   if (roomPassword) url.hash = new URLSearchParams({ pw: roomPassword }).toString();
   return url.href;
+}
+
+/**
+ * Reads an invitation link (inviteLink above), e.g. pasted into the room panel.
+ * @returns {{room:string, relay:string, demo:string, password:string}|null}
+ */
+export function parseInvite(text) {
+  let url;
+  try { url = new URL(text.trim()); } catch { return null; }
+  const room = url.searchParams.get('room');
+  if (!room) return null;
+  return {
+    room,
+    relay: url.searchParams.get('relay') ?? '',
+    demo: url.searchParams.get('demo') ?? '',
+    password: new URLSearchParams(url.hash.slice(1)).get('pw') ?? '',
+  };
 }
 
 /** Shares the invitation link (share sheet on phones) or copies it; shows "Link copied" on the button. */
@@ -102,11 +119,11 @@ export function netplayForDos() {
 
 /**
  * What a PC (v86) needs for its network card, or null when not in a room.
- * @returns {{client:NetplayClient, ethUrl:string, room:string}|null}
+ * @returns {{client:NetplayClient, room:string}|null}
  */
 export function netplayForPc() {
   if (!client.connected) return null;
-  return { client, ethUrl: ethernetUrl(client.relay, client.token), room: client.room };
+  return { client, room: client.room };
 }
 
 /** Windows programs (Boxedwine) get a virtual LAN on the level of sockets (wine-net.js). */
@@ -177,18 +194,19 @@ export function initLobby($, appHooks) {
     if (!client.connected) (name.value ? $('np-code') : name).focus({ preventScroll: true });
   };
   button.addEventListener('click', () => open(panel.hidden));
-  // Room names that nobody can guess (roomname.js), and a hint for easy ones without a password.
+  // Room name and password that nobody can guess (roomname.js), and a hint for easy ones.
   const checkName = () => {
-    const room = $('np-code').value.trim();
-    $('np-weak').hidden = !room || Boolean($('np-password').value) || nameStrength(room) >= STRONG_NAME_BITS;
+    const room = $('np-code').value.trim(), password = $('np-password').value;
+    $('np-weak').hidden = !room || !password || nameStrength(room) + nameStrength(password) >= STRONG_NAME_BITS;
+  };
+  const newRoom = () => {
+    $('np-code').value = randomRoomName();
+    $('np-password').value = randomPassword();
+    checkName();
   };
   $('np-code').addEventListener('input', checkName);
   $('np-password').addEventListener('input', checkName);
-  $('np-random').addEventListener('click', () => {
-    $('np-code').value = randomRoomName();
-    checkName();
-    $('np-code').focus();
-  });
+  $('np-random').addEventListener('click', newRoom);
   // "How is this protected?": the encryption explained for everybody.
   for (const b of document.querySelectorAll('[data-mp-help]')) b.addEventListener('click', () => $('mp-help').showModal());
   $('mp-help-close').addEventListener('click', () => $('mp-help').close());
@@ -197,21 +215,34 @@ export function initLobby($, appHooks) {
   // An invitation link: ?room=NAME&relay=URL[&demo=ID]#pw=PASSWORD. Opening it is the click that
   // enters the room (below); the parameters leave the address bar at once, so a reload or
   // quitting the game does not start anything again.
-  const params = new URLSearchParams(location.search);
-  const invite = params.get('room') ? {
-    room: params.get('room'),
-    relay: params.get('relay') || relay.value,
-    demo: params.get('demo') ?? '',
-    password: new URLSearchParams(location.hash.slice(1)).get('pw') ?? '',
-  } : null;
-  if (invite) {
-    history.replaceState(null, '', location.pathname);
-    $('np-code').value = invite.room;
-    $('np-password').value = invite.password;
-    relay.value = invite.relay;
+  const invite = parseInvite(location.href);
+  /** Fills the form from an invitation, enters the room and starts the demo of the link. */
+  const useInvite = (inv) => {
+    $('np-code').value = inv.room;
+    $('np-password').value = inv.password;
+    if (inv.relay) relay.value = inv.relay;
     checkName();
     open(true);
-  }
+    if (!inv.password) {
+      error('This link has no password: enter the password of the room.');
+      $('np-password').focus();
+      return Promise.resolve();
+    }
+    const relayUrl = relay.value.trim();
+    return enter({ relayUrl, room: inv.room, password: inv.password, who: name.value.trim() }).then((ok) => {
+      if (!ok) return;
+      localStorage.setItem(RELAY_KEY, relayUrl);
+      if (inv.demo) hooks.startDemo(inv.demo);
+    });
+  };
+  // An invitation link pasted into its field works like opening it.
+  $('np-link').addEventListener('input', () => {
+    const inv = parseInvite($('np-link').value);
+    if (!inv) return;
+    $('np-link').value = '';
+    useInvite(inv);
+  });
+  if (invite) history.replaceState(null, '', location.pathname);
 
   const error = (text) => {
     $('np-error').textContent = text;
@@ -228,14 +259,12 @@ export function initLobby($, appHooks) {
     const members = client.members;
     $('mp-button-room').textContent = `${client.room} · ${members.length}`;
     $('np-room-code').textContent = client.room;
-    $('np-lock-text').textContent = withPassword ? 'Encrypted' : 'Encrypted (room name)';
-    $('np-lock').title = withPassword
-      ? 'End-to-end encrypted with keys of this session, protected by the room password: '
-        + 'the relay server cannot read anything.'
-      : 'End-to-end encrypted with keys of this session. Without a password, a relay server that '
-        + 'guesses the room name could put itself in between: compare the safety code, or use a password.';
-    $('np-safety').hidden = !client.safetyCode;
-    $('np-safety-code').textContent = client.safetyCode;
+    $('np-lock').title = 'End-to-end encrypted with keys of this session, protected by room name and password: '
+      + 'the relay server cannot read anything.';
+    $('np-alone').hidden = members.length !== 1;
+    // No code although others are here: the round of the code did not finish (netcrypt.js).
+    $('np-safety').hidden = members.length < 2;
+    $('np-safety-code').textContent = client.safetyCode || 'not confirmed yet';
     $('np-count').textContent = `${members.length} in the room`
       + ` · ${members.filter((m) => activityOf(m.peer)).length} on the network`;
     $('np-members').replaceChildren(...members.map((m) => memberItem(m, activityOf(m.peer))));
@@ -291,13 +320,13 @@ export function initLobby($, appHooks) {
     error('');
     $('np-enter').disabled = true;
     try {
-      // End-to-end encryption (netcrypt.js): the relay gets a room ID and a password check
-      // instead of name and password, and "Player" instead of the player's name.
+      // End-to-end encryption (netcrypt.js): the relay gets a room ID made from name and
+      // password instead of them, and "Player" instead of the player's name.
       $('np-enter').textContent = 'Encrypting …';
-      const { roomId, check, cipher, pairSalt } = await roomSecrets(room, password);
-      await client.open(relayUrl, { type: 'enter', room: roomId, password: check, name: 'Player' },
+      const { roomId, cipher, pairSalt } = await roomSecrets(room, password);
+      $('np-enter').textContent = 'Entering …'; // a new room costs a second or more (proof of work)
+      await client.open(relayUrl, { type: 'enter', room: roomId, name: 'Player' },
         { cipher, pairSalt, room: cleanRoomName(room), name: who || 'Player' });
-      withPassword = !!password;
       roomPassword = password;
       sessionStorage.setItem(REJOIN_KEY, JSON.stringify({ relayUrl, room, password, who }));
       render();
@@ -314,8 +343,8 @@ export function initLobby($, appHooks) {
   $('np-setup').addEventListener('submit', (e) => {
     e.preventDefault();
     const room = $('np-code').value.trim();
-    if (!room) {
-      error('Enter a room name or number.');
+    if (!room || !$('np-password').value) {
+      error('Enter a room name and a password, or press New for a new room.');
       return;
     }
     const relayUrl = relay.value.trim();
@@ -334,18 +363,15 @@ export function initLobby($, appHooks) {
   render();
   // Invitation: enter the room and start the demo of the link. Otherwise, back on the page after
   // quitting a program or a restart (the page reloads): enter the room of this tab again.
-  if (invite) {
-    const who = name.value.trim();
-    return enter({ relayUrl: invite.relay, room: invite.room, password: invite.password, who }).then((ok) => {
-      if (!ok) return;
-      localStorage.setItem(RELAY_KEY, invite.relay);
-      if (invite.demo) hooks.startDemo(invite.demo);
-    });
-  }
+  if (invite) return useInvite(invite);
   let again = null;
   try { again = JSON.parse(sessionStorage.getItem(REJOIN_KEY) ?? 'null'); } catch { /* nothing stored */ }
-  if (!again) return Promise.resolve();
+  if (!again?.password) {
+    newRoom(); // the first time: a room that is ready to enter
+    return Promise.resolve();
+  }
   $('np-code').value = again.room;
+  $('np-password').value = again.password;
   return enter(again).then(() => {});
 }
 

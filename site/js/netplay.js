@@ -5,12 +5,18 @@
 // With a room cipher (netcrypt.js) packets, messages and player names are end-to-end encrypted
 // with session keys (ECDH, forward secrecy): the relay only sees sealed bytes.
 
-import { RoomCipher, context, fromBase64, importAesKey, pairCipher, safetyCode, sessionKeys, toBase64 } from './netcrypt.js';
+import {
+  CONTROL, RoomCipher, context, counterNonce, fromBase64, importAesKey, pairCipher, safetyCode, safetyCommit, safetyEpoch,
+  sendingKey, sessionKeys, toBase64,
+} from './netcrypt.js';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
-/** Sealed data starts with receiver (4 bytes), session (8) and sequence number (8). */
+/** Handshake messages start with receiver (4 bytes), session (8) and sequence number (8). */
 const SEALED_HEAD = 20;
+/** Data sealed with a sending key starts with its sequence number; the top bit: for one member only. */
+const DIRECT = 1n << 63n;
+const SEQ_HEAD = 8;
 export const hexOf = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 const fromHex = (hex) => Uint8Array.from(hex.match(/../g) ?? [], (h) => parseInt(h, 16));
 
@@ -28,15 +34,23 @@ export function controlUrl(relay) {
   return `${base}/v1`;
 }
 
-/** The Ethernet port of a player for PC emulators (v86): one WebSocket, one frame per message. */
-export function ethernetUrl(relay, token) {
-  return `${controlUrl(relay)}/eth?token=${encodeURIComponent(token)}`;
+/**
+ * The Ethernet port of a player for PC emulators (v86): one WebSocket, one frame per message.
+ * The token of the player goes as WebSocket subprotocol (ethernetProtocol), not into the URL,
+ * so it does not show up in the access log of a proxy.
+ */
+export function ethernetUrl(relay) {
+  return `${controlUrl(relay)}/eth`;
 }
 
+export const ethernetProtocol = (token) => `netplay.${token}`;
+
 /**
- * Proof of work before creating or entering a room (netplay/SPECIFICATION.md): the number n whose
+ * Proof of work before a new room is made (the relay asks for it with a "proof" message when the
+ * room does not exist yet; netplay/SPECIFICATION.md): the number n whose
  * SHA-256 hash with the relay's challenge (16 bytes, then n as 8 bytes big endian) starts with
- * `bits` zero bits. About 2^bits hashes: 18 take a computer about a second, a phone a few.
+ * `bits` zero bits. About 2^bits hashes: 18 take a computer about a second, a phone a few; a busy
+ * relay asks for up to 3 bits more.
  * @param {string} challengeHex
  * @param {number} bits
  * @param {() => boolean} [stop] gives up (returns 0) when true, e.g. the connection is closed
@@ -73,12 +87,6 @@ function leadingZeroBits(bytes) {
   return n;
 }
 
-/** Room codes are typed in any case, with or without the dash. */
-export function normalizeCode(code) {
-  const c = code.toUpperCase().replace(/[^ABCDEFGHJKMNPQRSTUVWXYZ23456789]/g, '');
-  return c.length === 10 ? `${c.slice(0, 5)}-${c.slice(5)}` : '';
-}
-
 /**
  * A player in a room. Events: "members" (detail: Member[]), "packet" (detail: {from, data}),
  * "message" (detail: {from, data}) and "close" (detail: reason text).
@@ -109,11 +117,19 @@ export class NetplayClient extends EventTarget {
     this.session = new Uint8Array(8); // own session, new for every connection (reset)
     this.sessionHex = '';
     this.seq = 0;
+    this.ethSeq = 0n;
     /** Safety code of the room (encrypted rooms), see netcrypt.js. */
     this.safetyCode = '';
     // Sealing runs in parallel, sending keeps the order; received data is handled in order.
     this.tx = Promise.resolve();
     this.rx = Promise.resolve();
+    /** The round of the safety code that runs now, and commits that came early (see startRound). */
+    this.sas = null;
+    this.sasPending = new Map();
+    this.sasChain = Promise.resolve();
+    this.sasTimer = 0;
+    this.rekeying = Promise.resolve();
+    this.bye = ''; // why the relay closes the connection, in its words
     this.rejected = 0; // data that could not be opened (other key or changed on the way)
     this.replayed = 0; // opened, but sent again, too old or from an unknown session
     this.reset();
@@ -125,12 +141,12 @@ export class NetplayClient extends EventTarget {
   get isHost() { return this.peer !== 0 && this.peer === this.host; }
 
   /**
-   * Connects and creates or joins a room.
+   * Connects and enters a room (the first one in makes it).
    * @param {string} relay
-   * @param {{type:'create'|'join'|'enter', room?:string, password?:string, name?:string}} hello
+   * @param {{type:'enter', room:string, name?:string}} hello the room is made when nobody is in it
    * @param {{cipher?:import('./netcrypt.js').RoomCipher, pairSalt?:Uint8Array, room?:string, name?:string}} [secure]
-   *   encrypted room (roomSecrets in netcrypt.js): hello carries only the room ID and password
-   *   check; the room name and the player name stay in the browser
+   *   encrypted room (roomSecrets in netcrypt.js): hello carries only the room ID; the room name
+   *   and the player name stay in the browser
    */
   async open(relay, hello, secure = {}) {
     this.close();
@@ -138,6 +154,9 @@ export class NetplayClient extends EventTarget {
     this.pairSalt = secure.pairSalt ?? null;
     this.name = secure.name ?? hello.name ?? '';
     this.keys = this.cipher ? await sessionKeys() : null;
+    // The counters start with the keys and only there: a number is never used twice with one key.
+    this.seq = 0;
+    this.ethSeq = 0n; // Ethernet port (pc-net.js)
     return new Promise((resolve, reject) => {
       let ws;
       try {
@@ -156,27 +175,19 @@ export class NetplayClient extends EventTarget {
         reject(new Error(message));
       };
       let timer = setTimeout(() => { fail('The relay did not answer.'); ws.close(); }, 15000);
-      // The relay speaks first: its welcome carries the proof of work challenge for a new room.
-      let welcomed = false;
-      const welcome = async (msg) => {
-        if (welcomed) return;
-        welcomed = true;
-        clearTimeout(timer);
-        timer = setTimeout(() => { fail('The relay did not answer.'); ws.close(); }, 60000);
-        const gone = () => this.ws !== ws || ws.readyState !== WebSocket.OPEN;
-        const pow = hello.type === 'join' ? 0 : await solveProofOfWork(msg.challenge ?? '', msg.bits ?? 0, gone);
-        if (!gone()) ws.send(JSON.stringify(pow ? { ...hello, pow } : hello));
-      };
-      // A relay from before the welcome message waits for the hello: send it without a proof.
-      ws.onopen = () => setTimeout(() => welcome({}), 5000);
+      // The relay speaks first (welcome), then we ask for the room. If the room has to be made,
+      // the relay answers with a puzzle (proof of work) and we ask again with the solution.
+      const gone = () => this.ws !== ws || ws.readyState !== WebSocket.OPEN;
+      const ask = (extra) => { if (!gone()) ws.send(JSON.stringify({ ...hello, ...extra })); };
       ws.onerror = () => fail(`Cannot reach the relay ${relay}.`);
       ws.onclose = () => {
         clearTimeout(timer);
-        fail(`Cannot reach the relay ${relay}.`);
+        fail(this.bye || `Cannot reach the relay ${relay}.`);
         if (this.ws === ws) {
           const was = this.room;
+          const why = this.bye || 'The connection to the relay was closed.';
           this.reset();
-          if (was) this.dispatchEvent(new CustomEvent('close', { detail: 'The connection to the relay was closed.' }));
+          if (was) this.dispatchEvent(new CustomEvent('close', { detail: why }));
         }
       };
       ws.onmessage = (e) => {
@@ -199,7 +210,13 @@ export class NetplayClient extends EventTarget {
         let msg;
         try { msg = JSON.parse(e.data); } catch { return; }
         if (msg.type === 'welcome') {
-          welcome(msg);
+          clearTimeout(timer);
+          timer = setTimeout(() => { fail('The relay did not answer.'); ws.close(); }, 60000);
+          ask({});
+        } else if (msg.type === 'proof') {
+          solveProofOfWork(String(msg.challenge ?? ''), Number(msg.bits) || 0, gone).then((pow) => ask({ pow }));
+        } else if (msg.type === 'bye') {
+          this.bye = String(msg.message ?? '').slice(0, 200);
         } else if (msg.type === 'error') {
           clearTimeout(timer);
           fail(msg.message || msg.code);
@@ -215,6 +232,8 @@ export class NetplayClient extends EventTarget {
           if (this.cipher) {
             const now = new Set(this.relayMembers.map((m) => m.peer));
             for (const peer of this.senders.keys()) if (!now.has(peer)) this.senders.delete(peer);
+            // Somebody left: a new sending key, so that who left cannot read on (rekey).
+            if ([...before].some((peer) => !now.has(peer))) this.rekey(ws);
             // Somebody new: introduce ourselves (name, session, public key, see sendHello).
             if (this.relayMembers.some((m) => !before.has(m.peer))) this.sendHello();
           }
@@ -253,7 +272,7 @@ export class NetplayClient extends EventTarget {
       this.ws.send(buf);
       return true;
     }
-    this.sendSealed(this.keys.sender, 'p', to, data, (sealed) => {
+    this.sendData('p', to, data, (sealed) => {
       const buf = new Uint8Array(4 + sealed.length);
       new DataView(buf.buffer).setUint32(0, to);
       buf.set(sealed, 4);
@@ -266,13 +285,21 @@ export class NetplayClient extends EventTarget {
   sendMessage(to, data) {
     if (!this.connected) return;
     if (!this.cipher) this.ws.send(JSON.stringify({ type: 'msg', to, data }));
-    else this.sendSealed(this.keys.sender, 'm', to, enc.encode(JSON.stringify(data)), (sealed) => JSON.stringify({ type: 'msg', to, data: `S${toBase64(sealed)}` }));
+    else this.sendData('m', to, enc.encode(JSON.stringify(data)), (sealed) => JSON.stringify({ type: 'msg', to, data: `S${toBase64(sealed)}` }));
   }
 
   /** Handshake messages are sealed with the room key (kind "h"). */
   sendHandshake(to, data) {
     if (!this.connected) return;
-    this.sendSealed(this.cipher, 'h', to, enc.encode(JSON.stringify(data)), (sealed) => JSON.stringify({ type: 'msg', to, data: `R${toBase64(sealed)}` }));
+    const ws = this.ws;
+    const body = enc.encode(JSON.stringify(data));
+    const full = new Uint8Array(SEALED_HEAD + body.length);
+    const view = new DataView(full.buffer);
+    view.setUint32(0, to);
+    full.set(this.session, 4);
+    view.setBigUint64(12, BigInt(++this.seq));
+    full.set(body, SEALED_HEAD);
+    this.inTurn(ws, this.cipher.seal(full, context('h', this.peer)), (sealed) => JSON.stringify({ type: 'msg', to, data: `R${toBase64(sealed)}` }));
   }
 
   /** The members with their own names (encrypted rooms: from their hello messages). */
@@ -284,47 +311,188 @@ export class NetplayClient extends EventTarget {
     if (this.cipher) this.updateSafetyCode();
   }
 
-  /** Safety code over the own key and the keys of all members we exchange data with. */
-  async updateSafetyCode() {
+  // Safety code (netcrypt.js): one round of commit and reveal for every set of members.
+
+  /** Runs one step of the safety code after the other (rounds must not overlap). */
+  sasNext(job) {
     const ws = this.ws;
-    const keys = [{ session: this.sessionHex, pub: this.keys.pub }];
-    for (const s of this.senders.values()) if (s.ready) keys.push({ session: s.session, pub: s.pub });
-    const code = keys.length > 1 ? await safetyCode(keys) : '';
-    if (this.ws !== ws || code === this.safetyCode) return;
+    this.sasChain = this.sasChain.then(() => (this.ws === ws ? job(ws) : undefined)).catch(() => {});
+  }
+
+  updateSafetyCode() {
+    this.sasNext(async (ws) => {
+      const keys = [{ session: this.sessionHex, pub: this.keys.pub }];
+      for (const s of this.senders.values()) if (s.ready) keys.push({ session: s.session, pub: s.pub });
+      if (keys.length < 2) {
+        this.sas = null;
+        clearTimeout(this.sasTimer);
+        this.showSafetyCode('');
+        return;
+      }
+      const epoch = await safetyEpoch(keys);
+      if (this.ws !== ws || this.sas?.epoch === epoch) return;
+      await this.startRound(ws, epoch, 1, keys.slice(1).map((k) => k.session));
+    });
+  }
+
+  showSafetyCode(code) {
+    if (code === this.safetyCode) return;
     this.safetyCode = code;
     this.dispatchEvent(new CustomEvent('members', { detail: this.members }));
   }
 
+  /**
+   * A new round for the members of `epoch`: a fresh random number, its commit to everybody.
+   * Commits that arrived before we knew the epoch count; a round somebody else already started
+   * with a higher number is taken over. A round that does not finish in 5 s starts again.
+   */
+  async startRound(ws, epoch, round, others) {
+    clearTimeout(this.sasTimer);
+    for (const key of this.sasPending.keys()) {
+      const [e, r] = key.split('/');
+      if (e === epoch) round = Math.max(round, Number(r));
+    }
+    const early = this.sasPending.get(`${epoch}/${round}`) ?? new Map();
+    for (const key of [...this.sasPending.keys()]) if (key.startsWith(`${epoch}/`)) this.sasPending.delete(key);
+    const sas = { epoch, round, random: toBase64(crypto.getRandomValues(new Uint8Array(16))), others: new Set(others), commits: new Map(), reveals: new Map(), revealed: false };
+    for (const [session, c] of early) if (sas.others.has(session)) sas.commits.set(session, c);
+    this.sas = sas;
+    this.showSafetyCode('');
+    const c = await safetyCommit(epoch, round, this.sessionHex, sas.random);
+    if (this.ws !== ws || this.sas !== sas) return;
+    this.sendHandshake(0, { netplay: 'commit', epoch, round, c });
+    if (round < 4) {
+      this.sasTimer = setTimeout(() => this.sasNext((w) => (this.sas === sas && !this.safetyCode ? this.startRound(w, epoch, round + 1, others) : undefined)), 5000);
+    }
+    await this.safetyStep(ws);
+  }
+
+  /** Reveals our number once all commits are there; shows the code once all numbers are there. */
+  async safetyStep(ws) {
+    const sas = this.sas;
+    if (!sas) return;
+    const all = (map) => [...sas.others].every((session) => map.has(session));
+    if (!sas.revealed && all(sas.commits)) {
+      sas.revealed = true;
+      this.sendHandshake(0, { netplay: 'reveal', epoch: sas.epoch, round: sas.round, random: sas.random });
+    }
+    if (!sas.revealed || !all(sas.reveals) || this.safetyCode) return;
+    const numbers = [{ session: this.sessionHex, random: sas.random }, ...[...sas.reveals].map(([session, random]) => ({ session, random }))];
+    const code = await safetyCode(sas.epoch, sas.round, numbers);
+    if (this.ws !== ws || this.sas !== sas) return;
+    clearTimeout(this.sasTimer);
+    this.showSafetyCode(code);
+  }
+
+  /** The commit of a member: the first one of a round counts, nobody can change it afterwards. */
+  receiveCommit(session, data) {
+    const epoch = String(data.epoch ?? ''), round = Number(data.round), c = String(data.c ?? '');
+    if (!/^[0-9a-f]{64}$/.test(epoch) || !/^[0-9a-f]{64}$/.test(c) || !(round >= 1 && round <= 8)) return;
+    this.sasNext(async (ws) => {
+      const sas = this.sas;
+      if (sas?.epoch === epoch && round === sas.round) {
+        if (!sas.others.has(session) || sas.commits.has(session)) return;
+        sas.commits.set(session, c);
+        await this.safetyStep(ws);
+        return;
+      }
+      if (sas?.epoch === epoch && round < sas.round) return; // an older round: its sender follows ours
+      // A round or an epoch we are not in yet: keep the commit for startRound.
+      const key = `${epoch}/${round}`;
+      if (!this.sasPending.has(key)) {
+        if (this.sasPending.size >= 32) this.sasPending.delete(this.sasPending.keys().next().value);
+        this.sasPending.set(key, new Map());
+      }
+      const early = this.sasPending.get(key);
+      if (early.size < 16 && !early.has(session)) early.set(session, c);
+      if (sas?.epoch === epoch) await this.startRound(ws, epoch, round, [...sas.others]);
+    });
+  }
+
+  receiveReveal(session, data) {
+    const random = String(data.random ?? '').slice(0, 64);
+    this.sasNext(async (ws) => {
+      const sas = this.sas;
+      if (!sas || data.epoch !== sas.epoch || Number(data.round) !== sas.round) return;
+      if (!sas.others.has(session) || !sas.commits.has(session) || sas.reveals.has(session)) return;
+      if (await safetyCommit(sas.epoch, sas.round, session, random) !== sas.commits.get(session)) return; // not the number it committed to
+      if (this.sas !== sas) return;
+      sas.reveals.set(session, random);
+      await this.safetyStep(ws);
+    });
+  }
+
   // Handshake and replay protection (encrypted rooms).
   //
-  // Every sealed packet and message starts with [4 bytes receiver][8 bytes session][8 bytes
-  // sequence number]. The session is random per connection, the number counts up. A receiver
-  // takes data only from a sender whose session is live and with a higher number than the last.
+  // Every connection has a random session and counts what it sends (sequence numbers). A
+  // receiver takes data only from a sender whose session is live and with a higher number than
+  // the last. Handshake messages (room key): [4 bytes receiver][8 bytes session][8 bytes
+  // sequence number][JSON]. Packets and messages (sending key): [8 bytes sequence number, top
+  // bit set when for one member only][sealed], the number is the nonce.
   //
   // Hello {netplay:'hello', name, pub, know:[sessions]} (room key) introduces a player with its
   // ECDH public key. A sender is live once its hello lists the receiver's own fresh session, so
   // a recording of an older session never counts. Everybody sends a hello when somebody new joins
   // and when it learns a new session. With the other's public key each side derives the pair key
   // and sends {netplay:'key', box} (room key outside, pair key inside): its sending key. Data of
-  // a sender counts once it is live and its sending key is there ("ready").
+  // a sender counts once it is live and its sending key is there ("ready"). When a member leaves,
+  // everybody sends a new sending key the same way (rekey); {netplay:'key?'} asks for it again
+  // when data of a sender does not open any more (its key message got lost).
 
   sendHello() {
     const know = [...this.senders.values()].map((s) => s.session);
     this.sendHandshake(0, { netplay: 'hello', name: this.name, pub: toBase64(this.keys.pub), know });
   }
 
-  /** Seals [receiver][session][sequence][data] now and sends it in the order of the calls. */
-  sendSealed(cipher, kind, to, data, wrap) {
-    const ws = this.ws;
-    const plain = new Uint8Array(SEALED_HEAD + data.byteLength);
-    const view = new DataView(plain.buffer);
-    view.setUint32(0, to);
-    plain.set(this.session, 4);
-    view.setBigUint64(12, BigInt(++this.seq));
-    plain.set(data, SEALED_HEAD);
-    const sealed = cipher.seal(plain, context(kind, this.peer));
+  /** Sends what `sealed` resolves to, in the order of the calls (sealing itself runs in parallel). */
+  inTurn(ws, sealed, wrap) {
     this.tx = this.tx.then(() => sealed).then((s) => {
       if (this.ws === ws && ws.readyState === WebSocket.OPEN) ws.send(wrap(s));
+    }).catch(() => {});
+  }
+
+  /** Seals data with the sending key: [sequence number][ciphertext + tag]. */
+  sendData(kind, to, data, wrap) {
+    const head = new Uint8Array(SEQ_HEAD);
+    new DataView(head.buffer).setBigUint64(0, BigInt(++this.seq) | (to ? DIRECT : 0n));
+    const sealed = this.keys.sender.sealAt(counterNonce(CONTROL, head), data, context(kind, this.peer, to)).then((ct) => {
+      const out = new Uint8Array(SEQ_HEAD + ct.length);
+      out.set(head);
+      out.set(ct, SEQ_HEAD);
+      return out;
+    });
+    this.inTurn(this.ws, sealed, wrap);
+  }
+
+  /** Our sending key for one member, sealed with the pair key: only its session can open it. */
+  async sendKey(peer, s) {
+    const ws = this.ws;
+    let raw, box;
+    do { // a rekey in the meantime: seal the new one
+      raw = this.keys.sendRaw;
+      box = await s.pair.seal(raw, context('k', fromHex(this.sessionHex), fromHex(s.session)));
+      if (this.ws !== ws || this.senders.get(peer) !== s) return;
+    } while (raw !== this.keys.sendRaw);
+    this.sendHandshake(peer, { netplay: 'key', box: toBase64(box) });
+  }
+
+  /**
+   * A new sending key for the members that are left. The key messages go out before anything
+   * sealed with the new key (same socket, same order).
+   */
+  rekey(ws) {
+    this.rekeying = this.rekeying.then(async () => {
+      if (this.ws !== ws) return;
+      const fresh = await sendingKey();
+      const targets = [...this.senders].filter(([, s]) => s.pair);
+      const boxes = await Promise.all(targets.map(([, s]) => s.pair.seal(fresh.sendRaw, context('k', fromHex(this.sessionHex), fromHex(s.session)))));
+      if (this.ws !== ws) return;
+      Object.assign(this.keys, fresh);
+      targets.forEach(([peer, s], i) => {
+        if (this.senders.get(peer) === s) this.sendHandshake(peer, { netplay: 'key', box: toBase64(boxes[i]) });
+      });
+      // Members that came while we sealed: sendKey notices the new key by itself, or already sent the old one.
+      for (const [peer, s] of this.senders) if (s.pair && !targets.some(([, t]) => t === s)) this.sendKey(peer, s);
     }).catch(() => {});
   }
 
@@ -346,8 +514,23 @@ export class NetplayClient extends EventTarget {
   async openFromSender(from, kind, sealed, deliver) {
     const s = this.senders.get(from);
     if (!s?.ready) { this.replayed++; return; }
-    const u = await this.unseal(s.cipher, kind, from, sealed);
-    if (u && this.accept(from, u.session, u.seq, 'seq')) deliver(u.body);
+    if (sealed.length < SEQ_HEAD + 16) return;
+    const head = sealed.subarray(0, SEQ_HEAD);
+    const number = new DataView(sealed.buffer, sealed.byteOffset).getBigUint64(0);
+    let plain;
+    try {
+      plain = await s.cipher.openAt(counterNonce(CONTROL, head), sealed.subarray(SEQ_HEAD), context(kind, from, number & DIRECT ? this.peer : 0));
+    } catch {
+      this.rejected++;
+      // Many in a row: we probably missed a new sending key. Ask for it, not more often than every 3 s.
+      if (++s.fails >= 8 && Date.now() - s.asked > 3000) {
+        s.asked = Date.now();
+        this.sendHandshake(from, { netplay: 'key?' });
+      }
+      return;
+    }
+    s.fails = 0;
+    if (this.accept(from, s.session, number & ~DIRECT, 'seq')) deliver(plain);
   }
 
   async openHandshake(from, sealed) {
@@ -357,6 +540,15 @@ export class NetplayClient extends EventTarget {
     try { data = JSON.parse(dec.decode(u.body)); } catch { return; }
     if (data?.netplay === 'hello') await this.receiveHello(from, u.session, u.seq, data);
     else if (data?.netplay === 'key') await this.receiveKey(from, u.session, u.seq, data);
+    else if (data?.netplay === 'commit') this.receiveCommit(u.session, data);
+    else if (data?.netplay === 'reveal') this.receiveReveal(u.session, data);
+    else if (data?.netplay === 'key?') {
+      const s = this.senders.get(from);
+      if (!s?.pair || s.session !== u.session || u.seq <= s.seq || Date.now() - s.keySent < 2000) return;
+      s.seq = u.seq;
+      s.keySent = Date.now();
+      await this.sendKey(from, s);
+    }
   }
 
   async receiveHello(from, session, seq, data) {
@@ -367,7 +559,8 @@ export class NetplayClient extends EventTarget {
       let pub;
       try { pub = fromBase64(String(data.pub ?? '')); } catch { return; }
       if (pub.length !== 65) return;
-      s = { session, seq: 0n, eseq: 0n, live: false, name: '', pub, pair: null, cipher: null, ready: false };
+      s = { session, seq: 0n, eseq: 0n, live: false, name: '', pub, pair: null, cipher: null, ready: false,
+        previous: null, previousUntil: 0, fails: 0, asked: 0, keySent: 0 };
       try {
         s.pair = await pairCipher(this.keys.ecdh.privateKey, pub, this.pairSalt, this.sessionHex, session);
       } catch { return; } // not a valid public key
@@ -378,9 +571,7 @@ export class NetplayClient extends EventTarget {
     this.senders.set(from, s);
     if (isNew) {
       this.sendHello(); // tell the new session that we know it
-      // Our sending key, sealed with the pair key: only this session can open it.
-      const box = await s.pair.seal(this.keys.sendRaw, context('k', fromHex(this.sessionHex), fromHex(session)));
-      this.sendHandshake(from, { netplay: 'key', box: toBase64(box) });
+      await this.sendKey(from, s);
     }
     this.checkReady(s);
   }
@@ -390,7 +581,11 @@ export class NetplayClient extends EventTarget {
     if (!s || s.session !== session || seq <= s.seq) { this.replayed++; return; }
     s.seq = seq;
     const raw = await s.pair.open(fromBase64(String(data.box ?? '')), context('k', fromHex(session), fromHex(this.sessionHex)));
+    // Ethernet frames travel on another socket: some sealed with the key before may still come.
+    s.previous = s.cipher;
+    s.previousUntil = Date.now() + 10000;
     s.cipher = new RoomCipher(await importAesKey(raw));
+    s.fails = 0;
     this.checkReady(s);
   }
 
@@ -426,7 +621,10 @@ export class NetplayClient extends EventTarget {
     this.senders = new Map();
     this.session = crypto.getRandomValues(new Uint8Array(8));
     this.sessionHex = hexOf(this.session);
-    this.seq = 0;
+    this.sas = null;
+    this.sasPending = new Map();
+    clearTimeout(this.sasTimer);
+    this.bye = '';
   }
 
   close() {

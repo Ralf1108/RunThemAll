@@ -70,19 +70,23 @@ func connect(ctx context.Context, hello map[string]string) (*player, error) {
 			return &player{conn: conn, peer: msg.Peer, room: msg.Room}, nil
 		case "error":
 			return nil, fmt.Errorf("relay: %s", msg.Message)
+		case "proof":
+			return nil, fmt.Errorf("the relay asks for a proof of work: start it with loadtest/config.json (rooms.proofOfWork 0)")
 		}
 	}
 }
 
-// room creates one room with n players.
-func room(ctx context.Context, n int) ([]*player, error) {
-	host, err := connect(ctx, map[string]string{"type": "create"})
+// room creates one room with n players: the first "enter" creates it, the others join it.
+// The name is new for every run, so a room left over from an earlier run is not in the way.
+func room(ctx context.Context, i, n int) ([]*player, error) {
+	name := fmt.Sprintf("load-%d-%d", os.Getpid(), i)
+	host, err := connect(ctx, map[string]string{"type": "enter", "room": name})
 	if err != nil {
 		return nil, err
 	}
 	ps := []*player{host}
 	for i := 1; i < n; i++ {
-		p, err := connect(ctx, map[string]string{"type": "join", "room": host.room})
+		p, err := connect(ctx, map[string]string{"type": "enter", "room": name})
 		if err != nil {
 			return nil, err
 		}
@@ -115,7 +119,7 @@ func main() {
 		go func(i int) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			ps, err := room(ctx, n)
+			ps, err := room(ctx, i, n)
 			if err != nil {
 				setupErr.Store(err)
 				return

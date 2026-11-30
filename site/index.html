@@ -261,22 +261,22 @@
     <form id="np-setup" class="mp-setup">
       <p class="side-intro">Everybody enters the same room. In the room you are on one network:
         start the same game and play together.</p>
+      <label>Got an invitation link? <input type="text" id="np-link" placeholder="Paste the link here" spellcheck="false" autocomplete="off"></label>
       <label>Your name <input type="text" id="np-name" maxlength="32" placeholder="Player" autocomplete="nickname"></label>
       <label for="np-code">Room</label>
       <div class="mp-room-input">
-        <input type="text" id="np-code" maxlength="32" placeholder="e.g. Doom night" spellcheck="false" autocomplete="off" required>
-        <button type="button" id="np-random" class="wx-btn wx-small mp-random" title="Random room name: nobody can guess it">
+        <input type="text" id="np-code" maxlength="32" placeholder="room name" spellcheck="false" autocomplete="off" required>
+        <button type="button" id="np-random" class="wx-btn wx-small mp-random" title="A new room: random room name and password that nobody can guess">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="16" cy="8" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="8" cy="16" r="1.3" fill="currentColor"/><circle cx="16" cy="16" r="1.3" fill="currentColor"/></svg>
-          Random
+          New
         </button>
       </div>
-      <p id="np-weak" class="mp-weak" hidden>Easy to guess without a password: whoever guesses the room
-        name (the relay server too) could read along. Use <strong>Random</strong> or a password.</p>
-      <label><span>Password <span class="mp-optional">(optional)</span></span>
-        <input type="password" id="np-password" autocomplete="off"></label>
-      <p class="mp-note">Everything is end-to-end encrypted. <strong>Without a password</strong> a
-        relay server that guesses the room name could put itself in between and read along; the
-        safety code in the room shows it. With a password or a random room name it cannot.
+      <label>Password
+        <input type="text" id="np-password" maxlength="64" spellcheck="false" autocomplete="off" required></label>
+      <p id="np-weak" class="mp-weak" hidden>Easy to guess: whoever guesses room name and password
+        (the relay server too) could read along. Use <strong>New</strong> for a random one.</p>
+      <p class="mp-note">Room name and password together are the key: everything is end-to-end
+        encrypted with them. Tell them your friends, or send the link from the room.
         <button type="button" class="mp-help-link" data-mp-help>How is this protected?</button></p>
       <button type="submit" id="np-enter" class="wx-btn wx-primary">Enter room</button>
       <details id="np-server" class="mp-server">
@@ -299,6 +299,9 @@
       <p id="np-safety" class="mp-safety" hidden>Safety code <strong id="np-safety-code"></strong>
         <span>Everybody in the room sees the same code. A different code means that somebody
         (e.g. the relay server) sits in between.</span></p>
+      <p id="np-alone" class="mp-wait" hidden>Nobody else is here yet. Expected somebody? Then check
+        room name and password: a typing mistake opens another, empty room. Easiest: send the link
+        (<strong>Share link</strong>).</p>
       <p id="np-wait" class="mp-wait" hidden></p>
       <h3 class="mp-sub"><span id="np-count"></span></h3>
       <ul id="np-members" class="mp-members"></ul>
@@ -391,14 +394,14 @@
       read anything. Nobody can change a box on the way unnoticed, or send it again.</p>
     <p><strong>New keys every time.</strong> The browsers agree on new keys whenever somebody enters
       the room. Even someone who records everything cannot open it later.</p>
-    <p><strong>With a password</strong> nobody without it can get into the conversation.
-      <strong>Without a password</strong> the room name is the starting point: a relay server that
-      guesses the name could secretly put itself in between and read along. A room name from
-      <strong>Random</strong> (like "amber-otter-cloud-river-42") cannot be guessed and protects
-      as well as a password; you can still read it out to your friends.</p>
-    <p><strong>The safety code</strong> shows that. Everybody in the room sees a code of 12 digits.
-      Compare it, e.g. on the phone or in a chat: the same code for everybody means nobody sits in
-      between. A different code: leave the room and use a password.</p>
+    <p><strong>Room name and password</strong> together are the key to the room: nobody without
+      both can get into the conversation, and the relay server learns neither. <strong>New</strong>
+      makes a random room name and password (like "amber-otter-cloud-river-42") that cannot be
+      guessed; you can still read them out to your friends, or send them the link.</p>
+    <p><strong>The safety code</strong> is a second check. Everybody in the room sees a code of 12
+      digits. Compare it, e.g. on the phone or in a chat: the same code for everybody means nobody
+      sits in between, even if somebody had guessed the password. A different code: leave the room
+      and make a new one.</p>
     <p class="mp-help-small">The relay server still sees that somebody is in a room, when and how much
       is sent, but not what. <a href="https://github.com/Ralf1108/RunThemAll/blob/main/docs/multiplayer-encryption.md" target="_blank" rel="noopener">Technical details</a></p>
     <div class="msg-actions"><button type="button" class="wx-btn wx-primary wx-small" id="mp-help-close">OK</button></div>

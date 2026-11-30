@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net"
 	"sync"
 	"time"
 )
@@ -70,4 +71,49 @@ func (l *IPLimiter) Forget(idle time.Duration) {
 			delete(l.buckets, ip)
 		}
 	}
+}
+
+// limitListener takes at most n TCP connections at the same time; more are closed at once.
+// The guard limits WebSockets; this limits the connections below them, also those that never
+// send a request.
+type limitListener struct {
+	net.Listener
+	free chan struct{} // one token per connection that may still be opened
+}
+
+func newLimitListener(l net.Listener, n int) net.Listener {
+	free := make(chan struct{}, n)
+	for range n {
+		free <- struct{}{}
+	}
+	return &limitListener{Listener: l, free: free}
+}
+
+func (l *limitListener) Accept() (net.Conn, error) {
+	for {
+		conn, err := l.Listener.Accept()
+		if err != nil {
+			return nil, err
+		}
+		select {
+		case <-l.free:
+			return &limitConn{Conn: conn, free: l.free}, nil
+		default:
+			conn.Close() // full: not even an answer, that would cost more than it is worth
+		}
+	}
+}
+
+// limitConn gives its place back when it is closed. Once only: the HTTP server and, after the
+// upgrade to a WebSocket (the connection is hijacked then), the WebSocket library may both close.
+type limitConn struct {
+	net.Conn
+	free chan struct{}
+	once sync.Once
+}
+
+func (c *limitConn) Close() error {
+	err := c.Conn.Close()
+	c.once.Do(func() { c.free <- struct{}{} })
+	return err
 }

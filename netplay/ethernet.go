@@ -2,8 +2,8 @@ package main
 
 import (
 	"context"
-	"log"
 	"net/http"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -13,30 +13,52 @@ import (
 
 // Ethernet ports for PC emulators with a network card (v86). v86 connects to a relay URL by
 // itself and sends every Ethernet frame as one binary WebSocket message, so the port is its
-// own WebSocket: /v1/eth?token=... where the token comes from the "joined" message of the
-// control socket. The room works as a switch: it learns which MAC address is behind which port.
+// own WebSocket: /v1/eth. The token from the "joined" message of the control socket says whose
+// port it is; it travels as WebSocket subprotocol "netplay.<token>" (ethToken). The room works
+// as a switch: it learns which MAC address is behind which port.
 
 // EthPort is one network card in the room.
 type EthPort struct {
+	hub    *Hub
 	out    chan []byte
 	done   chan struct{}
 	once   sync.Once
-	limit  int64        // Config.QueueBytes
-	queued atomic.Int64 // bytes waiting in out
+	queued atomic.Int64 // bytes waiting in out, see Config.QueueBytes
 }
 
 func (p *EthPort) close() { p.once.Do(func() { close(p.done) }) }
 
 func (p *EthPort) push(frame []byte) {
 	n := int64(len(frame))
-	if p.limit > 0 && p.queued.Load()+n > p.limit {
+	if limit := p.hub.cfg.QueueBytes; limit > 0 && p.queued.Load()+n > limit {
 		return // a slow port loses frames, like a real network under load
+	}
+	if !p.hub.reserve(n) {
+		return // too much waits on the whole relay (Config.QueueTotal)
 	}
 	p.queued.Add(n)
 	select {
 	case p.out <- frame:
 	default:
-		p.queued.Add(-n)
+		p.unqueue(n)
+	}
+}
+
+// unqueue: n bytes no longer wait in out.
+func (p *EthPort) unqueue(n int64) {
+	p.queued.Add(-n)
+	p.hub.queued.Add(-n)
+}
+
+// drain empties the queue of a port that is gone (see Client.drain).
+func (p *EthPort) drain() {
+	for {
+		select {
+		case frame := <-p.out:
+			p.unqueue(int64(len(frame)))
+		default:
+			return
+		}
 	}
 }
 
@@ -71,8 +93,6 @@ func (s *Switch) remove(p *EthPort) {
 	s.mu.Unlock()
 }
 
-// Forward sends a frame to the port of its destination MAC address, or to all other ports
-// for broadcast, multicast and not yet known addresses.
 // Recipients: how many ports a frame from `from` goes to (for the traffic limits).
 func (s *Switch) Recipients(from *EthPort, frame []byte) int {
 	if len(frame) < 14 {
@@ -96,6 +116,8 @@ func (s *Switch) Recipients(from *EthPort, frame []byte) int {
 	return len(s.ports) - 1
 }
 
+// Forward sends a frame to the port of its destination MAC address, or to all other ports
+// for broadcast, multicast and not yet known addresses.
 func (s *Switch) Forward(from *EthPort, frame []byte) {
 	if len(frame) < 14 {
 		return
@@ -134,14 +156,34 @@ func (s *Switch) Forward(from *EthPort, frame []byte) {
 	}
 }
 
+// ethToken reads the member's token from the subprotocols the client offers
+// (Sec-WebSocket-Protocol: netplay.<token>). Not from the URL: URLs end up in the logs of
+// proxies and in browser histories, and the token is a secret. proto is the offered
+// subprotocol as it is: the relay has to select exactly that one, or the browser gives up.
+func ethToken(r *http.Request) (token, proto string) {
+	for _, line := range r.Header.Values("Sec-WebSocket-Protocol") {
+		for _, p := range strings.Split(line, ",") {
+			p = strings.TrimSpace(p)
+			if t, ok := strings.CutPrefix(p, ethProtocol); ok {
+				return t, p
+			}
+		}
+	}
+	return "", ""
+}
+
+const ethProtocol = "netplay."
+
 func (h *Hub) serveEthernet(w http.ResponseWriter, r *http.Request) {
 	ip := h.clientIP(r)
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
+	token, proto := ethToken(r)
 	h.mu.Lock()
-	owner := h.tokens[r.URL.Query().Get("token")]
+	owner := h.tokens[token]
 	h.mu.Unlock()
-	// A member's own port is let in after a soft auto-off too: its game goes on.
+	// A member's own port is let in after a soft auto-off too, and when the traffic of the day
+	// is used up: its game goes on.
 	release, err := h.guard.Admit(ip, cancel, owner != nil)
 	if err != nil {
 		h.refuse(w, r, ip, err, false)
@@ -150,16 +192,16 @@ func (h *Hub) serveEthernet(w http.ResponseWriter, r *http.Request) {
 	defer release()
 	if owner == nil {
 		h.guard.Strike(ip, "unknown Ethernet token")
-		http.Error(w, "unknown token: join a room first", http.StatusForbidden)
+		http.Error(w, "unknown token: enter a room first", http.StatusForbidden)
 		return
 	}
-	conn, err := h.accept(w, r)
+	conn, err := h.accept(w, r, proto)
 	if err != nil {
 		return
 	}
 	defer conn.CloseNow() // also when the guard ended the connection from inside the read loop
 	room := owner.room
-	port := &EthPort{out: make(chan []byte, 256), done: make(chan struct{}), limit: h.cfg.QueueBytes}
+	port := &EthPort{hub: h, out: make(chan []byte, 256), done: make(chan struct{})}
 
 	room.mu.Lock()
 	if room.members[owner.peer] != owner {
@@ -170,8 +212,12 @@ func (h *Hub) serveEthernet(w http.ResponseWriter, r *http.Request) {
 	owner.ports = append(owner.ports, port)
 	room.mu.Unlock()
 	room.sw.add(port)
-	defer room.sw.remove(port)
-	log.Printf("room %s: peer %d opened an Ethernet port", room.code, owner.peer)
+	defer func() {
+		room.sw.remove(port)
+		port.drain() // removed from the switch: nothing is pushed any more
+		owner.hub.account(owner.ip, owner.traffic.take())
+	}()
+	h.logRoom("room %s: peer %d opened an Ethernet port", room.code, owner.peer)
 
 	go func() {
 		for {
@@ -182,7 +228,7 @@ func (h *Hub) serveEthernet(w http.ResponseWriter, r *http.Request) {
 				conn.Close(websocket.StatusGoingAway, "left the room")
 				return
 			case frame := <-port.out:
-				port.queued.Add(-int64(len(frame)))
+				port.unqueue(int64(len(frame)))
 				wctx, wcancel := context.WithTimeout(ctx, 10*time.Second)
 				err := conn.Write(wctx, websocket.MessageBinary, frame)
 				wcancel()

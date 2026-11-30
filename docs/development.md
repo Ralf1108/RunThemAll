@@ -135,7 +135,7 @@ site/                  the website (this is what gets published)
   js/keys.js           virtual keyboard: key table and sending keys into the emulators
   js/gamepad.js        touch gamepad over the picture (DOS) and its key mapping per program
   js/netplay.js        netplay client for the relay and the network of js-dos (sharedNet)
-  js/lobby.js          netplay lobby: create/join a room, share the link
+  js/lobby.js          netplay lobby: enter a room, share or paste the link
   js/ejs-netplay.js    netplay for console games: shared inputs in lockstep (EmulatorJS)
   js/wine-net.js       netplay for Windows programs: virtual LAN for Boxedwine's sockets
   js/zip.js            reads and writes ZIP files (no dependencies)

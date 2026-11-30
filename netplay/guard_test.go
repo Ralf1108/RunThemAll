@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -35,7 +37,7 @@ func closedSoon(conn *websocket.Conn) bool {
 	}
 }
 
-func TestGuardBansGuessing(t *testing.T) {
+func TestGuardBansInvalidRequests(t *testing.T) {
 	base := startRelay(t, guardConfig())
 	// A member that is already in a room: its connection ends with the ban.
 	member := dial(t, base+"/v1")
@@ -45,11 +47,11 @@ func TestGuardBansGuessing(t *testing.T) {
 	}
 	member.next() // members
 
-	// Guessing room codes: three strikes are allowed, the fourth bans.
+	// Not our protocol: three strikes are allowed, the fourth bans.
 	for i := 0; i < 4; i++ {
 		c := dial(t, base+"/v1")
 		c.sendJSON(map[string]any{"type": "join", "room": "AAAAA-BBBBB"})
-		if m, _ := c.next(); m.Code != "not-found" {
+		if m, _ := c.next(); m.Code != "protocol" {
 			t.Fatalf("attempt %d: %+v", i, m)
 		}
 	}
@@ -64,26 +66,31 @@ func TestGuardBansGuessing(t *testing.T) {
 		t.Log(m.Message)
 	}
 	// The Ethernet port is refused with a plain status.
-	if _, err := tryDial(base + "/v1/eth?token=x"); err == nil {
-		t.Fatal("Ethernet port of a banned address accepted")
+	if _, err := tryDialEth(base, "x"); err == nil || !strings.Contains(err.Error(), "403") {
+		t.Fatalf("Ethernet port of a banned address: %v, want HTTP 403", err)
 	}
 }
 
-func TestGuardBansWrongPasswords(t *testing.T) {
-	base := startRelay(t, guardConfig())
-	owner := dial(t, base+"/v1")
-	owner.sendJSON(map[string]any{"type": "enter", "room": "secret", "password": "right"})
-	owner.next()
+// Asking for new rooms without doing the proof of work is a strike each time.
+func TestGuardBansMissingProof(t *testing.T) {
+	cfg := guardConfig()
+	cfg.PowBits = 8
+	base := startRelay(t, cfg)
 	for i := 0; i < 4; i++ {
 		c := dial(t, base+"/v1")
-		c.sendJSON(map[string]any{"type": "enter", "room": "secret", "password": "wrong"})
-		if m, _ := c.next(); m.Code != "bad-password" {
+		c.write(map[string]any{"type": "enter", "room": "new"})
+		proof, _ := c.next()
+		if proof.Type != "proof" {
+			t.Fatalf("attempt %d: %+v", i, proof)
+		}
+		c.write(map[string]any{"type": "enter", "room": "new", "pow": noPow(t, proof)})
+		if m, _ := c.next(); m.Code != "proof-of-work" {
 			t.Fatalf("attempt %d: %+v", i, m)
 		}
 	}
 	c := dial(t, base+"/v1")
-	if m, _ := c.next(); m.Code != "banned" {
-		t.Fatalf("after 4 wrong passwords: %+v", m)
+	if m, _ := c.next(); m.Code != "banned" || !strings.Contains(m.Message, "missing proof of work") {
+		t.Fatalf("after 4 missing proofs: %+v", m)
 	}
 }
 
@@ -146,7 +153,9 @@ func TestGuardExemptAndStaticBan(t *testing.T) {
 	for i := 0; i < 6; i++ {
 		c := dial(t, base+"/v1")
 		c.sendJSON(map[string]any{"type": "join", "room": "AAAAA-BBBBB"})
-		c.next()
+		if m, _ := c.next(); m.Code != "protocol" {
+			t.Fatalf("attempt %d: %+v", i, m)
+		}
 	}
 	c := dial(t, base+"/v1")
 	c.sendJSON(map[string]any{"type": "enter", "room": "ok"})
@@ -260,6 +269,14 @@ func TestGuardBansVolume(t *testing.T) {
 			break
 		}
 	}
+	// The relay hands the traffic of a member to the guard about once a second, not for every
+	// packet: the ban comes with the first packet after that second.
+	for i := 0; i < 15; i++ {
+		time.Sleep(100 * time.Millisecond)
+		if a.conn.Write(ctx, websocket.MessageBinary, packet[:8]) != nil {
+			break
+		}
+	}
 	if !closedSoon(a.conn) {
 		t.Fatal("connection over the volume not closed")
 	}
@@ -282,5 +299,158 @@ func TestBanFactor(t *testing.T) {
 		g.mu.Lock()
 		delete(g.bans, "203.0.113.9")
 		g.mu.Unlock()
+	}
+}
+
+// The cost of a member reaches the guard and the budget of the day in portions: when 256 KB
+// have gathered, a second after the last time, and when the member leaves.
+func TestTrafficHandedOverInPortions(t *testing.T) {
+	tr := traffic{start: time.Now(), handed: time.Now()}
+	for i := 0; i < 100; i++ {
+		if due := tr.add(1000, 2000, 2000); due != 0 {
+			t.Fatalf("packet %d: %d bytes handed over, want nothing yet", i, due)
+		}
+	}
+	// 200 KB wait. 70 KB more: over 256 KB, all of it is due.
+	if due := tr.add(1000, 70_000, 70_000); due != 270_000 {
+		t.Fatalf("over 256 KB: %d bytes due, want 270000", due)
+	}
+	if due := tr.add(10, 10, 10); due != 0 {
+		t.Fatalf("right after a hand-over: %d bytes due", due)
+	}
+	tr.handed = time.Now().Add(-1100 * time.Millisecond) // a second later
+	if due := tr.add(10, 10, 10); due != 20 {
+		t.Fatalf("a second after the last hand-over: %d bytes due, want 20", due)
+	}
+	tr.add(5, 5, 5)
+	if due := tr.take(); due != 5 {
+		t.Fatalf("when the member leaves: %d bytes due, want 5", due)
+	}
+	if due := tr.take(); due != 0 {
+		t.Fatalf("handed over twice: %d", due)
+	}
+
+	// In a real room: nothing reaches the guard per packet, everything when the member leaves.
+	cfg := guardConfig()
+	cfg.Guard.VolumeBytes = 1 << 30
+	hub, base := startHub(t, cfg)
+	a, b := dial(t, base+"/v1"), dial(t, base+"/v1")
+	a.sendJSON(map[string]any{"type": "enter", "room": "portions"})
+	a.expect("joined")
+	b.sendJSON(map[string]any{"type": "enter", "room": "portions"})
+	b.expect("joined")
+	a.conn.Write(t.Context(), websocket.MessageBinary, make([]byte, 1000))
+	b.expect("binary")
+	a.conn.CloseNow()
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		if used, _ := hub.budget.state(time.Now()); used == 1000 {
+			break
+		} else if time.Now().After(deadline) {
+			t.Fatalf("%d bytes counted after the member left, want 1000", used)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// IPv6: several banned /64 networks of one /48 ban the whole /48.
+func TestGuardBansWideIPv6(t *testing.T) {
+	cfg := GuardConfig{BanStrikes: 1, BanWindow: time.Minute, BanTime: 10 * time.Minute, BanMax: time.Hour,
+		IPv6Wide: 3, AutoOffBans: 2, AutoOffWindow: time.Hour, AutoOffSoft: true,
+		BanLog: filepath.Join(t.TempDir(), "bans.jsonl")}
+	g := NewGuard(cfg)
+	if err := g.Open(); err != nil {
+		t.Fatal(err)
+	}
+	ban := func(ip string) {
+		g.Strike(ip, "test")
+		g.Strike(ip, "test")
+		if banned, _ := g.Banned(ip); !banned {
+			t.Fatalf("%s not banned", ip)
+		}
+	}
+	// Somebody else in the same /48 is connected.
+	closed := make(chan struct{})
+	if _, err := g.Admit("2001:db8:1:9::1", func() { close(closed) }, false); err != nil {
+		t.Fatal(err)
+	}
+	other := make(chan struct{})
+	if _, err := g.Admit("2001:db8:2:9::1", func() { close(other) }, false); err != nil {
+		t.Fatal(err)
+	}
+
+	ban("2001:db8:1:1::1")
+	ban("2001:db8:1:2::1")
+	if banned, _ := g.Banned("2001:db8:1:9::1"); banned {
+		t.Fatal("/48 banned after two of its networks")
+	}
+	ban("2001:db8:1:3::1")
+	banned, b := g.Banned("2001:db8:1:ffff::5")
+	if !banned || b.reason != "3 networks of this /48 banned" {
+		t.Fatalf("an address of the /48 after three of its networks were banned: %v %+v", banned, b)
+	}
+	if d := time.Until(b.until).Round(time.Minute); d != 10*time.Minute {
+		t.Fatalf("the /48 is banned for %v, want as long as the last of the three bans (10m)", d)
+	}
+	select {
+	case <-closed:
+	case <-time.After(time.Second):
+		t.Fatal("open connection from the /48 not closed")
+	}
+	if _, err := g.Admit("2001:db8:1:8::1", func() {}, false); err != errBanned {
+		t.Fatalf("new connection from the /48: %v", err)
+	}
+	// Others are not touched.
+	for _, ip := range []string{"2001:db8:2:1::1", "2001:db9:1:1::1", "203.0.113.7"} {
+		if banned, _ := g.Banned(ip); banned {
+			t.Fatalf("%s banned too", ip)
+		}
+	}
+	select {
+	case <-other:
+		t.Fatal("connection from another /48 closed")
+	default:
+	}
+	// Strikes inside the banned /48 are no new bans.
+	g.Strike("2001:db8:1:4::1", "test")
+	g.Strike("2001:db8:1:4::1", "test")
+	g.Volume("2001:db8:1:5::1", 1)
+
+	// For auto-off the /48 is one offender: with a ban of somebody else that makes two bans,
+	// not more than autoOff.maxBans (2).
+	ban("2001:db8:2:1::1")
+	if g.Off() != nil {
+		t.Fatalf("auto-off: the /48 was counted more than once (%+v)", g.banTimes)
+	}
+	ban("203.0.113.7")
+	if g.Off() == nil {
+		t.Fatal("no auto-off after bans of three offenders")
+	}
+
+	// It is in the ban log, so it survives a restart.
+	g.logFile.Close()
+	data, _ := os.ReadFile(cfg.BanLog)
+	if !strings.Contains(string(data), `"address":"2001:db8:1::/48"`) || !strings.Contains(string(data), `"reason":"3 networks of this /48 banned"`) ||
+		strings.Count(string(data), `"event":"ban"`) != 6 {
+		t.Fatalf("ban log:\n%s", data)
+	}
+	g2 := NewGuard(cfg)
+	if err := g2.Open(); err != nil {
+		t.Fatal(err)
+	}
+	defer g2.logFile.Close()
+	if banned, _ := g2.Banned("2001:db8:1:ffff::5"); !banned {
+		t.Fatal("ban of the /48 lost after a restart")
+	}
+
+	// Switched off (the default before this setting): networks are banned one by one.
+	cfg.IPv6Wide, cfg.BanLog, cfg.AutoOffBans = 0, "", 0
+	g = NewGuard(cfg)
+	for _, ip := range []string{"2001:db8:1:1::1", "2001:db8:1:2::1", "2001:db8:1:3::1", "2001:db8:1:4::1"} {
+		g.Strike(ip, "test")
+		g.Strike(ip, "test")
+	}
+	if banned, _ := g.Banned("2001:db8:1:9::1"); banned {
+		t.Fatal("/48 banned although bans.ipv6Wide is 0")
 	}
 }

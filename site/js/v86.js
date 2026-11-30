@@ -35,7 +35,7 @@ const SLOT_LABELS = { cdrom: 'CD-ROM', fda: 'floppy', hda: 'hard disk' };
 export class V86Runner extends Runner {
   constructor(ui) {
     super(ui);
-    /** Netplay room (lobby.js): {client, ethUrl, room} gives the PC a network card on the relay. */
+    /** Netplay room (lobby.js): {client, room} gives the PC a network card on the relay. */
     this.netplay = null;
   }
 
@@ -105,13 +105,13 @@ export class V86Runner extends Runner {
       acpi: false,
       autostart: true,
       // In a netplay room: an NE2000 network card, its cable is the relay (one LAN per room).
-      // Encrypted rooms: the frames go through pc-net.js (sealed), not straight to the relay.
-      ...(this.netplay ? { net_device: { type: 'ne2k', ...(this.netplay.client?.encrypted ? {} : { relay_url: this.netplay.ethUrl }) } } : {}),
+      // The frames go through pc-net.js (sealed), not straight to the relay.
+      ...(this.netplay ? { net_device: { type: 'ne2k' } } : {}),
     });
-    if (this.netplay?.client?.encrypted) {
+    if (this.netplay) {
       const lan = new SealedEthernet(this.emulator, this.netplay.client);
       log(`Network card NE2000 in room ${this.netplay.room}, end-to-end encrypted: DHCP gives this PC ${lan.addressText}.`, false);
-    } else if (this.netplay) log(`Network card NE2000 in room ${this.netplay.room}: the relay hands out addresses by DHCP.`, false);
+    }
     this.emulator.add_listener('emulator-started', () => {
       this.ui.ready();
       this.ui.hint?.('Click into the picture to use the mouse; Esc releases it.');

@@ -8,12 +8,15 @@ and Ethernet frames through a virtual switch (with an optional DHCP server) for 
 - One static binary, no database, no file storage, everything in memory.
 - A pure switch: no game logic, **no gateway to the internet**. Data only goes between the members
   of a room.
-- Rooms by name (optionally with a password) or by a generated code; up to 8 members by default;
-  the first member is the host.
+- Rooms by name: whoever enters a name first creates the room, the others join it; up to 8
+  members by default; the first member is the host. The relay knows **no passwords**: a room is
+  its name. Clients that want a closed room put a secret into the name (RunThemAll sends an ID
+  derived from room name and password).
 - Built to be **untrusted**: clients should encrypt end to end, the relay never needs to look into
   packets and messages. It does not know what it passes on.
-- Protected against abuse: rate limits per member and per address, connection limits, strikes and
-  temporary bans ([Limits and bans](#limits-and-bans)).
+- Protected against abuse: rate limits per member and per address, connection limits, a proof of
+  work for new rooms, a traffic budget per day, strikes and temporary bans
+  ([Limits and bans](#limits-and-bans)).
 
 Made for [RunThemAll](https://github.com/Ralf1108/RunThemAll) (DOS, Windows, console and PC
 emulators in the browser playing over a virtual LAN), but nothing in it is specific to emulators:
@@ -95,6 +98,11 @@ With systemd instead of Docker the same: `DynamicUser=yes`, `ProtectSystem=stric
 For local development: `go run . -config config.dev.json` (any page, no limits for this computer,
 no files written).
 
+To stop it, send SIGINT (Ctrl+C) or SIGTERM: the relay tells every client why its connection ends
+(a `bye` message, so the page can say "the relay is restarting" and come back by itself) and ends
+within about a second. Rooms are in memory only: after a restart they are gone, the players
+enter them again.
+
 RunThemAll: click **Multiplayer** at the top right of the page and enter the relay address under
 *Server* (`wss://relay.example.org`, or `ws://localhost:8090` for a local test).
 
@@ -113,18 +121,22 @@ Missing fields keep their default, unknown fields are an error. Durations as `"9
 | `rooms.max` | `1000` | rooms at the same time |
 | `rooms.maxMembers` | `8` | members per room |
 | `rooms.ttl` | `"12h"` | a room is closed after this time |
-| `rooms.proofOfWork` | `18` | proof of work for a new room (`create`, `enter`) in bits: about 2^bits SHA-256 hashes, 18 ≈ 1 s in a browser (each bit more doubles it); `0`: off |
-| `connections.max` | `2000` | open connections of the whole relay (control sockets and Ethernet ports); more get HTTP 503; `0`: no limit |
-| `connections.joinTimeout` | `"1m"` | a connection that is not in a room after this time is closed |
+| `rooms.idle` | `"30m"` | a room in which nothing was passed on for this time is closed (a forgotten browser tab); at least `"1m"`; `0`: never |
+| `rooms.proofOfWork` | `18` | proof of work for a new room in bits: about 2^bits SHA-256 hashes, 18 ≈ 1 s in a browser (each bit more doubles it); it gets harder by up to 3 bits, see below; `0`: off |
+| `rooms.proofOfWorkBusy` | `30` | from this many new rooms per minute on the whole relay the proof of work gets harder for everybody; `0`: never |
+| `connections.max` | `2000` | open connections of the whole relay (control sockets and Ethernet ports); more get HTTP 503; also limits the TCP connections (to 256 more); `0`: no limit |
+| `connections.joinTimeout` | `"1m"` | a connection that is not in a room after this time is closed (the proof of work included) |
 | `connections.queue` | `"1MB"` | data waiting for one slow receiver (per connection); more is dropped like lost packets |
+| `connections.queueTotal` | `"256MB"` | data waiting for all receivers together; more is dropped; at least `connections.queue`; `0`: no limit |
 | `messages.maxSize` | `"16KB"` | largest message; a larger one closes the connection |
 | `messages.perSecond` | `600` | messages per second per member (bursts up to twice; more is dropped like lost packets) |
 | `traffic.perSecond` | `"64KB"` | bytes per second per member, counted as delivered (size times recipients) |
 | `traffic.burst` | `"8MB"` | reserve per member above `perSecond`, for one-off transfers (a save state) |
 | `traffic.volume` | `"200MB"` | traffic an address may cause within `volumeWindow` (delivered); more bans it at once; `0`: no limit |
 | `traffic.volumeWindow` | `"1h"` | time window of `volume` |
+| `traffic.perDay` | `"100GB"` | traffic of the whole relay per UTC day (delivered); over it nobody new gets in until 00:00 UTC, running games go on; `0`: no limit |
 | `perAddress.roomsPerMinute` | `10` | new rooms per minute per address |
-| `perAddress.joinsPerMinute` | `30` | join attempts per minute per address |
+| `perAddress.joinsPerMinute` | `30` | attempts to enter a room per minute per address (one per connection, new room or not) |
 | `perAddress.connectionsPerMinute` | `60` | new connections per minute per address |
 | `perAddress.maxConnections` | `20` | open connections per address (control sockets and Ethernet ports); `0`: no limit |
 | `perAddress.maxRooms` | `20` | rooms created by an address that are still open; `0`: no limit |
@@ -134,6 +146,7 @@ Missing fields keep their default, unknown fields are an error. Durations as `"9
 | `bans.time` | `"10m"` | first ban |
 | `bans.factor` | `3` | every further ban of an address within a day this many times as long |
 | `bans.max` | `"24h"` | longest ban |
+| `bans.ipv6Wide` | `4` | IPv6: this many banned /64 networks of one /48 at the same time ban the whole /48; `0`: off |
 | `bans.always` | `[]` | always refused: addresses or networks, e.g. `["203.0.113.7", "198.51.100.0/24"]` |
 | `bans.exempt` | `[]` | never limited or banned, e.g. your own network |
 | `bans.log` | `"bans.jsonl"` | ban list: every ban as a JSON line, read again at the start; `""`: none |
@@ -142,10 +155,13 @@ Missing fields keep their default, unknown fields are an error. Durations as `"9
 | `autoOff.window` | `"1h"` | time window of `maxBans` |
 | `autoOff.mode` | `"soft"` | `"soft"`: running games go on, nobody new gets in; `"hard"`: every connection is closed |
 | `autoOff.stateFile` | `"auto-off.json"` | records an auto-off, so it lasts over a restart; `""`: not kept |
+| `log.rooms` | `false` | log lines about rooms and peers (joined, left with its traffic, closed, Ethernet port opened); off: only the start, bans, auto-off and warnings are logged |
 | `lan` | `"192.168.77.0/24"` | network of every room for the DHCP server (/16 to /28); `"off"`: no DHCP |
 
-`GET /healthz` answers `{"ok":true,"version":…,"rooms":…,"clients":…,"connections":…,"banned":…}` for monitoring;
-after an auto-off HTTP 503 with `"ok":false` and `"off":{"since":…,"reason":…}`.
+`GET /healthz` answers `{"ok":true,"version":…,"rooms":…,"clients":…,"connections":…,"banned":…,"trafficToday":…}`
+for monitoring (`trafficToday`: bytes delivered since 00:00 UTC); after an auto-off HTTP 503 with
+`"ok":false` and `"off":{"since":…,"reason":…}`, over the traffic budget of the day HTTP 503 with
+`"ok":false` and `"budget":true`.
 
 ### Limits and bans
 
@@ -169,44 +185,83 @@ address over `traffic.volume` is banned at once. Copying files between emulated 
 64 KB/s; that is intended.
 
 Per member the relay drops traffic over `messages.perSecond` / `traffic.perSecond` (like lost
-packets); per address it limits new rooms, open rooms, join attempts, new connections, open
+packets); per address it limits new rooms, open rooms, attempts to enter, new connections, open
 connections and connections still waiting outside a room (`perAddress`). An address is an IPv4 address or an IPv6 /64 network (one home or
 phone connection). Rejected connections get HTTP 429. The whole relay takes at most
 `connections.max` (2000) connections (HTTP 503 above): measured, 2000 game members need about 3
 CPU cores and 300 Mbit/s (see Performance); on a small server with 1–2 cores 1000 is a better
 value. A PC in a room uses two connections (control socket and Ethernet port).
 
-**Proof of work.** Before a new room (`create`, `enter`) the browser has to solve a small puzzle
-from the relay: find a number whose SHA-256 hash with a random challenge starts with 18 zero bits.
-That is about 260,000 hashes, about a second on a computer and a few seconds on a phone, once per
-room. A bot that wants to open thousands of rooms pays hours of CPU time. Joining by code needs no
-proof.
+**Raw connections.** `connections.max` counts WebSockets. Below them the relay takes at most
+`connections.max` + 256 TCP connections at the same time (more are closed at once), reads at most
+8 KB of request headers, waits at most 10 seconds for them, and closes connections that are no
+WebSocket after 60 idle seconds. So connections that never ask for anything cannot use up the
+server. Behind a reverse proxy the proxy should limit connections too.
+
+**Proof of work.** Before a new room is created the browser has to solve a small puzzle from the
+relay: find a number whose SHA-256 hash with a random challenge starts with 18 zero bits. That is
+about 260,000 hashes, about a second on a computer and a few seconds on a phone, once per room. A
+bot that wants to open thousands of rooms pays hours of CPU time. Entering a room that exists needs
+no proof: the relay asks for it (message `proof`) only when the room has to be created.
+
+The puzzle **gets harder** when it has to, by up to 3 bits (8 times the work):
+
+| When | More bits |
+|---|---|
+| the whole relay created `rooms.proofOfWorkBusy` (30) or more rooms in the last minute | 1; from 60 rooms 2; from 120 rooms 3: for everybody |
+| this address already created more than 3 rooms in the last 10 minutes | 1 for every room more than 3: the fifth room costs 1 bit more, the sixth 2, from the seventh 3 (not for `bans.exempt`) |
+
+A wave of new rooms slows itself down that way, and players who open a room or two never notice.
+With `rooms.proofOfWork` 22 (the maximum) the hardest puzzle has 25 bits; that takes longer than
+`connections.joinTimeout` on most devices, so keep the base value well below.
+
+**Traffic of the day.** A rented server has a traffic allowance. The relay adds up everything it
+delivers per UTC day (`trafficToday` in `/healthz`). Over `traffic.perDay` (100 GB, about 100 Doom
+players around the clock) it takes no new players until 00:00 UTC (HTTP 503 with a text that says
+so, `/healthz` 503 with `"budget":true`); games that already run go on, and their members may
+still plug in their PCs' network cards. It ends by itself at midnight, and the log gets one line
+when it starts and one when it ends. The count is kept in memory only: **a restart starts it at
+0**, so restarting several times a day lets through more than the budget.
+
+**Idle rooms.** A room in which nothing was passed on for `rooms.idle` (30 minutes) is closed:
+no packet, message or frame went from one member to another, and nobody entered. That is a
+browser tab somebody forgot, or a player waiting alone for more than half an hour. The members
+get a `bye` message that says why (also when a room reaches `rooms.ttl`), so the page can tell
+the player instead of just showing a lost connection.
 
 Addresses that overdo it collect **strikes** (`guard.go`):
 
 | Strike | When |
 |---|---|
-| rate limit | a room or join attempt, a new or an open connection over the `perAddress` limits |
-| guessing | a wrong password, a room code that does not exist |
-| invalid | a broken handshake (not in a room within `connections.joinTimeout`, garbage, no proof of work), too many open rooms, an unknown Ethernet token |
+| rate limit | a new room or an attempt to enter, a new, an open or a waiting connection over the `perAddress` limits |
+| invalid | a broken handshake (not in a room within `connections.joinTimeout`, garbage, not `enter`, no room name), a missing or wrong proof of work, too many open rooms, an unknown Ethernet token |
 | flooding | for every second's worth of traffic dropped over the limit (`messages.perSecond` messages or `traffic.perSecond` bytes) |
-| volume | more than `traffic.volume` within `traffic.volumeWindow`: banned at once, without strikes |
+| volume | more than `traffic.volume` within `traffic.volumeWindow`: banned at once, without strikes (the relay adds up a member's traffic about once a second, so up to a second late) |
 
 Strikes run out at `bans.strikes` per `bans.window` (a token bucket). More strikes than that
 **ban** the address: all its open connections are closed at once, new ones are refused for
 `bans.time`, every further ban within a day `bans.factor` times as long (10 min, 30 min, 90 min,
 4.5 h, 13.5 h, then `bans.max` 24 h). A control
 socket of a banned address gets an error message with the end of the ban, e.g. "This address is
-blocked until 15:04 UTC (wrong passwords). Please try again later."; Ethernet ports and addresses
+blocked until 15:04 UTC (missing proof of work). Please try again later."; Ethernet ports and addresses
 that keep trying get a plain HTTP 403. `bans.always` blocks addresses for good, `bans.exempt` never limits them (members behind one
 router share an address: a LAN party on its own relay can exempt its network).
 
+**IPv6.** The relay counts an IPv6 /64 network as one address. Some providers hand out a whole
+/48, that is 65536 such networks: enough to get banned again and again, each time from a fresh
+one. So when `bans.ipv6Wide` (4) networks of one /48 are banned at the same time, the whole /48
+is banned until the last of these bans ends: its open connections are closed, every address in
+it is refused. The ban list gets one more line with the /48 as address and the reason
+`4 networks of this /48 banned`, so it survives a restart like every ban. For
+[auto-off](#auto-off) the /48 and its networks count as one ban: one offender cannot switch the
+relay off.
+
 **Ban list.** Every ban goes to the log
-(`guard: 203.0.113.7 banned for 10m0s (wrong passwords, ban 1 today), 2 connection(s) closed`) and,
+(`guard: 203.0.113.7 banned for 10m0s (invalid requests, ban 1 today), 2 connection(s) closed`) and,
 as one JSON line, to `bans.log` (`bans.jsonl`), the list of addresses that misbehaved:
 
 ```json
-{"time":"2026-11-28T17:05:12Z","event":"ban","address":"203.0.113.7","until":"2026-11-28T17:15:12Z","ban":1,"reason":"wrong passwords"}
+{"time":"2026-11-28T17:05:12Z","event":"ban","address":"203.0.113.7","until":"2026-11-28T17:15:12Z","ban":1,"reason":"invalid requests"}
 ```
 
 At the start the relay reads the list again: bans that still run stay in force, and earlier bans
@@ -234,8 +289,14 @@ can stop new games on purpose (the soft mode at least keeps running games alive)
 `maxBans`, or set it to `0`, if availability matters more.
 
 Normal use collects no strikes: tested with RunThemAll's multiplayer demos, PCs and console games
-(`banned: 0` afterwards, no data dropped). When a member leaves, the relay logs what it cost:
+(`banned: 0` afterwards, no data dropped).
+
+**Log.** By default the relay logs little: its start, bans, auto-off, the traffic budget and
+warnings. Nothing about rooms and players: who played when is nobody's business, and a busy relay
+would fill the disk. With `log.rooms` it also logs every room and peer (joined, left, closed,
+Ethernet port opened), and when a member leaves, what it cost:
 `peer 1875026791 left (57s, 1473 messages, sent 164.6 KB, delivered 164.3 KB (2.9 KB/s), 0 dropped)`.
+That is useful to measure what a game needs.
 
 ## Performance
 
@@ -259,10 +320,11 @@ about 10 KB/s down and 3.5 KB/s up (plus TCP/WebSocket overhead, about half agai
 packets), 1000 members about 150 Mbit/s.
 
 Over the limits a member's packets are dropped (the relay never blocks); a receiver that reads
-too slowly loses packets from its queue (256 messages, at most `connections.queue` 1 MB).
+too slowly loses packets from its queue (256 messages, at most `connections.queue` 1 MB, and all
+queues together at most `connections.queueTotal` 256 MB).
 
 ```sh
-./netplay -config loadtest/config.json    # :8091, no limits for this computer
+./netplay -config loadtest/config.json    # :8091, no limits for this computer, no proof of work
 go run ./loadtest -mode game -rooms 250 -members 4 -rate 35 -size 100
 ```
 
@@ -272,8 +334,8 @@ go run ./loadtest -mode game -rooms 250 -members 4 -rate 35 -size 100
 go vet ./... && go test ./...
 ```
 
-The tests start the relay in-process and check rooms, passwords, limits, bans, packets, the switch
-and DHCP. Clients that encrypt can be tested against a running relay; RunThemAll's tests
+The tests start the relay in-process and check rooms, the proof of work, limits, bans, packets,
+the switch and DHCP. Clients that encrypt can be tested against a running relay; RunThemAll's tests
 (`npm run test:netplay` there) include a malicious relay that attacks the encryption.
 
 Local relay for development: `go run . -config config.dev.json`. The version comes from the build: `go build -ldflags "-X main.Version=1.2.3"`.

@@ -14,23 +14,32 @@ import (
 	"github.com/coder/websocket"
 )
 
-func startRelay(t *testing.T, cfg Config) string {
+// startHub starts a relay in this process; base is its WebSocket address ("ws://127.0.0.1:port").
+func startHub(t *testing.T, cfg Config) (hub *Hub, base string) {
 	t.Helper()
 	cfg.Origins = []string{"*"}
-	srv := httptest.NewServer(NewHub(cfg).Routes())
+	hub = NewHub(cfg)
+	srv := httptest.NewServer(hub.Routes())
 	t.Cleanup(srv.Close)
-	return "ws" + strings.TrimPrefix(srv.URL, "http")
+	return hub, "ws" + strings.TrimPrefix(srv.URL, "http")
+}
+
+func startRelay(t *testing.T, cfg Config) string {
+	t.Helper()
+	_, base := startHub(t, cfg)
+	return base
 }
 
 type testClient struct {
 	t       *testing.T
 	conn    *websocket.Conn
-	welcome ctrlOut // the relay's first message: proof of work challenge
+	welcome ctrlOut // the relay's first message
+	proof   ctrlOut // the proof of work the relay asked for, if it did (sendJSON)
 	pending []ctrlOut
 }
 
-// dial connects; on the control socket it reads the relay's welcome (an Ethernet port or a
-// refused connection has none: that message stays for next).
+// dial connects; on the control socket it reads the relay's welcome (a refused connection has
+// none: that message stays for next).
 func dial(t *testing.T, url string) *testClient {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -51,30 +60,79 @@ func dial(t *testing.T, url string) *testClient {
 	return c
 }
 
-// solvePow finds the proof of work for a welcome message, like the page does.
-func solvePow(t *testing.T, w ctrlOut) uint64 {
-	challenge, err := hex.DecodeString(w.Challenge)
+// tryDialEth opens the Ethernet port of the member with this token, like the page does: the
+// token goes as WebSocket subprotocol, not in the URL.
+func tryDialEth(base, token string) (*websocket.Conn, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	conn, _, err := websocket.Dial(ctx, base+"/v1/eth", &websocket.DialOptions{Subprotocols: []string{"netplay." + token}})
+	return conn, err
+}
+
+func dialEth(t *testing.T, base, token string) *testClient {
+	t.Helper()
+	conn, err := tryDialEth(base, token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.CloseNow() })
+	if got := conn.Subprotocol(); got != "netplay."+token {
+		t.Fatalf("the relay selected the subprotocol %q, a browser would give up", got)
+	}
+	return &testClient{t: t, conn: conn}
+}
+
+// solvePow finds the proof of work for a "proof" message, like the page does.
+func solvePow(t *testing.T, p ctrlOut) uint64 {
+	challenge, err := hex.DecodeString(p.Challenge)
 	if err != nil || len(challenge) != 16 {
-		t.Fatalf("bad challenge %q", w.Challenge)
+		t.Fatalf("bad challenge %q", p.Challenge)
 	}
 	for n := uint64(0); ; n++ {
-		if powOK(challenge, n, w.Bits) {
+		if powOK(challenge, n, p.Bits) {
 			return n
 		}
 	}
 }
 
-// sendJSON sends a message; "create" and "enter" get the proof of work, unless they have one.
-func (c *testClient) sendJSON(v any) {
-	b, _ := json.Marshal(v)
-	var m map[string]any
-	if json.Unmarshal(b, &m) == nil && (m["type"] == "create" || m["type"] == "enter") && m["pow"] == nil && c.welcome.Bits > 0 {
-		m["pow"] = solvePow(c.t, c.welcome)
-		b, _ = json.Marshal(m)
+// noPow finds a number that is no proof of work for a "proof" message.
+func noPow(t *testing.T, p ctrlOut) uint64 {
+	challenge, _ := hex.DecodeString(p.Challenge)
+	for n := uint64(1); ; n++ {
+		if !powOK(challenge, n, p.Bits) {
+			return n
+		}
 	}
+}
+
+// write sends a message as it is.
+func (c *testClient) write(v any) {
+	c.t.Helper()
+	b, _ := json.Marshal(v)
 	if err := c.conn.Write(context.Background(), websocket.MessageText, b); err != nil {
 		c.t.Fatal(err)
 	}
+}
+
+// sendJSON sends a message. An "enter" without "pow" is done like the page does it: when the
+// relay answers with "proof" (the room is new), the proof of work is solved and "enter" is
+// sent again with it. The relay's answer to that stays for next.
+func (c *testClient) sendJSON(v any) {
+	c.t.Helper()
+	c.write(v)
+	b, _ := json.Marshal(v)
+	var m map[string]any
+	if json.Unmarshal(b, &m) != nil || m["type"] != "enter" || m["pow"] != nil {
+		return
+	}
+	msg, _ := c.next()
+	if msg.Type != "proof" {
+		c.pending = append(c.pending, msg)
+		return
+	}
+	c.proof = msg
+	m["pow"] = solvePow(c.t, msg)
+	c.write(m)
 }
 
 // next returns the next message; text messages are decoded.
@@ -122,31 +180,40 @@ func packet(to uint32, payload string) []byte {
 	return b
 }
 
+// A room ID as RunThemAll derives it from room name and password: 32 hex digits.
+const roomID = "3f9a1c0e5b7d2a4886f0c1d2e3a4b5c6"
+
 func TestRoomAndPackets(t *testing.T) {
 	url := startRelay(t, DefaultConfig()) + "/v1"
 	host := dial(t, url)
-	host.sendJSON(map[string]string{"type": "create", "name": "Host", "password": "secret"})
+	if host.welcome.Version == "" || host.welcome.Challenge != "" || host.welcome.Bits != 0 {
+		t.Fatalf("welcome: %+v, want the version and nothing about a proof of work", host.welcome)
+	}
+	host.sendJSON(map[string]string{"type": "enter", "room": roomID, "name": "Host"})
 	joined, _ := host.expect("joined")
-	if joined.Host != joined.Peer || len(joined.Room) != 11 {
+	if joined.Host != joined.Peer || joined.Room != roomID || joined.Token == "" || joined.Num != 1 || joined.Version == "" {
 		t.Fatalf("unexpected joined message %+v", joined)
 	}
-
-	wrong := dial(t, url)
-	wrong.sendJSON(map[string]string{"type": "join", "room": joined.Room, "password": "nope"})
-	if msg, _ := wrong.next(); msg.Code != "bad-password" {
-		t.Fatalf("expected bad-password, got %+v", msg)
+	if host.proof.Bits != DefaultConfig().PowBits || len(host.proof.Challenge) != 32 {
+		t.Fatalf("a new room needs a proof of work, the relay asked for %+v", host.proof)
 	}
 
+	// The same ID in other letters is the same room; entering a room that exists needs no proof.
 	guest := dial(t, url)
-	// Lower case and without the dash is accepted too.
-	guest.sendJSON(map[string]string{"type": "join", "room": strings.ToLower(strings.ReplaceAll(joined.Room, "-", "")), "password": "secret", "name": "Guest"})
+	guest.sendJSON(map[string]string{"type": "enter", "room": strings.ToUpper(roomID), "name": "Guest"})
 	gj, _ := guest.expect("joined")
-	if gj.Host != joined.Peer {
-		t.Fatalf("guest sees host %d, want %d", gj.Host, joined.Peer)
+	if gj.Host != joined.Peer || gj.Room != roomID || gj.Num != 2 {
+		t.Fatalf("the guest is not in the host's room: %+v", gj)
+	}
+	if guest.proof.Type != "" {
+		t.Fatalf("proof of work asked for a room that exists: %+v", guest.proof)
 	}
 	members, _ := host.expect("members")
 	for len(members.Members) < 2 {
 		members, _ = host.expect("members")
+	}
+	if members.Members[1].Name != "Guest" || members.Members[0].Name != "Host" || !members.Members[0].Host {
+		t.Fatalf("members: %+v", members)
 	}
 
 	// Unicast host -> guest arrives with the sender's peer ID in front.
@@ -185,23 +252,57 @@ func TestRoomAndPackets(t *testing.T) {
 	}
 }
 
-func TestUnknownRoomAndFull(t *testing.T) {
+// What is not "enter" with a room is refused: the old "create" and "join" too.
+func TestHandshakeErrors(t *testing.T) {
+	url := startRelay(t, DefaultConfig()) + "/v1"
+	for name, hello := range map[string]map[string]string{
+		"create":     {"type": "create"},
+		"join":       {"type": "join", "room": "AAAAA-BBBBB"},
+		"no room":    {"type": "enter"},
+		"empty room": {"type": "enter", "room": "   "},
+	} {
+		c := dial(t, url)
+		c.sendJSON(hello)
+		if msg, _ := c.next(); msg.Type != "error" || msg.Code != "protocol" {
+			t.Errorf("%s: expected the error protocol, got %+v", name, msg)
+		}
+		if !closedSoon(c.conn) {
+			t.Errorf("%s: connection not closed after the error", name)
+		}
+	}
+}
+
+func TestRoomFull(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.MaxMembers = 1
 	url := startRelay(t, cfg) + "/v1"
-	c := dial(t, url)
-	c.sendJSON(map[string]string{"type": "join", "room": "AAAAA-BBBBB"})
-	if msg, _ := c.next(); msg.Code != "not-found" {
-		t.Fatalf("expected not-found, got %+v", msg)
-	}
 	host := dial(t, url)
-	host.sendJSON(map[string]string{"type": "create"})
-	joined, _ := host.expect("joined")
+	host.sendJSON(map[string]string{"type": "enter", "room": roomID})
+	host.expect("joined")
 	second := dial(t, url)
-	second.sendJSON(map[string]string{"type": "join", "room": joined.Room})
+	second.sendJSON(map[string]string{"type": "enter", "room": roomID})
 	if msg, _ := second.next(); msg.Code != "full" {
 		t.Fatalf("expected full, got %+v", msg)
 	}
+}
+
+func TestRelayFullOfRooms(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.MaxRooms = 1
+	url := startRelay(t, cfg) + "/v1"
+	host := dial(t, url)
+	host.sendJSON(map[string]string{"type": "enter", "room": "one"})
+	host.expect("joined")
+	// "busy" comes at once: nobody is asked for a proof of work for a room there is no place for.
+	second := dial(t, url)
+	second.write(map[string]string{"type": "enter", "room": "two"})
+	if msg, _ := second.next(); msg.Code != "busy" {
+		t.Fatalf("expected busy, got %+v", msg)
+	}
+	// The room that exists can still be entered.
+	guest := dial(t, url)
+	guest.sendJSON(map[string]string{"type": "enter", "room": "one"})
+	guest.expect("joined")
 }
 
 func TestCreateRateLimit(t *testing.T) {
@@ -209,30 +310,34 @@ func TestCreateRateLimit(t *testing.T) {
 	cfg.CreatePerMin = 2
 	url := startRelay(t, cfg) + "/v1"
 	var last ctrlOut
-	for i := 0; i < 3; i++ {
+	for _, room := range []string{"a", "b", "c"} {
 		c := dial(t, url)
-		c.sendJSON(map[string]string{"type": "create"})
+		c.sendJSON(map[string]string{"type": "enter", "room": room})
 		last, _ = c.next()
 	}
 	if last.Code != "rate-limited" {
 		t.Fatalf("third room should be refused, got %+v", last)
 	}
+	// Entering a room that exists is no new room.
+	c := dial(t, url)
+	c.sendJSON(map[string]string{"type": "enter", "room": "a"})
+	c.expect("joined")
 }
 
 func TestEthernetSwitch(t *testing.T) {
 	base := startRelay(t, DefaultConfig())
 	a := dial(t, base+"/v1")
-	a.sendJSON(map[string]string{"type": "create"})
+	a.sendJSON(map[string]string{"type": "enter", "room": roomID})
 	ja, _ := a.expect("joined")
 	b := dial(t, base+"/v1")
-	b.sendJSON(map[string]string{"type": "join", "room": ja.Room})
+	b.sendJSON(map[string]string{"type": "enter", "room": roomID})
 	jb, _ := b.expect("joined")
 	if ja.Num != 1 || jb.Num != 2 {
 		t.Fatalf("numbers in the room: %d, %d", ja.Num, jb.Num)
 	}
 
-	ea := dial(t, base+"/v1/eth?token="+ja.Token)
-	eb := dial(t, base+"/v1/eth?token="+jb.Token)
+	ea := dialEth(t, base, ja.Token)
+	eb := dialEth(t, base, jb.Token)
 	time.Sleep(100 * time.Millisecond) // ports registered
 
 	macA := []byte{2, 0, 0, 0, 0, 0xa}
@@ -255,60 +360,74 @@ func TestEthernetSwitch(t *testing.T) {
 	if !bytes.HasSuffix(got, []byte("me")) {
 		t.Fatalf("unicast not forwarded: %q", got)
 	}
-
-	bad := dial(t, base+"/v1")
-	_ = bad // a wrong token is refused before the upgrade
-	ctx2, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	if _, _, err := websocket.Dial(ctx2, base+"/v1/eth?token=wrong", nil); err == nil {
-		t.Fatal("wrong token was accepted")
-	}
 }
 
-func TestNormalizeCode(t *testing.T) {
-	for in, want := range map[string]string{
-		"abcde-fghjk":   "ABCDE-FGHJK",
-		" ABCDEFGHJK ":  "ABCDE-FGHJK",
-		"abc":           "",
-		"ABCDE-FGHJK-X": "",
-	} {
-		if got := NormalizeCode(in); got != want {
-			t.Errorf("NormalizeCode(%q) = %q, want %q", in, got, want)
+// The token of an Ethernet port comes as WebSocket subprotocol "netplay.<token>" only.
+func TestEthernetToken(t *testing.T) {
+	base := startRelay(t, DefaultConfig())
+	a := dial(t, base+"/v1")
+	a.sendJSON(map[string]string{"type": "enter", "room": roomID})
+	ja, _ := a.expect("joined")
+
+	dialEth(t, base, ja.Token) // checks the subprotocol the relay selected
+
+	// Among other subprotocols it is found too.
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	conn, _, err := websocket.Dial(ctx, base+"/v1/eth", &websocket.DialOptions{Subprotocols: []string{"binary", "netplay." + ja.Token}})
+	if err != nil {
+		t.Fatalf("token as second subprotocol: %v", err)
+	}
+	if conn.Subprotocol() != "netplay."+ja.Token {
+		t.Fatalf("selected subprotocol %q", conn.Subprotocol())
+	}
+	conn.CloseNow()
+
+	// The URL is no place for a secret: ?token= is not read any more.
+	if c, _, err := websocket.Dial(ctx, base+"/v1/eth?token="+ja.Token, nil); err == nil {
+		c.CloseNow()
+		t.Fatal("token in the URL was accepted")
+	} else if !strings.Contains(err.Error(), "403") {
+		t.Fatalf("token in the URL: %v, want HTTP 403", err)
+	}
+	for _, token := range []string{"wrong", ""} {
+		if c, err := tryDialEth(base, token); err == nil {
+			c.CloseNow()
+			t.Fatalf("token %q was accepted", token)
 		}
 	}
+	// A subprotocol without the prefix is no token.
+	if c, _, err := websocket.Dial(ctx, base+"/v1/eth", &websocket.DialOptions{Subprotocols: []string{ja.Token}}); err == nil {
+		c.CloseNow()
+		t.Fatal("token without the prefix netplay. was accepted")
+	}
 }
 
-func TestNamedRoom(t *testing.T) {
+// Room names: spaces collapsed, compared ignoring case, the room keeps its creator's spelling.
+func TestRoomNames(t *testing.T) {
 	url := startRelay(t, DefaultConfig()) + "/v1"
 	a := dial(t, url)
-	a.sendJSON(map[string]string{"type": "enter", "room": "  Doom   Night ", "password": "pw", "name": "Alice"})
+	a.sendJSON(map[string]string{"type": "enter", "room": "  Doom   Night ", "name": "Alice"})
 	ja, _ := a.expect("joined")
 	if ja.Room != "Doom Night" || ja.Host != ja.Peer {
 		t.Fatalf("unexpected joined message %+v", ja)
 	}
-	wrong := dial(t, url)
-	wrong.sendJSON(map[string]string{"type": "enter", "room": "doom night", "password": "nope"})
-	if msg, _ := wrong.next(); msg.Code != "bad-password" {
-		t.Fatalf("expected bad-password, got %+v", msg)
-	}
 	b := dial(t, url)
-	b.sendJSON(map[string]string{"type": "enter", "room": "DOOM NIGHT", "password": "pw", "name": "Bob"})
+	b.sendJSON(map[string]string{"type": "enter", "room": "DOOM NIGHT", "name": "Bob"})
 	jb, _ := b.expect("joined")
 	if jb.Room != "Doom Night" || jb.Host != ja.Peer || jb.Num != 2 {
 		t.Fatalf("Bob did not land in Alice's room: %+v", jb)
 	}
-	open := dial(t, url)
-	open.sendJSON(map[string]string{"type": "enter", "room": "lobby"})
-	open.expect("joined")
-	sneaky := dial(t, url)
-	sneaky.sendJSON(map[string]string{"type": "enter", "room": "Lobby", "password": "x"})
-	if msg, _ := sneaky.next(); msg.Code != "no-password" {
-		t.Fatalf("expected no-password, got %+v", msg)
+	// The relay knows no passwords: a "password" field is ignored, like every unknown field.
+	c := dial(t, url)
+	c.sendJSON(map[string]string{"type": "enter", "room": "doom night", "password": "x"})
+	if jc, _ := c.expect("joined"); jc.Host != ja.Peer {
+		t.Fatalf("third member: %+v", jc)
 	}
-	empty := dial(t, url)
-	empty.sendJSON(map[string]string{"type": "enter", "room": "   "})
-	if msg, _ := empty.next(); msg.Type != "error" {
-		t.Fatalf("expected an error for an empty name, got %+v", msg)
+	long := dial(t, url)
+	long.sendJSON(map[string]string{"type": "enter", "room": strings.Repeat("x", 40)})
+	if jl, _ := long.expect("joined"); jl.Room != strings.Repeat("x", 32) {
+		t.Fatalf("room name not cut to 32 characters: %+v", jl)
 	}
 }
 

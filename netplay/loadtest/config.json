@@ -3,7 +3,7 @@
   "rooms": { "max": 100000, "proofOfWork": 0 },
   "connections": { "max": 0 },
   "messages": { "perSecond": 1000000000 },
-  "traffic": { "perSecond": "1000GB", "volume": 0 },
+  "traffic": { "perSecond": "1000GB", "volume": 0, "perDay": 0 },
   "perAddress": { "roomsPerMinute": 1000000, "joinsPerMinute": 1000000 },
   "bans": { "exempt": ["127.0.0.0/8", "::1"], "log": "" },
   "autoOff": { "maxBans": 0, "stateFile": "" }

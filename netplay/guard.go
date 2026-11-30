@@ -14,12 +14,14 @@ import (
 
 // Guard protects the relay from addresses that overdo it. Per IP address (IPv6: per /64, one
 // connection of a home or phone) it limits the open connections and new connections per minute,
-// and it counts strikes: rate limits hit, wrong passwords, unknown rooms, broken handshakes,
-// traffic far over the limit. Too many strikes in a short time ban the address: all its
+// and it counts strikes: rate limits hit, broken handshakes, missing proofs of work, traffic
+// far over the limit. Too many strikes in a short time ban the address: all its
 // connections are closed and new ones refused, for BanTime, BanFactor times as long for every
 // further ban within a day, up to BanMax. An address that causes more traffic than VolumeBytes
 // within VolumeWindow (bytes delivered, so a broadcast to 7 members counts 7 times) is banned at
 // once. Addresses in Bans are always refused, addresses in BanExempt never limited or banned.
+// IPv6: somebody with a whole /48 has 65536 networks to misbehave from, so when IPv6Wide /64
+// networks of one /48 are banned at the same time, the /48 is banned (banWideLocked).
 //
 // Every ban is written as a JSON line to BanLog (the list of addresses that misbehaved); at the
 // start the log is read again, so bans and repeat offences survive a restart. More than
@@ -38,7 +40,7 @@ type Guard struct {
 	offences map[string]offence // past bans, for longer bans of repeat offenders
 	rate     *IPLimiter
 	volume   map[string]*Bucket // traffic per address, see VolumeBytes
-	banTimes []time.Time        // recent bans, for auto-off
+	banTimes []banTime          // recent bans, for auto-off
 	off      *offState          // non-nil: switched off
 	logFile  *os.File
 	pruned   time.Time // last clean-up of the ban log
@@ -80,6 +82,7 @@ type GuardConfig struct {
 	AutoOffSoft   bool          // auto-off keeps the open connections: running games go on
 	StateFile     string        // file that records auto-off; "": not kept over a restart
 	BanKeep       time.Duration // ban log entries are removed after this time (running bans stay); 0: kept
+	IPv6Wide      int           // this many /64 networks of one /48 banned at the same time ban the /48; 0: never
 }
 
 type guardConn struct{ cancel context.CancelFunc }
@@ -87,6 +90,12 @@ type guardConn struct{ cancel context.CancelFunc }
 type banEntry struct {
 	until  time.Time
 	reason string
+}
+
+// banTime: a recent ban and the address (key) it was for.
+type banTime struct {
+	at  time.Time
+	key string
 }
 
 type offence struct {
@@ -134,6 +143,30 @@ func ipKey(ip string) string {
 	return p.String()
 }
 
+// wideKey: the /48 network a key of ipKey lies in ("2001:db8:1::/48"); "" for IPv4.
+func wideKey(key string) string {
+	p, err := netip.ParsePrefix(key)
+	if err != nil || p.Bits() != 64 {
+		return ""
+	}
+	w, _ := p.Addr().Prefix(48)
+	return w.String()
+}
+
+// bannedLocked: the ban in force for an address (key of ipKey), its own or the one of its /48
+// (g.mu held).
+func (g *Guard) bannedLocked(key string, now time.Time) (banEntry, bool) {
+	if b, ok := g.bans[key]; ok && now.Before(b.until) {
+		return b, true
+	}
+	if wide := wideKey(key); wide != "" {
+		if b, ok := g.bans[wide]; ok && now.Before(b.until) {
+			return b, true
+		}
+	}
+	return banEntry{}, false
+}
+
 func inAny(ip string, list []netip.Prefix) bool {
 	a, err := netip.ParseAddr(ip)
 	if err != nil {
@@ -160,11 +193,8 @@ func (g *Guard) Banned(ip string) (bool, banEntry) {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	b, ok := g.bans[ipKey(ip)]
-	if ok && time.Now().Before(b.until) {
-		return true, b
-	}
-	return false, banEntry{}
+	b, ok := g.bannedLocked(ipKey(ip), time.Now())
+	return ok, b
 }
 
 // Admit checks a new connection. On success it returns a release function for its end; cancel
@@ -232,7 +262,7 @@ func (g *Guard) Strike(ip, reason string) {
 	}
 	key := ipKey(ip)
 	g.mu.Lock()
-	if b, ok := g.bans[key]; ok && time.Now().Before(b.until) {
+	if _, banned := g.bannedLocked(key, time.Now()); banned {
 		g.mu.Unlock()
 		return // already banned
 	}
@@ -254,8 +284,9 @@ func (g *Guard) Strike(ip, reason string) {
 }
 
 // Volume counts traffic an address caused (bytes delivered); over VolumeBytes within
-// VolumeWindow the address is banned at once.
-func (g *Guard) Volume(ip string, bytes int) {
+// VolumeWindow the address is banned at once. Called with the traffic of about a second at a
+// time (Hub.account), not for every packet: it takes the lock of the whole guard.
+func (g *Guard) Volume(ip string, bytes int64) {
 	if g.cfg.VolumeBytes <= 0 || g.exempt(ip) {
 		return
 	}
@@ -274,7 +305,7 @@ func (g *Guard) Volume(ip string, bytes int) {
 		g.mu.Unlock()
 		return
 	}
-	if ban, ok := g.bans[key]; ok && time.Now().Before(ban.until) {
+	if _, banned := g.bannedLocked(key, time.Now()); banned {
 		g.mu.Unlock()
 		return
 	}
@@ -311,10 +342,11 @@ func (g *Guard) banLocked(key, reason string) {
 		open = append(open, c)
 	}
 	// Auto-off: far more bans than normal use ever causes.
-	g.banTimes = append(g.banTimes, now)
+	g.banTimes = append(g.banTimes, banTime{now, key})
+	wide, wideOpen := g.banWideLocked(key, now)
 	recent := g.banTimes[:0]
 	for _, t := range g.banTimes {
-		if now.Sub(t) <= g.autoOffWindow() {
+		if now.Sub(t.at) <= g.autoOffWindow() {
 			recent = append(recent, t)
 		}
 	}
@@ -325,9 +357,64 @@ func (g *Guard) banLocked(key, reason string) {
 	for _, c := range open {
 		c.cancel()
 	}
+	if wide != nil {
+		log.Printf("guard: %s banned until %s (%s), %d more connection(s) closed", wide.Address,
+			wide.Until.UTC().Format(time.RFC3339), wide.Reason, len(wideOpen))
+		for _, c := range wideOpen {
+			c.cancel()
+		}
+	}
 	if switchOff {
 		g.SwitchOff(fmt.Sprintf("%d bans within %s", len(recent), formatWindow(g.autoOffWindow())))
 	}
+}
+
+// banWideLocked: key (a /64 network) was just banned. When IPv6Wide networks of its /48 are
+// banned now, the whole /48 is banned until the last of these bans ends: whoever has a /48 could
+// go on from 65536 networks otherwise, a new one after every ban. For auto-off the bans of
+// the networks and the one of the /48 then count as a single ban: it is one offender, and one
+// offender must not be able to switch the relay off. Returns the log entry of the new ban and
+// the connections to close, or nil (g.mu held).
+func (g *Guard) banWideLocked(key string, now time.Time) (*logEntry, []*guardConn) {
+	wide := wideKey(key)
+	if g.cfg.IPv6Wide <= 0 || wide == "" {
+		return nil, nil
+	}
+	if b, ok := g.bans[wide]; ok && now.Before(b.until) {
+		return nil, nil
+	}
+	n := 0
+	var until time.Time
+	for k, b := range g.bans {
+		if now.Before(b.until) && wideKey(k) == wide {
+			n++
+			if b.until.After(until) {
+				until = b.until
+			}
+		}
+	}
+	if n < g.cfg.IPv6Wide {
+		return nil, nil
+	}
+	e := logEntry{Time: now, Event: "ban", Address: wide, Until: until, Reason: fmt.Sprintf("%d networks of this /48 banned", n)}
+	g.bans[wide] = banEntry{until: until, reason: e.Reason}
+	g.writeLog(e)
+	var open []*guardConn
+	for k, set := range g.conns {
+		if k != key && wideKey(k) == wide { // those of key are closed by the caller
+			for c := range set {
+				open = append(open, c)
+			}
+		}
+	}
+	one := g.banTimes[:0]
+	for _, t := range g.banTimes {
+		if wideKey(t.key) != wide {
+			one = append(one, t)
+		}
+	}
+	g.banTimes = append(one, banTime{now, wide})
+	return &e, open
 }
 
 func (g *Guard) autoOffWindow() time.Duration {

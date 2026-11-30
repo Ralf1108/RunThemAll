@@ -66,11 +66,13 @@ Where they come from: [demos/README.md](demos/README.md)
   Edge with an opened folder, write it back directly (*Apply to folder*).
 - **Settings**: every demo has an *Options* button (speed, memory, Windows version).
 - **Multiplayer** (beta): *Multiplayer* at the top right, everybody enters the same room name
-  (and password). Then start the same game; the multiplayer demos connect by themselves. Several
-  players on one computer: one browser window each, not tabs. Needs a relay server ([netplay/](netplay/)).
+  and password (the page suggests random ones; a wrong password is another, empty room). Then
+  start the same game; the multiplayer demos connect by themselves. Several players on one
+  computer: one browser window each, not tabs. Needs a relay server ([netplay/](netplay/)).
 - **Invite a friend**: in a room, *Invite* next to the game (or *Share link* in the room) copies a
   link. Whoever opens it enters the room by itself and starts the same demo. The link contains the
   room password (after the `#`, which browsers never send to a server), so only send it to friends.
+  A friend can also paste the link into the room panel (*Got an invitation link?*).
   Multiplayer demos count the players when they start: when somebody joins later, the host gets
   *Restart for N players*, and everybody's game starts again together.
 
@@ -83,31 +85,37 @@ through a **relay server** on the internet, a bit like a post office.
   everything before it sends it: game data, your name, the room name. Only the browsers of the
   players in your room get the key. The relay only passes the locked data on, and nobody can change
   it or send it again unnoticed.
-- **New keys every time** somebody enters the room: even a recording cannot be opened later.
-- **Use a password**, or a room name from **Random** (like `amber-otter-cloud-river-42`). Without a
-  password the room name is the starting point, and a relay server that guesses a simple name
-  like "Doom night" could secretly put itself in between.
+- **New keys every time** somebody enters or leaves the room: a recording cannot be opened
+  later, and who left cannot read on.
+- **Room name and password are the key.** *New* makes random ones (like
+  `amber-otter-cloud-river-42`) that nobody can guess. With a simple pair like "doom" and "1234"
+  a relay server could guess them and secretly put itself in between.
 - **Compare the safety code** (12 digits in the room), e.g. on the phone or in a chat. The same
-  code for everybody means nobody sits in between.
+  code for everybody means nobody sits in between, even if somebody had guessed the password.
+- **You have to trust the page**, as with every web application: it is built from this public
+  repository. Whoever wants to be sure can serve the `site/` directory oneself.
 - The *?* next to "Encrypted" in the room explains it on the page. What the relay still sees: that
   somebody is in a room, when and how much is sent, not what.
 
 **Rules of the relay server** (the defaults; whoever runs a relay can change them in its `config.json`):
 
-- at most **8 players per room**, rooms close after 12 hours;
+- at most **8 players per room**, rooms close after 12 hours, or after 30 minutes in which
+  nothing was sent;
 - per player at most **64 KB per second** (what arrives at all the others together; games need
   1–10 KB/s) with a reserve of 8 MB for a save state, 600 messages per second, a message at most
   16 KB; more is dropped like lost network packets;
 - per internet address at most **200 MB per hour** (a Doom player needs about 40 MB): more
-  blocks the address at once;
-- per internet address: 10 new rooms, 30 join attempts and 60 connections per minute, at most 20
+  blocks the address at once; for the whole relay at most **100 GB per day**, then nobody new
+  gets in until midnight (UTC) and running games go on;
+- per internet address: 10 new rooms, 30 entries and 60 connections per minute, at most 20
   connections and 20 open rooms at the same time (enough for a LAN party behind one router);
 - at most 2000 connections for the whole relay; whoever is not in a room after a minute is
   disconnected;
 - a new room costs the browser about a second of computing (a "proof of work"): nothing for a
-  player, expensive for a bot that wants to open thousands of rooms;
-- **bans**: whoever overdoes it collects strike points: hitting these limits, wrong passwords,
-  room codes that do not exist, broken connections, sending far too much. 20 points within
+  player, expensive for a bot that wants to open thousands of rooms. It gets harder (up to 8
+  times) while the relay makes many rooms per minute, and for an address that made several;
+- **bans**: whoever overdoes it collects strike points: hitting these limits, broken
+  connections, sending far too much. 20 points within
   10 minutes block the address for 10 minutes, every further block on the same day three times as
   long (30 minutes, 90 minutes … at most 24 hours). The page then shows until when;
 - blocked addresses go onto a **ban list** that survives a restart of the relay and forgets
@@ -116,7 +124,7 @@ through a **relay server** on the internet, a bit like a post office.
   until its operator switches it on again; games that already run go on.
 
 Details for the technically minded: [docs/multiplayer-encryption.md](docs/multiplayer-encryption.md) (comparable to
-TLS with a pre-shared key: the room password takes the place of the certificate).
+TLS with a pre-shared key: room name and password take the place of the certificate).
 
 ## Good to know
 

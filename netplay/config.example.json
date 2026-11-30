@@ -12,12 +12,15 @@
     "max": 1000,
     "maxMembers": 8,
     "ttl": "12h",
-    "proofOfWork": 18
+    "idle": "30m",
+    "proofOfWork": 18,
+    "proofOfWorkBusy": 30
   },
   "connections": {
     "max": 2000,
     "joinTimeout": "1m",
-    "queue": "1MB"
+    "queue": "1MB",
+    "queueTotal": "256MB"
   },
   "messages": {
     "maxSize": "16KB",
@@ -27,7 +30,8 @@
     "perSecond": "64KB",
     "burst": "8MB",
     "volume": "200MB",
-    "volumeWindow": "1h"
+    "volumeWindow": "1h",
+    "perDay": "100GB"
   },
   "perAddress": {
     "roomsPerMinute": 10,
@@ -43,6 +47,7 @@
     "time": "10m",
     "factor": 3,
     "max": "24h",
+    "ipv6Wide": 4,
     "always": [],
     "exempt": [],
     "log": "bans.jsonl",
@@ -53,6 +58,9 @@
     "window": "1h",
     "mode": "soft",
     "stateFile": "auto-off.json"
+  },
+  "log": {
+    "rooms": false
   },
   "lan": "192.168.77.0/24"
 }

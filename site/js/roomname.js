@@ -36,6 +36,12 @@ export function randomRoomName() {
   }
 }
 
+/** A random password like "maple-comet-fjord-93": three words and a number, about 30 bits. */
+export function randomPassword() {
+  const r = crypto.getRandomValues(new Uint8Array(4));
+  return `${[...r.subarray(0, 3)].map((b) => WORDS[b]).join('-')}-${10 + (r[3] % 90)}`;
+}
+
 /**
  * Rough guess how hard a room name is to guess, in bits. A generated name counts its full 38
  * bits. In typed names a word counts like one of a few thousand common words (at most 11 bits),

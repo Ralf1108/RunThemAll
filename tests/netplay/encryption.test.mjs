@@ -1,11 +1,11 @@
 // End-to-end encryption of multiplayer rooms, against a running relay (RELAY, default
 // ws://localhost:8090): names, packets and messages, safety codes, forward secrecy, replays,
-// what the relay sees, wrong password, rooms without password, PCs (sealed Ethernet, DHCP).
+// what the relay sees, wrong password, new keys when a member leaves, PCs (sealed Ethernet, DHCP).
 //   cd netplay && go run . -config config.dev.json     (in another terminal)
 //   node tests/netplay/encryption.test.mjs
 const root = new URL('../../site/js/', import.meta.url).href;
 const { roomSecrets, cleanRoomName } = await import(root + 'netcrypt.js');
-const { NetplayClient, solveProofOfWork } = await import(root + 'netplay.js');
+const { NetplayClient } = await import(root + 'netplay.js');
 const { SealedEthernet } = await import(root + 'pc-net.js');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const RELAY = process.env.RELAY ?? 'ws://localhost:8090';
@@ -16,7 +16,7 @@ async function enter(room, password, who) {
   const t = Date.now();
   const s = await roomSecrets(room, password);
   const c = new NetplayClient();
-  await c.open(RELAY, { type: 'enter', room: s.roomId, password: s.check, name: 'Player' }, { cipher: s.cipher, pairSalt: s.pairSalt, room: cleanRoomName(room), name: who });
+  await c.open(RELAY, { type: 'enter', room: s.roomId, name: 'Player' }, { cipher: s.cipher, pairSalt: s.pairSalt, room: cleanRoomName(room), name: who });
   return { c, s, ms: Date.now() - t };
 }
 
@@ -73,10 +73,7 @@ await new Promise((r) => {
     seen.push(e.data);
     if (typeof e.data !== 'string') return;
     const msg = JSON.parse(e.data);
-    if (msg.type === 'welcome') {
-      const pow = await solveProofOfWork(msg.challenge, msg.bits);
-      raw.send(JSON.stringify({ type: 'enter', room: A.s.roomId, password: A.s.check, name: 'Eve', pow }));
-    }
+    if (msg.type === 'welcome') raw.send(JSON.stringify({ type: 'enter', room: A.s.roomId, name: 'Eve' })); // the relay lets everybody in who knows the ID
     if (msg.type === 'joined') r();
   };
 });
@@ -89,23 +86,41 @@ ok(!dump.includes('ATTACK') && !dump.includes('Alice') && !dump.includes('Bob') 
 console.log('relay sees e.g.:', dump.split('\n').filter((l) => l.includes('"msg"')).slice(-1)[0]?.slice(0, 160));
 raw.close();
 
-// Wrong password; same name without password is another key.
-try { await enter(room, 'wrong', 'Mallory'); ok(false, 'wrong password rejected'); } catch (e) { ok(/Wrong password/.test(e.message), `wrong password rejected: ${e.message}`); }
+// A wrong password is another room: Mallory sits there alone.
+{
+  const M = await enter(room, 'wrong', 'Mallory');
+  await sleep(300);
+  ok(M.s.roomId !== A.s.roomId && M.c.members.length === 1 && A.c.members.length === 2, 'wrong password: another, empty room');
+  M.c.close();
+}
 
-// Room without password: the room name is the key.
+// Three players (the library also takes rooms without a password; the page always asks for one).
 const C = await enter('Open room', '', 'Carol');
 const D = await enter('open  ROOM', '', 'Dave');
 await sleep(400);
 const E = await enter('Open Room', '', 'Erin');
 await sleep(600);
 ok(C.c.safetyCode && C.c.safetyCode === D.c.safetyCode && D.c.safetyCode === E.c.safetyCode, `three players, one safety code ${C.c.safetyCode}`);
+// Erin leaves: Carol and Dave make new sending keys, Erin's copies are worthless.
+const oldKey = C.c.keys.sendRaw, erinsCopy = E.c.senders.get(C.c.peer).cipher, oldCode = C.c.safetyCode;
+const sniffed = [];
+{ const orig = D.c.ws.onmessage; D.c.ws.onmessage = (e) => { if (typeof e.data !== 'string') sniffed.push(e.data); orig(e); }; }
 E.c.close();
-await sleep(400);
+await sleep(600);
+ok(C.c.keys.sendRaw !== oldKey && D.c.senders.get(C.c.peer)?.ready, 'a member left: new sending key');
+ok(C.c.safetyCode && C.c.safetyCode === D.c.safetyCode && C.c.safetyCode !== oldCode, `a member left: a new safety code for the two (${C.c.safetyCode})`);
 const got2 = [];
 D.c.addEventListener('packet', (e) => got2.push(e.detail.data[0]));
 C.c.sendPacket(0, new Uint8Array([7]));
 await sleep(300);
-ok(got2.join() === '7' && C.s.check === '', 'room without password: encrypted with the room name');
+ok(got2.join() === '7', 'packets arrive with the new key');
+{
+  const { context, counterNonce, CONTROL } = await import(root + 'netcrypt.js');
+  const pk = new Uint8Array(sniffed.at(-1));
+  let opened = true;
+  try { await erinsCopy.openAt(counterNonce(CONTROL, pk.subarray(4, 12)), pk.subarray(12), context('p', C.c.peer, 0)); } catch { opened = false; }
+  ok(sniffed.length > 0 && !opened, 'who left cannot open what is sent afterwards');
+}
 
 // SealedEthernet: DHCP locally, frames sealed through /v1/eth.
 const fake = (name) => {
@@ -139,21 +154,17 @@ const n = eb.inbox.length;
 for (const f of frames.slice()) lb.ws.onmessage({ data: f });
 await sleep(300);
 ok(n === 2 && eb.inbox.length === 2, `replayed Ethernet frame dropped (${eb.inbox.length})`);
-// Large frames are packed (label "z"), small ones and incompressible ones are not.
-const big = new Uint8Array(14 + 1000);
-big.set([...macB, ...macA, 0x08, 0x00]);
-big.set(new TextEncoder().encode('ping '.repeat(200)), 14);
-const noise = big.slice(); crypto.getRandomValues(noise.subarray(14));
-const onWire = [];
-{ const orig = lb.ws.onmessage; lb.ws.onmessage = (e) => { onWire.push(e.data.byteLength); orig(e); }; }
-ea.out(big); ea.out(noise); ea.out(frame);
-await sleep(500);
-const last3 = eb.inbox.slice(-3);
-ok(last3.length === 3 && Buffer.from(last3[0]).equals(Buffer.from(big)) && Buffer.from(last3[1]).equals(Buffer.from(noise)) && Buffer.from(last3[2]).equals(Buffer.from(frame)),
-  'packed, incompressible and small frame arrive whole and in order');
-ok(la.packed === 1 && onWire[0] < 100 && onWire[1] > 1000, `only the compressible frame is packed (on the wire ${onWire.join(' / ')} bytes, saved ${la.saved})`);
-const { pack, unpack } = await import(root + 'pc-net.js');
-ok(await unpack(await pack(new Uint8Array(200000))).then(() => false, () => true), 'a packed frame that unpacks to more than 64 KB is refused');
+// A second network card of the same player goes on counting: no number twice with one key.
+{
+  const ea2 = fake('A2');
+  const la2 = new SealedEthernet(ea2, A.c);
+  await sleep(300);
+  const seqBefore = A.c.ethSeq;
+  ea2.out(frame);
+  await sleep(300);
+  ok(A.c.ethSeq === seqBefore + 1n && seqBefore >= 2n && eb.inbox.length === 3, `a second network card continues the numbering (${A.c.ethSeq})`);
+  la2.close();
+}
 la.close(); lb.close();
 for (const x of [A, B, C, D]) x.c.close();
 await sleep(500);

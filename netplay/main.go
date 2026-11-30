@@ -18,6 +18,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -72,14 +73,29 @@ func main() {
 		Addr:              cfg.Addr,
 		Handler:           hub.Routes(),
 		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       60 * time.Second, // connections that are no WebSocket and ask nothing more
+		MaxHeaderBytes:    8 << 10,          // the default is 1 MB per connection
+	}
+	ln, err := net.Listen("tcp", cfg.Addr)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if cfg.Guard.MaxConns > 0 {
+		// The guard counts WebSockets only. This stops connections that never get that far (and
+		// hold memory and a file descriptor each); the 256 on top are for those the guard still
+		// has to answer (HTTP 503 when full, /healthz).
+		ln = newLimitListener(ln, cfg.Guard.MaxConns+256)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go hub.Janitor(ctx)
 
+	stopped := make(chan struct{})
 	go func() {
+		defer close(stopped)
 		<-ctx.Done()
+		hub.Shutdown(time.Second) // every client is told why its connection ends ("bye")
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(shutdown)
@@ -90,13 +106,13 @@ func main() {
 		settings = path
 	}
 	log.Printf("netplay %s listening on %s (settings: %s, origins: %s)", Version, cfg.Addr, settings, strings.Join(cfg.Origins, ","))
-	var err error
 	if cfg.TLSCert != "" {
-		err = srv.ListenAndServeTLS(cfg.TLSCert, cfg.TLSKey)
+		err = srv.ServeTLS(ln, cfg.TLSCert, cfg.TLSKey)
 	} else {
-		err = srv.ListenAndServe()
+		err = srv.Serve(ln)
 	}
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
+	<-stopped // Serve returns as soon as the shutdown begins: let it finish
 }
