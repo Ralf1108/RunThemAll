@@ -54,7 +54,8 @@ relay.example.org {
 }
 ```
 
-A public relay behind such a proxy, used only by RunThemAll, needs just this `config.json`:
+A public relay behind such a proxy, used only by RunThemAll, needs just this `config.json`
+(in the repository as `config.public.json`; everything else keeps its default):
 
 ```json
 {
