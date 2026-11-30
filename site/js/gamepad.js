@@ -30,7 +30,8 @@ export function loadMapping(programKey) {
 export function saveMapping(programKey, mapping) {
   const all = savedMappings();
   if (mapping) all[programKey] = mapping; else delete all[programKey];
-  localStorage.setItem(STORE_KEY, JSON.stringify(all));
+  // Storage may be blocked (privacy settings): then the mapping only lasts for this page.
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(all)); } catch { /* not remembered */ }
 }
 
 /** Direction pressed on the D-pad for a point relative to its centre (8 directions, dead zone in the middle). */

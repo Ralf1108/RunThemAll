@@ -25,6 +25,11 @@ const MAX_QUEUE = 1024; // datagrams waiting in one socket
 // transfers like an OpenTTD map); the relay drops excess, which would break TCP streams.
 const BYTES_PER_SECOND = 48 * 1024;
 const BYTES_BURST = 4 * 1024 * 1024;
+// Like the buffers of a real network stack, but generous: data waiting to be sent (beyond that,
+// TCP send() says "try again" and UDP datagrams are lost) and data received but not read yet by
+// a TCP socket (beyond that the connection is reset, as nothing tells the sender to slow down).
+const MAX_OUT_BYTES = 4 * 1024 * 1024;
+const MAX_RX_BYTES = 4 * 1024 * 1024;
 const OWN_NAMES = ['boxedwine', 'box', 'localhost'];
 
 // Packet types (first byte); TCP packets carry a direction and the connection ID.
@@ -83,6 +88,7 @@ export class WineNet {
     this.conns = new Map(); // "c|a/peer/id" -> socket
     this.nextPort = 49152;
     this.out = []; // [peer, bytes] waiting for the byte budget
+    this.outBytes = 0; // bytes in this.out
     this.budget = BYTES_BURST;
     this.lastRefill = performance.now();
     this.timer = 0;
@@ -91,6 +97,9 @@ export class WineNet {
     client.addEventListener('packet', this.onPacket);
     client.addEventListener('members', this.onMembers);
   }
+
+  /** The send queue is full: TCP send() waits (EAGAIN), UDP datagrams are lost. */
+  get outFull() { return this.outBytes >= MAX_OUT_BYTES; }
 
   get ownAddress() { return wineAddress(this.client.num); }
 
@@ -133,7 +142,7 @@ export class WineNet {
     let ev = 0;
     if (s.error) ev |= POLLERR;
     if (s.rx.length || s.pending.length || s.state === 'closed') ev |= POLLIN;
-    if (s.kind === 'udp' || (s.state === 'open' && !s.outClosed)) ev |= POLLOUT;
+    if (s.kind === 'udp' || (s.state === 'open' && !s.outClosed && !this.outFull)) ev |= POLLOUT;
     if (s.kind === 'tcp' && s.state === 'closed') ev |= POLLHUP;
     return ev;
   }
@@ -168,11 +177,15 @@ export class WineNet {
     const now = performance.now();
     this.budget = Math.min(BYTES_BURST, this.budget + (now - this.lastRefill) * BYTES_PER_SECOND / 1000);
     this.lastRefill = now;
+    const wasFull = this.outFull;
     while (this.out.length && this.budget > 0) {
       const [peer, bytes] = this.out.shift();
       this.budget -= bytes.length;
+      this.outBytes -= bytes.length;
       this.client.sendPacket(peer, bytes);
     }
+    // Room again in the send queue: TCP sockets that waited for it can write.
+    if (wasFull && !this.outFull) for (const s of this.sockets.values()) if (s.kind === 'tcp') this.notify(s);
     if (this.out.length && !this.timer) {
       this.timer = setTimeout(() => {
         this.timer = 0;
@@ -250,6 +263,16 @@ export class WineNet {
         break;
       case DATA: {
         const bytes = data.slice(6);
+        // Not accepted yet (no handle): less, as up to 64 such connections can wait per listener.
+        if (s.rxBytes + bytes.length > (s.handle ? MAX_RX_BYTES : MAX_RX_BYTES / 4)) {
+          // The program does not read (or never accepts the connection): give up the connection.
+          this.sendRaw(from, this.tcpPacket(RST, 1 - dir, id));
+          s.error = ECONNRESET;
+          s.rx = [];
+          s.rxBytes = 0;
+          this.closed(s);
+          break;
+        }
         s.rx.push(bytes);
         s.rxBytes += bytes.length;
         break;
@@ -477,6 +500,7 @@ export class WineNet {
       }
       const peer = this.peerOf(addr);
       if (peer === null) return len; // outside the LAN: lost, like on a network without a router
+      if (this.outFull && peer !== this.client.peer) return len; // queue full: lost, like on a busy network
       const buf = new Uint8Array(5 + len);
       buf[0] = UDP;
       new DataView(buf.buffer).setUint16(1, s.localPort);
@@ -490,6 +514,7 @@ export class WineNet {
     if (s.state === 'closed') return -EPIPE;
     if (s.state === 'connecting') return -EAGAIN;
     if (s.state !== 'open') return -ENOTCONN;
+    if (this.outFull) return -EAGAIN; // send queue full: wait until it drains (POLLOUT)
     this.queueData(s, bytes);
     return len;
   }
@@ -585,6 +610,7 @@ export class WineNet {
     }
     if (peer === 0) queueMicrotask(() => this.receive(this.client.peer, bytes)); // broadcast: also here
     this.out.push([peer, bytes]);
+    this.outBytes += bytes.length;
     this.pump();
   }
 

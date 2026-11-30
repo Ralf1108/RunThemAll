@@ -38,7 +38,9 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
    - A common root folder is removed (`Game/GAME.EXE` → `GAME.EXE`).
    - Chrome/Edge open folders with write access (File System Access API), other browsers read only.
 2. **Pick**: list of all startable files with their type. The most likely one is on top
-   (short paths first, `.exe`/games before `.com` before `.bat`, setup and uninstall programs last).
+   (short paths first, `.exe` and games recognised by their content before `.com` before `.bat`;
+   files only guessed from an ambiguous extension (`.bin`, `.iso`, `.cue`, `.chd`, `.zip`, `.7z`)
+   after that; setup and uninstall programs last).
    For games a panel shows the system (changeable) and the BIOS status; a BIOS file can be added there.
 3. **Options** (saved in `localStorage`):
    - Windows: Wine version, single/multithreaded, resolution, colour depth, keep the virtual environment
@@ -77,12 +79,15 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
    - *Options*: the settings of the running emulator (Wine version, threads, resolution, colour depth,
      virtual environment / CPU speed, start parameters / memory; EmulatorJS has none) and *Restart*.
      The emulators cannot be stopped and started again cleanly in one page, so the page reloads:
-     a demo is started again with the new settings (saved as its demo options); for own files
+     a demo is started again with the new settings (only settings the user changed are saved as
+     its demo options; a multiplayer demo started for the room does not show its start parameters,
+     they come from the room); for own files
      `js/restart.js` keeps the files, start options, BIOS files and the folder handle in IndexedDB for
      this one reload. They are deleted as soon as the program runs again. They are not deleted earlier
      because coi-serviceworker may reload the page once more by itself (page not cross-origin isolated,
      or a new service worker after an update). A restart older than 10 minutes or tried on 3 page loads
-     is deleted unused. A folder is used directly again if the browser still
+     is deleted unused, and so is a restart whose start fails or that the user quits while it loads.
+     A folder is used directly again if the browser still
      allows writing to it, otherwise the kept copy is used (then without writing back).
    - *Report*: prepares a GitHub issue (form `bug_report.yml`, fields filled through the address) with the
      program, platform, emulator and version, start options, SHA-256 of the started file and the last console
@@ -110,7 +115,10 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      random name and password filled in (*New* makes another pair, `js/roomname.js`). A field
      *Got an invitation link?* takes a pasted link and enters its room. The relay address is
      under *Server* (remembered; by default the public relay `wss://blindswitch.calmbush-df741883.swedencentral.azurecontainerapps.io`,
-     `ws://localhost:8090` on localhost; open when empty).
+     `ws://localhost:8090` on localhost; open when empty). An invitation link's relay is used for
+     that room only (and for re-entering in this tab), it does not replace the remembered relay; if
+     it differs, the panel says so, and warns when it is not `wss://` on an https page. While
+     entering, the form is locked.
      Everything in the room is end-to-end encrypted, the relay server cannot read it (section 5.6),
      with a link *How is this protected?*.
      In the room: room name, lock with "Encrypted" (tooltip explains) and a *?* button, the
@@ -131,10 +139,14 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      with the stored name and starts the demo. **Restart for N players**: multiplayer demos count the
      players at their start; when the room has more (or fewer) players than that, the host sees a bar
      above the picture with this button. It sends `{lobby: 'restart', demo, round, players}` and
-     reloads; every other member reloads too (or starts from the start page). As reloading means
+     reloads; every other member running the same demo reloads too (or starts it from the start
+     page when nothing runs). A member running another program is not stopped: the room panel
+     shows a note with *Join* (asks first, *Save first …* possible). As reloading means
      leaving and entering the room, the host may change on the way: the page that is host once
      `players` members are back starts first (its game runs the IPX server), the others when the host's
-     status shows the same `round` (`app.js` `startRound`, at most 45 s of waiting, shown in the room).
+     status shows the same `round` (`app.js` `startRound`, at most 45 s of waiting, shown in the room;
+     if the others do not come back in time, the panel offers *Start now* instead of starting by
+     itself). Only one program is prepared or runs at a time; further starts are refused with a note.
      Demos with `netplay` in demos.json (Doom, Heretic, Duke Nukem 3D) start their network setup in a room
      with 2+ players (e.g. `IPXSETUP.EXE -nodes <players> -deathmatch`). While in a
      room, DOS programs start with IPX over the relay: the host with `startIpxServer`, guests with
@@ -146,7 +158,9 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      state is copied to everybody whose game runs, each local input takes effect 4 frames later on
      every player, a frame only runs when the inputs of all players for it have arrived (Emscripten
      `preMainLoop`), and every 300 frames a checksum of the state is compared (different: the host
-     sends its state again). The host is player 1, the others 2–4 in join order. Save states,
+     sends its state again). State parts are only accepted from the host; a guest that gets no part
+     for 8 s asks for the state again, and the host stops waiting for a receiver that left or does
+     not answer for 10 s; inputs are kept for at most 600 frames ahead. The host is player 1, the others 2–4 in join order. Save states,
      cheats and restart are hidden in the EmulatorJS menu while in a room.
      Windows programs (Boxedwine, experimental) get a virtual LAN on the level of sockets
      (`js/wine-net.js`, hooked into the patched `boxedwine.js`): address 192.168.78.n, TCP and UDP
@@ -352,7 +366,9 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
   hour (more: banned at once); for the whole relay 1 GB per day (more: nobody new until midnight
   UTC, running games go on); measured need: Doom/Heretic 3.3 KB/s per player (2 players), NES and
   SNES 1.2–1.9 KB/s, Duke Nukem 3D 0.8 KB/s; `js/wine-net.js` paces itself to 48 KB/s (4 MB
-  reserve) so TCP streams are not cut; per
+  reserve) so TCP streams are not cut, with at most 4 MB waiting to be sent (TCP `send()` then
+  returns EAGAIN, UDP datagrams are dropped) and 4 MB of unread data per TCP connection (1 MB
+  before it is accepted; more resets it); per
   address (IPv4, IPv6 /64) 10 new rooms, 30 entries and 60 connections per minute, 20 open
   connections, 20 open rooms; at most 2000 connections for the whole relay; a connection must be
   in a room within 1 minute; at most 1 MB waiting for a slow receiver, 256 MB for all together; a

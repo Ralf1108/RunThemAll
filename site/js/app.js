@@ -44,6 +44,35 @@ let runInfo = null;
 
 const EMULATOR_NAMES = { dos: 'DOSBox', windows: 'Boxedwine', emulatorjs: 'EmulatorJS', v86: 'v86' };
 
+/**
+ * A program is being prepared: a demo downloads, files are read, a round waits for the room.
+ * Only one emulator runs per page, so while one is prepared or runs, other starts are ignored.
+ */
+let starting = false;
+const busy = () => starting || Boolean(emulator);
+
+/** Runs task (that prepares a program) unless another program is prepared or runs. */
+async function exclusively(task) {
+  if (busy()) {
+    if (!emulator) showError('Please wait: another program is being loaded.');
+    return;
+  }
+  starting = true;
+  try {
+    await task();
+  } finally {
+    starting = false;
+  }
+}
+
+/** localStorage can be blocked (privacy settings): then settings are not remembered, the rest works. */
+function storageGet(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function storageSet(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* not remembered */ }
+}
+
 function formatSize(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1048576) return `${(bytes / 1024).toFixed(0)} KB`;
@@ -92,27 +121,27 @@ async function openWorkspace(loader, autostart) {
     showError(autostart?.restart
       ? `The restart did not work: ${err.message || err} Please open the program again.`
       : err.message || String(err));
-    if (autostart?.restart) clearRestart();
+    clearRestart(); // a restart that failed is not tried again on the next page load
   }
 }
 
 $('btn-files').addEventListener('click', () => $('input-files').click());
 $('input-files').addEventListener('change', (e) => {
   const files = e.target.files;
-  if (files.length) openWorkspace(() => fromFileList(files));
+  if (files.length) exclusively(() => openWorkspace(() => fromFileList(files)));
   e.target.value = '';
 });
 
 $('btn-folder').addEventListener('click', async () => {
   if (hasDirectoryPicker) {
-    openWorkspace(async () => fromDirectoryHandle(await window.showDirectoryPicker({ mode: 'readwrite' })));
+    exclusively(() => openWorkspace(async () => fromDirectoryHandle(await window.showDirectoryPicker({ mode: 'readwrite' }))));
   } else {
     $('input-folder').click();
   }
 });
 $('input-folder').addEventListener('change', (e) => {
   const files = e.target.files;
-  if (files.length) openWorkspace(() => fromFileList(files));
+  if (files.length) exclusively(() => openWorkspace(() => fromFileList(files)));
   e.target.value = '';
 });
 
@@ -127,7 +156,7 @@ dropzone.addEventListener('drop', (e) => {
   e.preventDefault();
   dropzone.classList.remove('over');
   const promise = fromDataTransfer(e.dataTransfer); // must read the DataTransfer synchronously
-  openWorkspace(() => promise);
+  exclusively(() => openWorkspace(() => promise));
 });
 // Avoid the browser opening a file dropped next to the drop zone.
 window.addEventListener('dragover', (e) => e.preventDefault());
@@ -166,7 +195,7 @@ function showChooser() {
     }
     kind.title = `Runs with ${EMULATOR_NAMES[p.emulator]}`;
     label.append(radio, name, kind, size);
-    label.addEventListener('dblclick', () => start());
+    label.addEventListener('dblclick', () => { if (!starting) start(); });
     radio.addEventListener('change', updateSystemPanel);
     li.append(label);
     return li;
@@ -254,7 +283,7 @@ if (!threadsAvailable) $('opt-threads').querySelector('option[value="mt"]').disa
 // Remember options between visits.
 const OPTION_IDS = ['opt-wine', 'opt-threads', 'opt-resolution', 'opt-bpp', 'opt-sound', 'opt-persistent', 'opt-cycles', 'opt-memory'];
 try {
-  const saved = JSON.parse(localStorage.getItem('runthemall-options') || '{}');
+  const saved = JSON.parse(storageGet('runthemall-options') || '{}');
   for (const id of OPTION_IDS) {
     const el = $(id);
     if (!(id in saved)) continue;
@@ -266,7 +295,7 @@ try {
 function readOptions() {
   const saved = {};
   for (const id of OPTION_IDS) saved[id] = $(id).type === 'checkbox' ? $(id).checked : $(id).value;
-  localStorage.setItem('runthemall-options', JSON.stringify(saved));
+  storageSet('runthemall-options', JSON.stringify(saved));
   return readCurrentOptions();
 }
 
@@ -388,7 +417,7 @@ function hideLoader() {
 /** @param {object} [overrides] options a demo needs, e.g. a Wine version (not saved as user setting) */
 async function start(overrides = {}) {
   const program = selectedProgram();
-  if (!workspace || !program) return;
+  if (!workspace || !program || emulator) return; // one emulator per page
   const opts = { ...readOptions(), ...overrides };
   if (program.kind === 'game') {
     opts.system = $('opt-system').value;
@@ -453,6 +482,10 @@ async function start(overrides = {}) {
     await emulator.start(workspace, program.path, opts);
   } catch (err) {
     console.error(err);
+    // Nothing runs: no "Leave site?" prompt, "Reset" in the footer works, and a restart that
+    // failed is not tried again when the page is reloaded.
+    emulator.running = false;
+    clearRestart();
     status(`Error: ${err.message || err}`);
     $('loader-detail').textContent = `Error: ${err.message || err}`;
     log(String(err?.stack || err), true);
@@ -460,7 +493,7 @@ async function start(overrides = {}) {
   }
 }
 
-$('btn-start').addEventListener('click', () => start());
+$('btn-start').addEventListener('click', () => { if (!starting) start(); });
 
 /**
  * Message box (modal dialog) with a title, text, an optional list of files and buttons.
@@ -603,11 +636,34 @@ function runningKind(program, opts) {
   return program.emulator;
 }
 
-/** Restarts the running program with other options: keeps the files for one reload, then reloads. */
-async function restartWith(options, { round = null } = {}) {
+/** A restart is being prepared (the page reloads right after): a second one is ignored. */
+let restarting = false;
+
+/** Keeps what savePlan stores for the next page load, then reloads (once, also on a double click). */
+async function reloadWith(savePlan) {
+  if (restarting) return;
+  restarting = true;
+  $('np-restart-btn').disabled = true;
+  try {
+    await savePlan();
+  } catch (err) {
+    restarting = false;
+    $('np-restart-btn').disabled = false;
+    showDialog('Restart failed', `The files could not be kept for the restart: ${err.message || err}`, [], true);
+    return;
+  }
+  if (emulator) emulator.running = false; // skip the beforeunload prompt
+  location.reload();
+}
+
+/**
+ * Restarts the running program with other options: keeps the files for one reload, then reloads.
+ * @param {object} options only the options the user changed (a demo remembers them as its own)
+ */
+function restartWith(options, { round = null } = {}) {
   const { program, opts } = runInfo;
   const { biosFiles, ...rest } = { ...opts, ...options };
-  try {
+  return reloadWith(async () => {
     if (currentDemo) {
       for (const [key, value] of Object.entries(options)) storeDemoOption(currentDemo, key, value);
       await saveRestart({ demoId: currentDemo.id, program: program.path, options: {}, round });
@@ -620,12 +676,7 @@ async function restartWith(options, { round = null } = {}) {
       await saveRestart({ program: program.path, system: opts.system, options: rest, name: workspace.name,
         files, dirHandle: workspace.dirHandle, bios });
     }
-  } catch (err) {
-    showDialog('Restart failed', `The files could not be kept for the restart: ${err.message || err}`, [], true);
-    return;
-  }
-  if (emulator) emulator.running = false; // skip the beforeunload prompt
-  location.reload();
+  });
 }
 
 $('btn-options').addEventListener('click', () => {
@@ -633,7 +684,10 @@ $('btn-options').addEventListener('click', () => {
   const { program, opts } = runInfo;
   const kind = runningKind(program, opts);
   const inputs = {};
-  const rows = (DEMO_OPTION_FIELDS[kind] ?? []).map(([key, label, sourceId]) => {
+  // A multiplayer demo started for the room gets its start parameters from the room (e.g.
+  // "-nodes 2"): they are not the demo's own and must not be remembered as such.
+  const fields = (DEMO_OPTION_FIELDS[kind] ?? []).filter(([key]) => !(currentDemo && demoPlayers && key === 'args'));
+  const rows = fields.map(([key, label, sourceId]) => {
     let input;
     if (sourceId) {
       input = $(sourceId).cloneNode(true);
@@ -650,6 +704,12 @@ $('btn-options').addEventListener('click', () => {
     inputs.persistent = keep;
     rows.push(el('label', { className: 'check' }, keep, ' Keep the virtual environment in the browser'));
   }
+  const valueOf = (key, input) => {
+    if (input.type === 'checkbox') return input.checked;
+    const value = input.value.trim();
+    return ['bpp', 'memory'].includes(key) ? Number(value) : value;
+  };
+  const before = Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, valueOf(key, input)]));
   const body = rows.length
     ? el('div', { className: 'demo-options run-options' }, ...rows)
     : el('p', { className: 'hint', textContent: 'This emulator has no settings here. Restart starts the game again from the beginning.' });
@@ -661,11 +721,9 @@ $('btn-options').addEventListener('click', () => {
       { label: 'Cancel' },
       ...(canSave ? [{ label: 'Save first …', run: () => $('btn-changes').click() }] : []),
       { label: 'Restart', primary: true, run: () => {
-        const chosen = Object.fromEntries(Object.entries(inputs).map(([key, input]) => {
-          if (input.type === 'checkbox') return [key, input.checked];
-          const value = input.value.trim();
-          return [key, ['bpp', 'memory'].includes(key) ? Number(value) : value];
-        }));
+        // Only what the user changed (a demo remembers it as its own option).
+        const chosen = Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, valueOf(key, input)])
+          .filter(([key, value]) => value !== before[key]));
         restartWith(chosen);
       } },
     ], body);
@@ -911,8 +969,9 @@ function showPadMapping() {
 }
 
 $('btn-restart').addEventListener('click', () => {
-  const quit = () => {
+  const quit = async () => {
     if (emulator) emulator.running = false; // skip the beforeunload prompt
+    await clearRestart(); // quitting while a restarted program loads: do not start it again
     location.reload();
   };
   const canSave = !$('btn-changes').hidden;
@@ -928,12 +987,32 @@ $('btn-restart').addEventListener('click', () => {
 // While a program runs, keys that games use must not scroll the page
 // (arrow keys, space, page up/down, home/end). The emulators still get them.
 const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Spacebar', 'PageUp', 'PageDown', 'Home', 'End']);
-window.addEventListener('keydown', (e) => {
-  if (!emulator?.running || $('run').hidden || !SCROLL_KEYS.has(e.key)) return;
+/**
+ * Keys for the page itself: everything inside a dialog, and Space/Enter on a button or link of
+ * the page that was reached with the keyboard (Tab, it shows a focus ring). They are not passed
+ * on to the emulators, which listen on the window and would swallow them (js-dos cancels them).
+ * A button that was only clicked with the mouse keeps no keys from the game.
+ */
+function pageKey(e) {
   const t = e.target;
-  if (t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-  e.preventDefault();
-}, { capture: true });
+  if (!(t instanceof Element)) return false;
+  if (t.closest('dialog')) return true;
+  return (e.key === ' ' || e.key === 'Enter') && !t.closest('#screen')
+    && t.matches('button:focus-visible, a[href]:focus-visible, summary:focus-visible');
+}
+for (const type of ['keydown', 'keyup']) {
+  window.addEventListener(type, (e) => {
+    if (!emulator?.running || $('run').hidden) return;
+    if (pageKey(e)) {
+      e.stopPropagation(); // the default action (pressing the button) still happens
+      return;
+    }
+    if (type !== 'keydown' || !SCROLL_KEYS.has(e.key)) return;
+    const t = e.target;
+    if (t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    e.preventDefault();
+  }, { capture: true });
+}
 
 window.addEventListener('beforeunload', (e) => {
   if (emulator?.running) e.preventDefault();
@@ -942,7 +1021,12 @@ window.addEventListener('beforeunload', (e) => {
 // ---------------------------------------------------------------------------
 // Demo launcher: free programs/games fetched at build time (see demos/demos.json)
 
-async function launchDemo(demo, button = el('button')) {
+/** Downloads and starts a demo, unless another program is prepared or runs. */
+function launchDemo(demo, button) {
+  return exclusively(() => loadDemo(demo, button));
+}
+
+async function loadDemo(demo, button = el('button')) {
   const label = button.textContent;
   button.disabled = true;
   try {
@@ -962,6 +1046,7 @@ async function launchDemo(demo, button = el('button')) {
     await openWorkspace(() => fromFileList([file]), { demo, system: demo.system, ...demoStart(demo) });
   } catch (err) {
     showError(`Could not load the demo: ${err.message || err}`);
+    clearRestart(); // a restart that failed is not tried again on the next page load
   } finally {
     button.disabled = false;
     button.textContent = label;
@@ -995,7 +1080,7 @@ const DEMO_OPTION_FIELDS = {
 };
 
 function savedDemoOptions() {
-  try { return JSON.parse(localStorage.getItem(DEMO_OPTIONS_KEY) || '{}'); } catch { return {}; }
+  try { return JSON.parse(storageGet(DEMO_OPTIONS_KEY) || '{}'); } catch { return {}; }
 }
 
 /** Options for starting a demo: general settings < what the demo needs < what the user chose for it. */
@@ -1029,7 +1114,7 @@ function demoStart(demo) {
 function storeDemoOption(demo, key, value) {
   const all = savedDemoOptions();
   all[demo.id] = { ...all[demo.id], [key]: value };
-  localStorage.setItem(DEMO_OPTIONS_KEY, JSON.stringify(all));
+  storageSet(DEMO_OPTIONS_KEY, JSON.stringify(all));
 }
 
 /** Builds the option form of a demo inside the popover. */
@@ -1056,7 +1141,7 @@ function demoOptionsForm(demo) {
   reset.addEventListener('click', () => {
     const all = savedDemoOptions();
     delete all[demo.id];
-    localStorage.setItem(DEMO_OPTIONS_KEY, JSON.stringify(all));
+    storageSet(DEMO_OPTIONS_KEY, JSON.stringify(all));
     showDemoDetail(demo, demoAnchor, true);
   });
   return el('div', { className: 'demo-options' }, ...rows,
@@ -1335,7 +1420,7 @@ $('btn-own-os').addEventListener('click', () => $('input-own-os').click());
 $('input-own-os').addEventListener('change', (e) => {
   const file = e.target.files[0];
   e.target.value = '';
-  if (file) openWorkspace(() => fromFileList([file]), { program: file.name, system: 'pc' });
+  if (file) exclusively(() => openWorkspace(() => fromFileList([file]), { program: file.name, system: 'pc' }));
 });
 
 const demoList = fetch('demos/demos.json')
@@ -1356,10 +1441,37 @@ const lobbyReady = initLobby($, {
     if (demo && !emulator) launchDemo(demo);
   },
   restartDemo: (r) => {
-    if (emulator) restartWith({}, { round: r }); // reload, then startRound
-    else startRound(r);
+    if (emulator && currentDemo?.id === r.demo) restartWith({}, { round: r }); // reload, then startRound
+    else if (!busy()) startRound(r);
+    else offerRound(r); // another program: only when the member wants to
   },
 });
+
+/**
+ * The host started a demo for the room while this page runs (or loads) another program: that
+ * program is not stopped without asking; a note in the room panel lets the member join the round.
+ * @param {{demo:string, round:string, players:number}} r
+ */
+async function offerRound(r) {
+  const demo = (await demoList).find((d) => d.id === r.demo);
+  if (!demo) return;
+  lobbyNote(`The host starts ${demo.title} for ${r.players} players.`, { label: 'Join', run: () => {
+    if (!emulator) {
+      lobbyNote('');
+      startRound(r);
+      return;
+    }
+    const canSave = !$('btn-changes').hidden;
+    showDialog(`Join ${demo.title}?`,
+      `The running program is stopped and ${demo.title} starts with the room.`
+        + (canSave ? ' Files the program changed are lost unless you save them first.' : ''),
+      [], false, [
+        { label: 'Cancel' },
+        ...(canSave ? [{ label: 'Save first …', run: () => $('btn-changes').click() }] : []),
+        { label: 'Join', primary: true, run: () => reloadWith(() => saveRestart({ demoId: demo.id, program: demo.start, options: {}, round: r })) },
+      ]);
+  } });
+}
 
 /**
  * Starts a multiplayer demo again for the whole room. Everybody reloads (or starts from the start
@@ -1370,15 +1482,32 @@ const lobbyReady = initLobby($, {
  */
 async function startRound(r) {
   const demo = (await demoList).find((d) => d.id === r.demo);
-  if (!demo) return;
-  const until = Date.now() + 45000;
-  lobbyNote(`${demo.title} starts again for ${r.players} players: waiting for the others …`);
-  const ready = () => (netplayClient.isHost ? netplayClient.members.length >= r.players : hostRound() === r.round);
-  while (Date.now() < until && !(netplayClient.connected && ready())) await new Promise((t) => setTimeout(t, 300));
-  if (!netplayClient.isHost) await new Promise((t) => setTimeout(t, 1500)); // the host's game first
-  lobbyNote('');
-  currentRound = r.round;
-  launchDemo(demo);
+  if (!demo) {
+    clearRestart();
+    return;
+  }
+  // Nothing else starts while the round waits for the room (also not the same round twice).
+  await exclusively(async () => {
+    const until = Date.now() + 45000;
+    lobbyNote(`${demo.title} starts again for ${r.players} players: waiting for the others …`);
+    const ready = () => netplayClient.connected
+      && (netplayClient.isHost ? netplayClient.members.length >= r.players : hostRound() === r.round);
+    while (Date.now() < until && !ready()) await new Promise((t) => setTimeout(t, 300));
+    if (!ready()) {
+      // The others did not come back in time: start only when the player wants to.
+      clearRestart();
+      lobbyNote(`${demo.title} did not start: the others did not come back in time.`, { label: 'Start now', run: () => {
+        lobbyNote('');
+        currentRound = r.round;
+        launchDemo(demo);
+      } });
+      return;
+    }
+    if (!netplayClient.isHost) await new Promise((t) => setTimeout(t, 1500)); // the host's game first
+    lobbyNote('');
+    currentRound = r.round;
+    await loadDemo(demo);
+  });
 }
 
 // Multiplayer demos count the players when they start (e.g. "IPXSETUP -nodes 2"). When the room
@@ -1394,6 +1523,7 @@ function updateRestartHint() {
 }
 netplayClient.addEventListener('members', updateRestartHint);
 $('np-restart-btn').addEventListener('click', () => {
+  if (restarting || !emulator || !currentDemo) return; // a double click sends one round only
   const r = { demo: currentDemo.id, round: Math.random().toString(36).slice(2, 10), players: netplayClient.members.length };
   announceRestart(r.demo, r.round, r.players);
   restartWith({}, { round: r });
@@ -1408,13 +1538,14 @@ takeRestart().then(async (plan) => {
     if (plan.round) { startRound(plan.round); return; }
     const demo = (await demoList).find((d) => d.id === plan.demoId);
     if (demo) launchDemo(demo);
+    else clearRestart();
     return;
   }
   const bios = (plan.bios ?? []).map((b) => new File([b.data], b.name));
   const autostart = { program: plan.program, system: plan.system, options: plan.options, bios, restart: true };
   let handle = plan.dirHandle;
   if (handle && (await handle.queryPermission?.({ mode: 'readwrite' })) !== 'granted') handle = null;
-  openWorkspace(async () => (handle ? fromDirectoryHandle(handle) : fromStoredFiles(plan.name, plan.files)), autostart);
+  exclusively(() => openWorkspace(async () => (handle ? fromDirectoryHandle(handle) : fromStoredFiles(plan.name, plan.files)), autostart));
 });
 
 // ---------------------------------------------------------------------------

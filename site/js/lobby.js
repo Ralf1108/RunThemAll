@@ -23,9 +23,23 @@ const LAST_ROOM_KEY = 'runthemall-netplay-last-room'; // localStorage: name and 
 /** The public relay (BlindSwitch) of RunThemAll. */
 export const PUBLIC_RELAY = 'wss://blindswitch.calmbush-df741883.swedencentral.azurecontainerapps.io';
 
+/**
+ * localStorage and sessionStorage can be blocked (privacy settings, some embedded views): then
+ * nothing is remembered, but the room still works. null as value removes the entry.
+ */
+function stored(area, key) {
+  try { return window[area].getItem(key); } catch { return null; }
+}
+function store(area, key, value) {
+  try {
+    if (value === null) window[area].removeItem(key);
+    else window[area].setItem(key, value);
+  } catch { /* not remembered */ }
+}
+
 /** Default relay: the one used last; on a local copy of the site the local relay, else the public one. */
 function defaultRelay() {
-  const saved = localStorage.getItem(RELAY_KEY);
+  const saved = stored('localStorage', RELAY_KEY);
   if (saved) return saved;
   return /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'ws://localhost:8090' : PUBLIC_RELAY;
 }
@@ -101,10 +115,19 @@ export function announceRestart(demo, round, players) {
   if (client.connected && client.isHost) client.sendMessage(0, { lobby: 'restart', demo, round, players });
 }
 
-/** A line in the room panel (e.g. "Waiting for the others …"); '' hides it. Opens the panel. */
-export function lobbyNote(text) {
+/**
+ * A line in the room panel (e.g. "Waiting for the others …"); '' hides it. Opens the panel.
+ * @param {string} text
+ * @param {{label:string, run:()=>void}} [action] a button after the text
+ */
+export function lobbyNote(text, action) {
   const note = document.getElementById('np-wait');
   note.textContent = text;
+  if (action) {
+    const button = Object.assign(document.createElement('button'), { type: 'button', className: 'wx-btn wx-small wx-primary', textContent: action.label });
+    button.addEventListener('click', () => action.run());
+    note.append(' ', button);
+  }
   note.hidden = !text;
   if (text && document.getElementById('multiplayer').hidden) document.getElementById('btn-multiplayer').click();
 }
@@ -187,7 +210,7 @@ export function initLobby($, appHooks) {
   const relay = $('np-relay');
   const name = $('np-name');
   relay.value = defaultRelay();
-  name.value = localStorage.getItem(NAME_KEY) ?? '';
+  name.value = stored('localStorage', NAME_KEY) ?? '';
   $('np-server').open = !relay.value;
 
   const open = (show) => {
@@ -222,29 +245,41 @@ export function initLobby($, appHooks) {
   // enters the room (below); the parameters leave the address bar at once, so a reload or
   // quitting the game does not start anything again.
   const invite = parseInvite(location.href);
-  /** Fills the form from an invitation, enters the room and starts the demo of the link. */
+  /**
+   * Fills the form from an invitation, enters the room and starts the demo of the link. The relay
+   * of the link is used for this room only (and for entering it again in this tab); the relay
+   * remembered for the form stays, so a link cannot change it unnoticed.
+   */
   const useInvite = (inv) => {
+    if (entering) return Promise.resolve();
     $('np-code').value = inv.room;
     $('np-password').value = inv.password;
-    if (inv.relay) relay.value = inv.relay;
     checkName();
     open(true);
+    const relayUrl = inv.relay.trim() || relay.value.trim();
+    relayNote(relayUrl !== defaultRelay() ? relayUrl : '');
     if (!inv.password) {
       error('This link has no password: enter the password of the room.');
       $('np-password').focus();
       return Promise.resolve();
     }
-    const relayUrl = relay.value.trim();
     return enter({ relayUrl, room: inv.room, password: inv.password, who: name.value.trim() }).then((ok) => {
-      if (!ok) return;
-      localStorage.setItem(RELAY_KEY, relayUrl);
-      if (inv.demo) hooks.startDemo(inv.demo);
+      if (ok && inv.demo) hooks.startDemo(inv.demo);
     });
+  };
+  /** Tells that an invitation uses another relay server than the own one ('' hides it). */
+  const relayNote = (url) => {
+    const note = $('np-relay-note');
+    const insecure = url && !/^wss:\/\//i.test(url) && location.protocol === 'https:';
+    note.textContent = !url ? ''
+      : `This invitation uses another relay server: ${url}. It is used for this room only, your own setting stays.`
+        + (insecure ? ' Its address does not start with wss:// (no TLS): this https page cannot reach it, ask for a link with a wss:// relay.' : '');
+    note.hidden = !url;
   };
   // An invitation link pasted into its field works like opening it.
   $('np-link').addEventListener('input', () => {
     const inv = parseInvite($('np-link').value);
-    if (!inv) return;
+    if (!inv || entering) return;
     $('np-link').value = '';
     useInvite(inv);
   });
@@ -318,13 +353,21 @@ export function initLobby($, appHooks) {
   });
   client.addEventListener('close', (e) => {
     activities.clear();
-    sessionStorage.removeItem(REJOIN_KEY);
+    store('sessionStorage', REJOIN_KEY, null);
     render();
     error(e.detail);
     open(true);
   });
 
+  /** One attempt to enter at a time: a second one would close the socket of the first. */
+  let entering = false;
+  /** While entering, the form cannot be changed or sent again. */
+  const lockForm = (locked) => {
+    for (const input of $('np-setup').querySelectorAll('input, button, select')) input.disabled = locked;
+  };
+
   async function enter({ relayUrl, room, password, who }) {
+    if (entering) return false;
     if (!password) {
       error('Enter the password of the room, or press New for a new room.');
       return false;
@@ -335,7 +378,8 @@ export function initLobby($, appHooks) {
       return false;
     }
     error('');
-    $('np-enter').disabled = true;
+    entering = true;
+    lockForm(true);
     let waking = 0;
     try {
       // End-to-end encryption (netcrypt.js): the relay gets a room ID made from name and
@@ -351,9 +395,10 @@ export function initLobby($, appHooks) {
       await client.open(relayUrl, { type: 'enter', room: roomId, name: 'Player' },
         { cipher, pairSalt, room: cleanRoomName(room), name: who || 'Player' });
       roomPassword = password;
-      sessionStorage.setItem(REJOIN_KEY, JSON.stringify({ relayUrl, room, password, who }));
+      store('sessionStorage', REJOIN_KEY, JSON.stringify({ relayUrl, room, password, who }));
       // The form shows this room again next time (this browser only; the password stays on this computer).
-      localStorage.setItem(LAST_ROOM_KEY, JSON.stringify({ room, password }));
+      store('localStorage', LAST_ROOM_KEY, JSON.stringify({ room, password }));
+      error('');
       render();
       return true;
     } catch (err) {
@@ -361,7 +406,8 @@ export function initLobby($, appHooks) {
       return false;
     } finally {
       clearTimeout(waking);
-      $('np-enter').disabled = false;
+      entering = false;
+      lockForm(false);
       $('np-enter').textContent = 'Enter room';
     }
   }
@@ -373,13 +419,16 @@ export function initLobby($, appHooks) {
       error('Enter a room name and a password, or press New for a new room.');
       return;
     }
+    if (entering) return;
     const relayUrl = relay.value.trim();
-    localStorage.setItem(RELAY_KEY, relayUrl);
-    localStorage.setItem(NAME_KEY, name.value.trim());
+    store('localStorage', RELAY_KEY, relayUrl);
+    store('localStorage', NAME_KEY, name.value.trim());
+    relayNote('');
     enter({ relayUrl, room, password: $('np-password').value, who: name.value.trim() });
   });
   $('np-leave').addEventListener('click', () => {
-    sessionStorage.removeItem(REJOIN_KEY);
+    store('sessionStorage', REJOIN_KEY, null);
+    relayNote('');
     activities.clear();
     client.close();
     render();
@@ -391,11 +440,11 @@ export function initLobby($, appHooks) {
   // quitting a program or a restart (the page reloads): enter the room of this tab again.
   if (invite) return useInvite(invite);
   let again = null;
-  try { again = JSON.parse(sessionStorage.getItem(REJOIN_KEY) ?? 'null'); } catch { /* nothing stored */ }
+  try { again = JSON.parse(stored('sessionStorage', REJOIN_KEY) ?? 'null'); } catch { /* nothing stored */ }
   if (!again?.password) {
     // The last room of this browser in the form, ready to enter again; the first time a new one.
     let last = null;
-    try { last = JSON.parse(localStorage.getItem(LAST_ROOM_KEY) ?? 'null'); } catch { /* nothing stored */ }
+    try { last = JSON.parse(stored('localStorage', LAST_ROOM_KEY) ?? 'null'); } catch { /* nothing stored */ }
     if (last?.room && last.password) {
       $('np-code').value = last.room;
       $('np-password').value = last.password;

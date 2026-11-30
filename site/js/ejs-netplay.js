@@ -25,6 +25,12 @@ const INPUTS = 24;
 
 /** Every CHECK frames the players compare a checksum of the game state (~5 s at 60 frames/s). */
 const CHECK = 300;
+/** Inputs are kept for at most this many frames ahead (others can only be a few frames ahead). */
+const MAX_AHEAD = 600;
+/** A guest that gets no part of the host's state for this long asks for it again (a part got lost). */
+const STATE_TIMEOUT = 8000;
+/** The host gives up waiting for a receiver of the state after this long without an answer. */
+const ACK_TIMEOUT = 10000;
 
 const T_INPUT = 1;
 const T_CHUNK = 2;
@@ -198,7 +204,7 @@ export class ConsoleNetplay extends EventTarget {
   }
 
   storeInputs(peer, frame, list) {
-    if (frame <= this.applied) return;
+    if (frame <= this.applied || frame > this.applied + MAX_AHEAD) return;
     if (!this.inputs.has(frame)) this.inputs.set(frame, new Map());
     this.inputs.get(frame).set(peer, list);
   }
@@ -212,12 +218,13 @@ export class ConsoleNetplay extends EventTarget {
       const list = [];
       for (let i = 0; i < n && 10 + 3 * i <= data.length; i++) list.push([v.getUint8(8 + 3 * i), v.getInt16(9 + 3 * i)]);
       if (this.players.includes(from)) this.storeInputs(from, v.getUint32(3), list);
-    } else if (data[0] === T_CHUNK && this.incoming && data.length >= 7) {
+    } else if (data[0] === T_CHUNK && this.incoming && from === this.client.host && data.length >= 7) {
       const index = v.getUint16(3);
       this.incoming.parts ??= new Array(v.getUint16(5)).fill(null);
       if (index >= this.incoming.parts.length || this.incoming.parts[index]) return;
       this.incoming.parts[index] = data.slice(7);
       this.incoming.got++;
+      this.watchIncoming();
       if (this.incoming.got % WINDOW === 0 || this.incoming.got === this.incoming.parts.length) {
         this.client.sendMessage(from, { ejs: 'got', epoch: this.epoch, n: this.incoming.got });
       }
@@ -273,6 +280,7 @@ export class ConsoleNetplay extends EventTarget {
     this.status(`Netplay: sending the game state to ${this.players.length - 1} player(s) …`);
     for (let i = 0; i < total; i++) {
       await this.waitForAcks(i - WINDOW * 2);
+      if (this.syncAgain) return; // players came or went: a new state follows at once
       const part = packed.subarray(i * CHUNK, (i + 1) * CHUNK);
       const buf = new Uint8Array(7 + part.length);
       const v = new DataView(buf.buffer);
@@ -285,11 +293,28 @@ export class ConsoleNetplay extends EventTarget {
     }
   }
 
-  /** Host: wait until every receiver has confirmed at least n chunks (or gave up). */
+  /**
+   * Host: wait until every receiver has confirmed at least n chunks. A receiver that left the
+   * room or does not answer for ACK_TIMEOUT is not waited for any longer (it asks for the state
+   * again when it is still there, see watchIncoming).
+   */
   async waitForAcks(n) {
-    for (let t = 0; t < 400 && [...this.acks.values()].some((got) => got < n); t++) {
+    const lagging = () => [...this.acks].filter(([, got]) => got < n).map(([peer]) => peer);
+    for (let t = 0; t < ACK_TIMEOUT / 50 && lagging().length && !this.syncAgain; t++) {
       await new Promise((r) => setTimeout(r, 50));
     }
+    for (const peer of lagging()) this.acks.delete(peer);
+  }
+
+  /** Guest: asks the host for its state again when no part of it came for STATE_TIMEOUT. */
+  watchIncoming() {
+    clearTimeout(this.incomingTimer);
+    this.incomingTimer = setTimeout(() => {
+      if (!this.incoming || !this.gm) return;
+      this.status('Netplay: the game state got stuck, asking the host again …');
+      this.client.sendMessage(this.client.host, { ejs: 'ready', game: this.game });
+      this.watchIncoming();
+    }, STATE_TIMEOUT);
   }
 
   /** A new round: inputs of older rounds are ignored from now on. */
@@ -361,10 +386,11 @@ export class ConsoleNetplay extends EventTarget {
       this.frozen = true;
       this.prepare(data.epoch, data.players); // the host's inputs may come before the state is loaded
       this.incoming = { epoch: data.epoch, parts: null, got: 0 };
+      this.watchIncoming();
       this.status('Netplay: receiving the game from the host …');
     } else if (data.ejs === 'host-started' && !this.isHost && this.frozen && !this.incoming && this.gm) {
       this.client.sendMessage(this.client.host, { ejs: 'ready', game: this.game });
-    } else if (data.ejs === 'wrong-game') {
+    } else if (data.ejs === 'wrong-game' && from === this.client.host) {
       this.frozen = false;
       this.status(`Netplay: the host plays a different game (${data.game?.name}). Start the same file to play together.`);
     }
@@ -374,6 +400,8 @@ export class ConsoleNetplay extends EventTarget {
     if (!this.gm) return;
     const members = new Set(this.client.members.map((m) => m.peer));
     if (this.isHost) {
+      // Who left gets no more parts of the state (and is not waited for).
+      for (const peer of [...(this.acks?.keys() ?? [])]) if (!members.has(peer)) this.acks.delete(peer);
       // A player left (or the host changed): continue with the others.
       if (this.players.some((p) => !members.has(p)) || this.players[0] !== this.client.peer) {
         if (!this.ready.has(this.client.peer)) this.ready.set(this.client.peer, this.game);
@@ -389,6 +417,7 @@ export class ConsoleNetplay extends EventTarget {
   }
 
   close() {
+    clearTimeout(this.incomingTimer);
     this.client.removeEventListener('packet', this.onPacket);
     this.client.removeEventListener('message', this.onMessage);
     this.client.removeEventListener('members', this.onMembers);

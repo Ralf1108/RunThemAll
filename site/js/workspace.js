@@ -3,7 +3,7 @@
 
 import { listZip, readZipEntry } from './zip.js';
 import { detectKind, emulatorFor } from './exe.js';
-import { HEAD_BYTES, detectSystems, extOf, isBiosFile, isPossibleGame } from './systems.js';
+import { HEAD_BYTES, detectSystems, extOf, guessSystems, isBiosFile, isPossibleGame } from './systems.js';
 
 /**
  * @typedef {{ path: string, size: number, load: () => Promise<Uint8Array>,
@@ -21,6 +21,17 @@ const fileRangeReader = (file) => async (offset, length) =>
 
 /** Creates a workspace file backed by a browser File object. */
 const fromFile = (path, file) => ({ path, size: file.size, load: fileLoader(file), read: fileRangeReader(file) });
+
+/**
+ * A file of an opened folder: read through its handle each time. A File from getFile() is a
+ * snapshot that cannot be read any more once the file was overwritten ("Apply to folder").
+ */
+const fromFileHandle = (path, handle, file) => ({
+  path,
+  size: file.size,
+  load: async () => fileLoader(await handle.getFile())(),
+  read: async (offset, length) => fileRangeReader(await handle.getFile())(offset, length),
+});
 
 function cleanPath(path) {
   return path
@@ -90,7 +101,7 @@ export async function fromDirectoryHandle(dirHandle) {
       if (child.kind === 'directory') {
         await walk(child, path + '/');
       } else {
-        files.push(fromFile(path, await child.getFile()));
+        files.push(fromFileHandle(path, child, await child.getFile()));
       }
     }
   }
@@ -163,7 +174,9 @@ async function findGames(ws) {
       const head = await rangeReader(f)(0, HEAD_BYTES);
       systems = detectSystems(f.path, f.size, head);
     } catch { /* unreadable: not a game */ }
-    return { ...f, kind: 'game', emulator: 'emulatorjs', systems };
+    // Only guessed from the extension (nothing known found in the file): listed after programs.
+    const guessed = systems.join() === guessSystems(f.path).join();
+    return { ...f, kind: 'game', emulator: 'emulatorjs', systems, guessed };
   }));
   return games.filter((g) => g.systems.length > 0);
 }
@@ -187,7 +200,9 @@ export async function findPrograms(ws) {
   for (const p of executables) p.emulator = emulatorFor(p.kind, kinds);
   const programs = [...executables, ...await findGames(ws)];
 
-  const rank = (p) => (p.kind === 'game' || /\.exe$/i.test(p.path) ? 0 : /\.com$/i.test(p.path) ? 1 : 2);
+  // Games recognised by their content rank like .exe files; games only guessed from an
+  // ambiguous extension (.bin, .iso, .zip …) come after the DOS/Windows programs.
+  const rank = (p) => (p.kind === 'game' ? (p.guessed ? 3 : 0) : /\.exe$/i.test(p.path) ? 0 : /\.com$/i.test(p.path) ? 1 : 2);
   return programs.sort((a, b) => {
     const ua = unlikely.test(a.path), ub = unlikely.test(b.path);
     if (ua !== ub) return ua ? 1 : -1;

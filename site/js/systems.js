@@ -231,6 +231,17 @@ export function detectSystems(path, size, head) {
   if (BY_EXT.has(ext)) return [BY_EXT.get(ext)];
 
   // 4. Generic CD images without identifier
+  return guessSystems(path);
+}
+
+/**
+ * Systems guessed from an ambiguous extension alone, without anything known in the file (step 4
+ * of detectSystems). Such a file may as well be data of a DOS game (e.g. ADLIB.BIN).
+ * @param {string} path
+ * @returns {string[]}
+ */
+export function guessSystems(path) {
+  const ext = extOf(path);
   if (ext === 'iso') return ['psx', 'segaCD', 'segaSaturn', 'pce', '3do', 'pcfx', 'pc'];
   if (ext === 'cue' || ext === 'chd') return ['psx', 'segaCD', 'segaSaturn', 'pce', '3do', 'pcfx'];
   if (ext === 'bin') return ['segaMD', 'atari2600', 'psx'];
