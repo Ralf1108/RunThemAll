@@ -26,6 +26,9 @@ const B = await enter(room.toUpperCase(), 'pw1', 'Bob');
 // Record what reaches B (as a malicious relay could) to send it again later.
 const recorded = [];
 { const orig = B.c.ws.onmessage; B.c.ws.onmessage = (e) => { recorded.push(e.data); orig(e); }; }
+// The same for A: later the relay pretends B left and came back, and plays B's traffic again.
+const recordedA = [];
+{ const orig = A.c.ws.onmessage; A.c.ws.onmessage = (e) => { recordedA.push(e.data); orig(e); }; }
 console.log('keys derived in', A.ms, 'ms; room ID', A.s.roomId);
 ok(A.s.roomId === B.s.roomId && /^[0-9a-f]{32}$/.test(A.s.roomId), 'same room ID for any case, hex');
 ok(A.c.room === cleanRoomName(room), 'client shows the real room name');
@@ -119,6 +122,19 @@ D.c.addEventListener('packet', (e) => got2.push(e.detail.data[0]));
 C.c.sendPacket(0, new Uint8Array([7]));
 await sleep(300);
 ok(got2.join() === '7', 'packets arrive with the new key');
+// A key message that got lost (the relay drops data over its limits): D asks for it again.
+{
+  const sD = D.c.senders.get(C.c.peer);
+  sD.cipher = null;
+  sD.ready = false;
+  const got3 = [];
+  D.c.addEventListener('packet', () => got3.push(1));
+  for (let i = 0; i < 3; i++) C.c.sendPacket(D.c.peer, new Uint8Array([9]));
+  await sleep(800);
+  for (let i = 0; i < 5; i++) C.c.sendPacket(D.c.peer, new Uint8Array([9]));
+  await sleep(600);
+  ok(D.c.senders.get(C.c.peer)?.ready && got3.length >= 5, `a lost key message is asked for again (${got3.length} packets after it)`);
+}
 {
   const { context, counterNonce, CONTROL } = await import(root + 'netcrypt.js');
   const pk = new Uint8Array(sniffed.at(-1));
@@ -171,6 +187,53 @@ ok(n === 2 && eb.inbox.length === 2, `replayed Ethernet frame dropped (${eb.inbo
   la2.close();
 }
 la.close(); lb.close();
+
+// A relay that knows the password invents a member that is not in the room: no key for it.
+{
+  const { sessionKeys, toBase64, context } = await import(root + 'netcrypt.js');
+  const ghost = 424242;
+  const G = await sessionKeys();
+  const gSession = crypto.getRandomValues(new Uint8Array(8));
+  const handshake = async (data, seq) => {
+    const body = new TextEncoder().encode(JSON.stringify(data));
+    const plain = new Uint8Array(20 + body.length);
+    const view = new DataView(plain.buffer);
+    plain.set(gSession, 4);
+    view.setBigUint64(12, BigInt(seq));
+    plain.set(body, 20);
+    return JSON.stringify({ type: 'msg', from: ghost, data: `R${toBase64(await A.s.cipher.seal(plain, context('h', ghost)))}` });
+  };
+  const sent = [];
+  const send = A.c.ws.send.bind(A.c.ws);
+  A.c.ws.send = (d) => { sent.push(d); send(d); };
+  const hello = { netplay: 'hello', name: 'Ghost', pub: toBase64(G.pub), know: [A.c.sessionHex] };
+  A.c.ws.onmessage({ data: await handshake(hello, 1) });
+  await sleep(500);
+  ok(!A.c.senders.has(ghost) && !sent.some((d) => typeof d === 'string' && d.includes(`"to":${ghost}`)),
+    'a hello from somebody who is not a member: no sending key for it');
+  // Listed as a member (visible in the room), it gets the key, but then it is part of the safety
+  // code too: A no longer shows the code B shows.
+  const codeBefore = A.c.safetyCode;
+  A.c.ws.onmessage({ data: JSON.stringify({ type: 'members', host: A.c.host, members: [...A.c.relayMembers, { peer: ghost, name: 'Player', num: 9 }] }) });
+  A.c.ws.onmessage({ data: await handshake(hello, 2) });
+  await sleep(1500);
+  ok(sent.some((d) => typeof d === 'string' && d.includes(`"to":${ghost}`)) && A.c.safetyCode !== codeBefore && A.c.safetyCode !== B.c.safetyCode,
+    `a member that holds the key is part of the safety code (A "${A.c.safetyCode}", B "${B.c.safetyCode}")`);
+  A.c.ws.send = send;
+}
+
+// The relay says B left, lists it again and plays B's recorded hello, key and packets back to A.
+{
+  const fromB = [];
+  A.c.addEventListener('packet', (e) => { if (e.detail.from === B.c.peer) fromB.push(1); });
+  const members = A.c.relayMembers.filter((m) => m.peer !== 424242);
+  A.c.ws.onmessage({ data: JSON.stringify({ type: 'members', host: A.c.host, members: members.filter((m) => m.peer !== B.c.peer) }) });
+  A.c.ws.onmessage({ data: JSON.stringify({ type: 'members', host: A.c.host, members }) });
+  const rep0 = A.c.replayed;
+  for (const d of recordedA.slice()) if (typeof d !== 'string' || d.includes('"msg"')) A.c.ws.onmessage({ data: d });
+  await sleep(800);
+  ok(fromB.length === 0 && !A.c.senders.get(B.c.peer)?.ready, `a member that "left" cannot be played back (${A.c.replayed - rep0} recognised)`);
+}
 for (const x of [A, B, C, D]) x.c.close();
 await sleep(500);
 

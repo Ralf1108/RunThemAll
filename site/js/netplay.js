@@ -237,7 +237,14 @@ export class NetplayClient extends EventTarget {
           this.host = msg.host;
           if (this.cipher) {
             const now = new Set(this.relayMembers.map((m) => m.peer));
-            for (const peer of this.senders.keys()) if (!now.has(peer)) this.senders.delete(peer);
+            // A session that left never counts again on this connection: the relay cannot list
+            // it as a member once more and play its recorded hello, key and data back to us.
+            for (const [peer, s] of this.senders) {
+              if (now.has(peer)) continue;
+              this.gone.add(s.session);
+              this.senders.delete(peer);
+            }
+            for (const [peer, s] of this.senders) this.offerKey(peer, s);
             // Somebody left: a new sending key, so that who left cannot read on (rekey).
             if ([...before].some((peer) => !now.has(peer))) this.rekey(ws);
             // Somebody new: introduce ourselves (name, session, public key, see sendHello).
@@ -327,8 +334,10 @@ export class NetplayClient extends EventTarget {
 
   updateSafetyCode() {
     this.sasNext(async (ws) => {
+      // Everybody we gave our sending key to (and whose data we take) is in the round: nobody
+      // can hold our key without being part of the code the players compare.
       const keys = [{ session: this.sessionHex, pub: this.keys.pub }];
-      for (const s of this.senders.values()) if (s.ready) keys.push({ session: s.session, pub: s.pub });
+      for (const s of this.senders.values()) if (s.keyed || s.ready) keys.push({ session: s.session, pub: s.pub });
       if (keys.length < 2) {
         this.sas = null;
         clearTimeout(this.sasTimer);
@@ -445,9 +454,41 @@ export class NetplayClient extends EventTarget {
   // everybody sends a new sending key the same way (rekey); {netplay:'key?'} asks for it again
   // when data of a sender does not open any more (its key message got lost).
 
-  sendHello() {
+  sendHello(to = 0) {
     const know = [...this.senders.values()].map((s) => s.session);
-    this.sendHandshake(0, { netplay: 'hello', name: this.name, pub: toBase64(this.keys.pub), know });
+    this.sendHandshake(to, { netplay: 'hello', name: this.name, pub: toBase64(this.keys.pub), know });
+  }
+
+  /**
+   * Our sending key goes only to a member the relay lists in the room whose hello knows our
+   * session (live): never to a session that only sent a hello. Otherwise a relay that knows the
+   * password could invent a member that never shows up, collect our key and read along while the
+   * players see the same safety code.
+   */
+  offerKey(peer, s) {
+    if (s.keyed || !s.live || !s.pair || !this.relayMembers.some((m) => m.peer === peer)) return;
+    s.keyed = true;
+    this.sendKey(peer, s);
+    this.updateSafetyCode();
+  }
+
+  /** True at most every 3 s per peer and kind: repairs of lost handshake messages are rare. */
+  allowRepair(peer, what) {
+    const key = `${peer} ${what}`;
+    if (Date.now() - (this.askedAt.get(key) ?? 0) < 3000) return false;
+    if (this.askedAt.size > 256) this.askedAt.clear();
+    this.askedAt.set(key, Date.now());
+    return true;
+  }
+
+  /** Asks a member to send something again that got lost ("hello?" or "key?"). */
+  askAgain(peer, what) {
+    if (this.allowRepair(peer, what)) this.sendHandshake(peer, { netplay: what });
+  }
+
+  /** Our hello to one member that does not know our session (its hello or ours got lost). */
+  helloAgain(peer) {
+    if (this.allowRepair(peer, 'hello')) this.sendHello(peer);
   }
 
   /** Sends what `sealed` resolves to, in the order of the calls (sealing itself runs in parallel). */
@@ -490,7 +531,7 @@ export class NetplayClient extends EventTarget {
     this.rekeying = this.rekeying.then(async () => {
       if (this.ws !== ws) return;
       const fresh = await sendingKey();
-      const targets = [...this.senders].filter(([, s]) => s.pair);
+      const targets = [...this.senders].filter(([, s]) => s.keyed);
       const boxes = await Promise.all(targets.map(([, s]) => s.pair.seal(fresh.sendRaw, context('k', fromHex(this.sessionHex), fromHex(s.session)))));
       if (this.ws !== ws) return;
       Object.assign(this.keys, fresh);
@@ -498,7 +539,7 @@ export class NetplayClient extends EventTarget {
         if (this.senders.get(peer) === s) this.sendHandshake(peer, { netplay: 'key', box: toBase64(boxes[i]) });
       });
       // Members that came while we sealed: sendKey notices the new key by itself, or already sent the old one.
-      for (const [peer, s] of this.senders) if (s.pair && !targets.some(([, t]) => t === s)) this.sendKey(peer, s);
+      for (const [peer, s] of this.senders) if (s.keyed && !targets.some(([, t]) => t === s)) this.sendKey(peer, s);
     }).catch(() => {});
   }
 
@@ -519,7 +560,17 @@ export class NetplayClient extends EventTarget {
 
   async openFromSender(from, kind, sealed, deliver) {
     const s = this.senders.get(from);
-    if (!s?.ready) { this.replayed++; return; }
+    if (!s?.ready) {
+      this.replayed++;
+      // Data from a member we cannot read: its hello or its key message got lost (the relay drops
+      // data over its limits). Ask for what is missing instead of dropping its data for ever.
+      if (this.relayMembers.some((m) => m.peer === from)) {
+        if (!s) this.askAgain(from, 'hello?');
+        else if (!s.live) this.helloAgain(from);
+        else if (!s.cipher) this.askAgain(from, 'key?');
+      }
+      return;
+    }
     if (sealed.length < SEQ_HEAD + 16) return;
     const head = sealed.subarray(0, SEQ_HEAD);
     const number = new DataView(sealed.buffer, sealed.byteOffset).getBigUint64(0);
@@ -529,10 +580,7 @@ export class NetplayClient extends EventTarget {
     } catch {
       this.rejected++;
       // Many in a row: we probably missed a new sending key. Ask for it, not more often than every 3 s.
-      if (++s.fails >= 8 && Date.now() - s.asked > 3000) {
-        s.asked = Date.now();
-        this.sendHandshake(from, { netplay: 'key?' });
-      }
+      if (++s.fails >= 8) this.askAgain(from, 'key?');
       return;
     }
     s.fails = 0;
@@ -548,16 +596,23 @@ export class NetplayClient extends EventTarget {
     else if (data?.netplay === 'key') await this.receiveKey(from, u.session, u.seq, data);
     else if (data?.netplay === 'commit') this.receiveCommit(u.session, data);
     else if (data?.netplay === 'reveal') this.receiveReveal(u.session, data);
-    else if (data?.netplay === 'key?') {
+    else if (data?.netplay === 'key?' || data?.netplay === 'hello?') {
       const s = this.senders.get(from);
-      if (!s?.pair || s.session !== u.session || u.seq <= s.seq || Date.now() - s.keySent < 2000) return;
+      if (!s || s.session !== u.session || u.seq <= s.seq || Date.now() - s.answered < 2000) {
+        // Somebody we have no hello of asks: it does not know us either. Our hello, once in a while.
+        if (!s && data.netplay === 'hello?' && this.relayMembers.some((m) => m.peer === from)) this.helloAgain(from);
+        return;
+      }
       s.seq = u.seq;
-      s.keySent = Date.now();
-      await this.sendKey(from, s);
+      s.answered = Date.now();
+      if (data.netplay === 'hello?' || !s.live) this.sendHello(from); // it does not know our session (yet)
+      else if (s.keyed) await this.sendKey(from, s);
     }
   }
 
   async receiveHello(from, session, seq, data) {
+    // Only members the relay lists, and never a session that already left this room.
+    if (this.gone.has(session) || !this.relayMembers.some((m) => m.peer === from)) { this.replayed++; return; }
     let s = this.senders.get(from);
     if (s?.live && s.session !== session) { this.replayed++; return; } // an old hello of a live member
     const isNew = !s || s.session !== session;
@@ -566,19 +621,19 @@ export class NetplayClient extends EventTarget {
       try { pub = fromBase64(String(data.pub ?? '')); } catch { return; }
       if (pub.length !== 65) return;
       s = { session, seq: 0n, eseq: 0n, live: false, name: '', pub, pair: null, cipher: null, ready: false,
-        previous: null, previousUntil: 0, fails: 0, asked: 0, keySent: 0 };
+        keyed: false, previous: null, previousUntil: 0, fails: 0, answered: 0 };
       try {
         s.pair = await pairCipher(this.keys.ecdh.privateKey, pub, this.pairSalt, this.sessionHex, session);
       } catch { return; } // not a valid public key
+      // It may have left while the key was derived.
+      if (this.gone.has(session) || !this.relayMembers.some((m) => m.peer === from)) return;
     } else if (seq <= s.seq) { this.replayed++; return; }
     s.seq = seq;
     s.name = String(data.name ?? '').trim().slice(0, 32) || 'Player';
     s.live = Array.isArray(data.know) && data.know.includes(this.sessionHex);
     this.senders.set(from, s);
-    if (isNew) {
-      this.sendHello(); // tell the new session that we know it
-      await this.sendKey(from, s);
-    }
+    if (isNew) this.sendHello(); // tell the new session that we know it
+    this.offerKey(from, s); // once its hello knows our session
     this.checkReady(s);
   }
 
@@ -596,7 +651,7 @@ export class NetplayClient extends EventTarget {
   }
 
   checkReady(s) {
-    const ready = s.live && Boolean(s.cipher);
+    const ready = s.live && Boolean(s.cipher) && [...this.senders.values()].includes(s);
     s.ready = ready;
     // Names update; a member that became ready gets the lobby status again (members event).
     this.updateMembers();
@@ -631,6 +686,8 @@ export class NetplayClient extends EventTarget {
     this.sasPending = new Map();
     clearTimeout(this.sasTimer);
     this.bye = '';
+    this.gone = new Set(); // sessions that left the room on this connection (see members)
+    this.askedAt = new Map(); // "peer what" -> when we last asked for it again (askAgain)
   }
 
   close() {

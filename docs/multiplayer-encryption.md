@@ -52,10 +52,15 @@ random **sending key** and a random **session** (8 bytes). The handshake, sealed
 2. With the other's public key both sides compute the same **pair key**: ECDH, then HKDF with the
    pair salt (so it also needs the room secret) and both sessions.
 3. **Key** `{netplay: 'key', box}` to that player: the own sending key, sealed with the pair key.
+   Only to a player the relay lists in the room **and** whose hello lists our own session: never
+   to a session that merely sent a hello. (Until 30 Nov 2026 every hello got a key, so a relay that
+   knew the password could invent an invisible member, collect all keys and read along while the
+   players still saw the same safety code.)
 
 A sender is *ready* for a receiver once its hello lists the receiver's own session (that session
-is new and random, so a recording of an older session cannot contain it) and its sending key is
-there. Only then its data counts. All packets, messages and frames are sealed with the sender's
+is new and random, so a recording of an older session cannot contain it), it is listed in the
+room and its sending key is there. Only then its data counts. A session that left the room never
+counts again on this connection, even when the relay lists it once more. All packets, messages and frames are sealed with the sender's
 sending key; a broadcast is sealed once for everybody.
 
 **Forward secrecy:** the sending keys only ever travel under ECDH pair keys, whose private halves
@@ -65,8 +70,10 @@ later.
 **When a member leaves**, everybody who stays makes a new sending key and sends it to the others
 (key messages as above, before anything sealed with it; the connection is not interrupted). Who
 left knew the old sending keys of all others; together with the relay it could have read on.
-`{netplay: 'key?'}` asks a sender for its key again when its data does not open any more (a key
-message that got lost).
+`{netplay: 'key?'}` asks a sender for its key again when its data does not open, and
+`{netplay: 'hello?'}` for its hello when its data comes before any hello: the relay drops data
+over its limits, and a lost handshake message would otherwise cut a member off for good. Such
+requests go out at most every 3 seconds per member.
 
 ### Safety code
 
@@ -83,7 +90,8 @@ milliseconds. So the code is now made in a **round of commit and reveal**, like 
 of ZRTP:
 
 1. The members of the round are an **epoch**: the hash of all sessions and public keys a player
-   exchanges data with.
+   exchanges data with, i.e. everybody it gave its sending key to or takes data from. Nobody can
+   hold a player's key without being part of the code.
 2. Every player picks a random number and sends everybody its hash:
    `{netplay: 'commit', epoch, round, c}`. The first commit of a session counts, it cannot be
    replaced.
