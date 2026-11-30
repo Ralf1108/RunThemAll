@@ -69,7 +69,7 @@ Where they come from: [demos/README.md](demos/README.md)
   and password (the page suggests random ones; a wrong password is another, empty room). Then
   start the same game; the multiplayer demos connect by themselves. Several players on one
   computer: one browser window each, not tabs. Needs a relay server ([BlindSwitch](https://github.com/Ralf1108/Blindswitch)).
-- **Invite a friend**: in a room, *Invite* next to the game (or *Share link* in the room) copies a
+- **Invite a friend**: in a room, *Share link* copies a
   link. Whoever opens it enters the room by itself and starts the same demo. The link contains the
   room password (after the `#`, which browsers never send to a server), so only send it to friends.
   A friend can also paste the link into the room panel (*Got an invitation link?*).

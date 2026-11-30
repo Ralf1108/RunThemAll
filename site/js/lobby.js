@@ -18,6 +18,7 @@ import { wineAddress } from './wine-net.js';
 const RELAY_KEY = 'runthemall-netplay-relay';
 const NAME_KEY = 'runthemall-netplay-name';
 const REJOIN_KEY = 'runthemall-netplay-room'; // sessionStorage: the room of this tab
+const LAST_ROOM_KEY = 'runthemall-netplay-last-room'; // localStorage: name and password of the last room, for the form
 
 /** The public relay (BlindSwitch) of RunThemAll. */
 export const PUBLIC_RELAY = 'wss://blindswitch.calmbush-df741883.swedencentral.azurecontainerapps.io';
@@ -342,6 +343,8 @@ export function initLobby($, appHooks) {
         { cipher, pairSalt, room: cleanRoomName(room), name: who || 'Player' });
       roomPassword = password;
       sessionStorage.setItem(REJOIN_KEY, JSON.stringify({ relayUrl, room, password, who }));
+      // The form shows this room again next time (this browser only; the password stays on this computer).
+      localStorage.setItem(LAST_ROOM_KEY, JSON.stringify({ room, password }));
       render();
       return true;
     } catch (err) {
@@ -380,7 +383,14 @@ export function initLobby($, appHooks) {
   let again = null;
   try { again = JSON.parse(sessionStorage.getItem(REJOIN_KEY) ?? 'null'); } catch { /* nothing stored */ }
   if (!again?.password) {
-    newRoom(); // the first time: a room that is ready to enter
+    // The last room of this browser in the form, ready to enter again; the first time a new one.
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem(LAST_ROOM_KEY) ?? 'null'); } catch { /* nothing stored */ }
+    if (last?.room && last.password) {
+      $('np-code').value = last.room;
+      $('np-password').value = last.password;
+      checkName();
+    } else newRoom();
     return Promise.resolve();
   }
   $('np-code').value = again.room;

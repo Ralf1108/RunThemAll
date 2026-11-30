@@ -3,7 +3,7 @@ import { fromDataTransfer, fromDirectoryHandle, fromFileList, fromStoredFiles, f
 import { clearRestart, saveRestart, takeRestart } from './restart.js';
 import { KEY_BY_ID, VIRTUAL_KEYS } from './keys.js';
 import { createGamepad, loadMapping, PAD_BUTTONS, saveMapping } from './gamepad.js';
-import { announceRestart, client as netplayClient, hostRound, initLobby, lobbyNote, netplayForConsole, netplayForDos, netplayForPc, netplayForWindows, netplayStatus, setActivity, shareInvite } from './lobby.js';
+import { announceRestart, client as netplayClient, hostRound, initLobby, lobbyNote, netplayForConsole, netplayForDos, netplayForPc, netplayForWindows, netplayStatus, setActivity } from './lobby.js';
 import { fetchWithProgress } from './runner.js';
 import { WindowsRunner, canUseThreads, clearPersistentStorage } from './emulator.js';
 import { DosRunner } from './dos.js';
@@ -434,7 +434,6 @@ async function start(overrides = {}) {
   else if (emulator instanceof WindowsRunner) emulator.netplay = netplayForWindows();
   $('run-netplay').hidden = !emulator.netplay;
   $('run-netplay').textContent = netplayStatus();
-  $('btn-invite').hidden = !emulator.netplay;
   updateRestartHint();
   if (emulator.netplay) {
     log(`Netplay: ${netplayStatus()}`, false);
@@ -1399,7 +1398,6 @@ $('np-restart-btn').addEventListener('click', () => {
   announceRestart(r.demo, r.round, r.players);
   restartWith({}, { round: r });
 });
-$('btn-invite').addEventListener('click', () => shareInvite($('btn-invite')));
 
 // After "Options → Restart": start the same program again with the new settings. A demo in a
 // multiplayer room waits until the page is back in the room.

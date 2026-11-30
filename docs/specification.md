@@ -122,8 +122,9 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      a program and when members change, so the list shows who is on the network in an emulator
      (e.g. "SkiFree · IP 192.168.78.2"). The button turns green and shows room and number of members.
      Quitting a program reloads the page; the tab enters the room again by itself (sessionStorage).
-     **Invitation link** (*Share link* in the room, *Invite* next to the room badge while a program
-     runs; Web Share API on touch devices, else clipboard): `?room=NAME&relay=URL[&demo=ID]#pw=PASSWORD`
+     A new tab or a later visit shows name and password of the last room in the form, ready to
+     enter (localStorage of this browser).
+     **Invitation link** (*Share link* in the room; Web Share API on touch devices, else clipboard): `?room=NAME&relay=URL[&demo=ID]#pw=PASSWORD`
      (`js/lobby.js` `inviteLink`). The demo is the one running; the password sits in the fragment,
      which browsers never send to a server. Opening the link is the click that enters the room: the
      page removes the parameters from the address bar (no repeat after a reload), enters the room
