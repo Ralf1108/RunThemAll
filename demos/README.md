@@ -224,10 +224,11 @@ Open questions:
 | `title`, `platform`, `emulator`, `description` | shown on the start page (one tile per `platform`, in file order) |
 | `author`, `homepage`, `license` | credits shown in the demo info |
 | `url` | download from the original release |
+| `sha256` | SHA-256 of the file at `url` (also in each `add` entry); the fetch script stops if it differs |
 | `local` | instead of `url`: a file under `demos/local/` (see [local/README.md](local/README.md)) |
 | `entry` | optional: file inside a ZIP to take |
 | `strip` | optional: folder at the start of the paths in the ZIP to remove |
-| `add` | optional: more files from other downloads to put into the ZIP (`url`, `entry`, `path`) |
+| `add` | optional: more files from other downloads to put into the ZIP (`url`, `sha256`, `entry`, `path`) |
 | `wine` | optional: Wine version the demo needs (`wine6` or `wine11`) |
 | `args` | optional: command line arguments for the DOS program, e.g. the sound card |
 | `netplay` | optional, DOS: in a multiplayer room with 2+ players start `start` with `args` instead, after the DOS commands in `prelude`; `{players}` becomes the number of players |

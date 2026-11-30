@@ -4,7 +4,7 @@
 
 ## Run it locally
 
-You need [Node.js](https://nodejs.org) 22 or newer. Nothing else.
+You need [Node.js](https://nodejs.org) 22.15 or newer (the fetch script uses zstd from Node). Nothing else.
 
 ```sh
 npm run fetch   # downloads the emulators into site/ (once, ~500 MB, takes ~10 minutes)
@@ -15,6 +15,7 @@ npm run serve   # http://localhost:8080
 |---|---|
 | `npm start` | `fetch` and `serve` in one go |
 | `npm run fetch:force` | downloads everything again, also what is already there |
+| `node scripts/fetch-runtimes.mjs --require-build` | stops with an error if the own Boxedwine build is missing, instead of using the release's emulator without netplay (the Pages workflow does this) |
 | `npm run serve:no-coi` | server without the COOP/COEP headers, like GitHub Pages |
 | `npm run test:netplay` | multiplayer encryption and man-in-the-middle tests; needs a relay on `ws://localhost:8090` (BlindSwitch: `go run . -config config.dev.json` in its checkout, see below; or `RELAY=…`) |
 
@@ -35,9 +36,14 @@ Or on any system: `npm run update` / `npm run update:apply`.
 
 | Emulator | Where the newest version comes from | Also updated |
 |---|---|---|
-| Boxedwine | newest GitHub release of danoon2/Boxedwine with a web build (`…Web.zip`) | release file name, download link of the SkiFree demo |
+| Boxedwine | newest GitHub release of danoon2/Boxedwine with a web build (`…Web.zip`); it gives the Wine 6 file system and the fallback emulator | release file name, download link of the SkiFree demo |
 | js-dos | npm package `js-dos` (`latest`) | the `emulators` version it was built with, and its DOSBox commit (for the source download) |
 | v86 | npm package `v86` (`latest`) | git commit of the package (for BIOS and source) and its SeaBIOS version |
+
+With `-Apply` / `--apply` the SHA-256 values of the new downloads (`BOXEDWINE_SHA256`,
+`JSDOS_SHA256`, `V86_SHA256`, ...) are written as well. The check does **not** cover the
+Boxedwine emulator that is really used (`BOXEDWINE_COMMIT` in `scripts/build-boxedwine.mjs`) and
+the Wine 11 file system (`WINE11_FS`): both are updated by hand (point 5 below).
 
 After an update:
 
@@ -55,7 +61,18 @@ After an update:
    system from boxedwine.org (`WINE11_FS` in `scripts/fetch-runtimes.mjs`: URL, version and SHA-256,
    see Boxedwine's `tools/buildWine/webgl_filesystems.json` at the built commit). To update: set
    `BOXEDWINE_COMMIT` (and `EMSCRIPTEN_VERSION`, if Boxedwine's makefile asks for another one) in
-   `scripts/build-boxedwine.mjs`, raise `BUILD_NUMBER`, build, test and run the workflow *Build Boxedwine*.
+   `scripts/build-boxedwine.mjs`, raise `BUILD_NUMBER`, empty `BUILD_SHA256`, build, test and run the
+   workflow *Build Boxedwine*; then set `BUILD_SHA256` to the SHA-256 it prints.
+
+### Checked downloads
+
+Every download with a fixed version is checked against its SHA-256: the constants `…_SHA256` in
+`scripts/fetch-runtimes.mjs`, `BUILD_SHA256` in `scripts/build-boxedwine.mjs` and `sha256` next to
+every `url` in `demos/demos.json`. A new or changed download needs the new value
+(`sha256sum file`, or `Get-FileHash file` in PowerShell); without it the script stops. EmulatorJS
+follows npm's `latest` tag and cannot be pinned; its packages are only checked against the integrity
+value of the npm registry. The cache in `vendor/` names each file after its URL (a short hash of the
+URL comes first), so a demo whose URL changes is downloaded again even if the file name stays the same.
 
 ### Own Boxedwine build
 
@@ -74,9 +91,11 @@ The result is `vendor/boxedwine-build/boxedwine-<commit>-runthemall.<n>-web.zip`
 *Build Boxedwine* (`.github/workflows/boxedwine.yml`) builds the same and publishes it as release
 `boxedwine-<commit>-runthemall.<n>` of this repository. The Pages workflow calls it before every
 deployment; it only builds when that release does not exist yet (after `BOXEDWINE_COMMIT` or
-`BUILD_NUMBER` changed). By hand it can build again (*rebuild*).
+`BUILD_NUMBER` changed). A published release is never replaced: to build the same commit again,
+raise `BUILD_NUMBER`. The workflow builds with a read-only token and publishes in a separate job.
 `scripts/fetch-runtimes.mjs` takes the emulator files from the local build or that release; if
 neither exists it warns and uses the emulator of the Boxedwine release (then without netplay).
+With `--require-build` (used by the Pages workflow) it stops with an error instead.
 
 Boxedwine's own page (`boxedwine-shell.js`) is not used: `js/emulator.js` sets up `Module` itself,
 including the two functions that show finished frames on a second canvas
@@ -89,12 +108,16 @@ set a token first: `$env:GITHUB_TOKEN = '...'` (no permissions needed).
 
 1. Push the repository to GitHub.
 2. *Settings → Pages → Build and deployment*: choose **GitHub Actions**.
-3. On every push to `main`, `.github/workflows/pages.yml` downloads the emulators from their
-   official releases and publishes `site/`.
+3. On every push to `main`, `.github/workflows/pages.yml` publishes `site/`. Before that it
+   downloads Boxedwine from this repository's own build release (see *Own Boxedwine build*; built
+   first if it is missing) with the file systems from Boxedwine's release, js-dos, EmulatorJS and
+   v86 from their official releases, and the demos from `demos/demos.json`.
 
 No third-party binaries are stored in the repository; they are downloaded when the site is built.
 
-The workflow has two jobs: `build` downloads the emulators and uploads the site, `deploy` publishes it.
+The workflow has three jobs: `boxedwine` builds Boxedwine if its release is missing, `build`
+downloads the emulators and demos and uploads the site, `deploy` publishes it. Only `deploy` may
+write to Pages. The actions are pinned to commit SHAs (the version is in a comment next to each).
 GitHub Pages sometimes fails with a short server error (500); `deploy` then waits a minute and tries
 once more. If that fails too, *Actions → the run → Re-run failed jobs* repeats only the publishing.
 
@@ -136,13 +159,18 @@ site/                  the website (this is what gets published)
   js/gamepad.js        touch gamepad over the picture (DOS) and its key mapping per program
   js/netplay.js        netplay client for the relay and the network of js-dos (sharedNet)
   js/lobby.js          netplay lobby: enter a room, share or paste the link
+  js/netcrypt.js       end-to-end encryption of a multiplayer room (keys stay in the browser)
+  js/roomname.js       random room names that a relay cannot guess
+  js/pc-net.js         netplay for complete PCs: v86's network card over the relay
   js/ejs-netplay.js    netplay for console games: shared inputs in lockstep (EmulatorJS)
   js/wine-net.js       netplay for Windows programs: virtual LAN for Boxedwine's sockets
   js/zip.js            reads and writes ZIP files (no dependencies)
+  js/goatcounter-count.js  GoatCounter's script for counting page visits (ISC licence)
   boxedwine/, jsdos/, emulatorjs/, v86/, demos/   created by the fetch script (not in git)
 demos/demos.json       list of demos
 demos/local/           demo files stored in the repository
 docs/                  documentation, docs/images/ has the README screenshots
+tests/netplay/         multiplayer encryption and man-in-the-middle tests (npm run test:netplay)
 scripts/
   fetch-runtimes.mjs   downloads emulators, licences and source code
   build-boxedwine.mjs  builds Boxedwine with RunThemAll's fixes (Emscripten)
@@ -155,8 +183,9 @@ scripts/
 
 The relay server for playing together over the network is **BlindSwitch**, a separate Go program
 in its own repository: [https://github.com/Ralf1108/Blindswitch](https://github.com/Ralf1108/Blindswitch) (README; running it in docs/hosting.md, settings in docs/configuration.md, SPECIFICATION.md for the
-protocol). Its history up to 30 Nov 2026 is also here, in the folders `netplay/` and
-`blindswitch/`; `concepts/netplay-recherche.md` has the research behind it. It is not part of the
+protocol). Its history up to 30 Nov 2026 is only in the git history of this repository: the folder
+`netplay/` (renamed in commit b26ddc3) and then `blindswitch/` (removed in commit 7468b3e);
+`concepts/netplay-recherche.md` has the research behind it. It is not part of the
 static site and not deployed by the Pages workflow. For local multiplayer tests, check it out next
 to RunThemAll and start it:
 

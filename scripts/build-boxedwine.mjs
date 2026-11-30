@@ -11,7 +11,8 @@
 // the Docker image emscripten/emsdk:<version> (Docker Desktop or Rancher Desktop must run); the
 // object files stay in the Docker volume runthemall-boxedwine, so a second run is faster.
 // The GitHub workflow .github/workflows/boxedwine.yml runs this and publishes the zip as a
-// release asset; scripts/fetch-runtimes.mjs then takes the JS and WASM files from there.
+// release asset; scripts/fetch-runtimes.mjs then takes the JS and WASM files from there and checks
+// them against BUILD_SHA256.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -25,10 +26,21 @@ export const BOXEDWINE_COMMIT = '0fa70a84992fb5bf638f05eaf889e0b465282d90';
 export const BOXEDWINE_VERSION = `master ${BOXEDWINE_COMMIT.slice(0, 8)}`;
 /** Required by Boxedwine's makefile at this commit (tools/jenkins/emscripten-unit-test-env.sh). */
 export const EMSCRIPTEN_VERSION = '5.0.7';
-/** Raise when PATCHES or the build settings change: it is part of the release name. */
+/**
+ * Raise when PATCHES or the build settings change, or to build the same commit again: it is part of
+ * the release name. A published release is never replaced, so every build has its own name and
+ * nobody gets an old copy from a cache.
+ */
 export const BUILD_NUMBER = 1;
 export const BUILD_NAME = `boxedwine-${BOXEDWINE_COMMIT.slice(0, 8)}-runthemall.${BUILD_NUMBER}`;
 export const BUILD_ASSET = `${BUILD_NAME}-web.zip`;
+/**
+ * SHA-256 of the published BUILD_ASSET, checked by scripts/fetch-runtimes.mjs. Set it to '' when
+ * BUILD_NUMBER or BOXEDWINE_COMMIT changes; after the workflow "Build Boxedwine" published the new
+ * release, copy the SHA-256 from its log (or the release notes) here. While it is '', the download
+ * is not checked and the fetch script prints a note.
+ */
+export const BUILD_SHA256 = '93ece724578eb38f109ebc3fd30817cc7d92f5bbe0b93c298f3ad3024209c5f6';
 export const SOURCE_URL = `https://github.com/danoon2/Boxedwine/archive/${BOXEDWINE_COMMIT}.tar.gz`;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');

@@ -22,6 +22,7 @@
     "homepage": "http://tinycorelinux.net/",
     "license": "GPL-2.0 (source on the project website)",
     "url": "http://tinycorelinux.net/17.x/x86/release/TinyCore-17.1.iso",
+    "sha256": "877f65d7e4fd2629ff06ebdd24dc982b50141fe3f8c8b0e7f01e089cec365357",
     "file": "os/TinyCore-17.1.iso",
     "start": "TinyCore-17.1.iso",
     "system": "pc"
@@ -50,6 +51,7 @@
     "homepage": "https://reactos.org/",
     "license": "GPL-2.0 (source on GitHub)",
     "url": "https://github.com/reactos/reactos/releases/download/0.4.15-release/ReactOS-0.4.15-release-1-gdbb43bbaeb2-x86-live.zip",
+    "sha256": "ab5e4a1686b0c6d8c61b5c536dd94de36befe1d2345cec1b865f3ca43b2b2e54",
     "entry": "ReactOS-0.4.15-release-1-gdbb43bbaeb2-x86-live.iso",
     "chunk": 1048576,
     "file": "os/reactos-0.4.15-live.iso",
@@ -67,6 +69,7 @@
     "homepage": "https://ski.ihoc.net/",
     "license": "offered for free by the author (no explicit licence)",
     "url": "https://github.com/danoon2/Boxedwine/releases/download/26R1.0/Boxedwine26R1Web.zip",
+    "sha256": "ebc634e921f7c65980a7094f3efad84873cede8011eb7dd204446ff1de982945",
     "entry": "SingleThreaded/ski32.zip",
     "note": "Included as an example in the Boxedwine web release.",
     "file": "windows/ski32.zip",
@@ -82,10 +85,12 @@
     "homepage": "https://www.openttd.org/",
     "license": "GPL-2.0 (OpenGFX also GPL-2.0)",
     "url": "https://cdn.openttd.org/openttd-releases/15.3/openttd-15.3-windows-win32.zip",
+    "sha256": "3f092edc8f381c3d2d3a59458703899da6f876345b3850a3c76c0dffe68f0e74",
     "strip": "openttd-15.3-windows-win32/",
     "add": [
       {
         "url": "https://cdn.openttd.org/opengfx-releases/8.0/opengfx-8.0-all.zip",
+        "sha256": "43a0c1dabf39cb865394f3a6cc36d4da5c10ecfaaf55652043104806810903be",
         "entry": "opengfx-8.0.tar",
         "path": "baseset/opengfx-8.0.tar"
       }
@@ -104,6 +109,7 @@
     "homepage": "https://classicdosgames.com/game/castle_of_the_winds.html",
     "license": "freeware, released by the author (no explicit licence)",
     "url": "https://classicdosgames.com/files/games/saadasoft/castl11a.zip",
+    "sha256": "331a8f1a4eee32f7166be58fd973f335fc9a51ca13a7b9d171ec19771bbf7e0f",
     "file": "win16/castl11a.zip",
     "start": "CASTLE1.EXE"
   },
@@ -117,6 +123,7 @@
     "homepage": "https://classicdosgames.com/game/castle_of_the_winds.html",
     "license": "freeware, released by the author (no explicit licence)",
     "url": "https://classicdosgames.com/files/games/saadasoft/castl11a.zip",
+    "sha256": "331a8f1a4eee32f7166be58fd973f335fc9a51ca13a7b9d171ec19771bbf7e0f",
     "file": "win16/castl11a.zip",
     "start": "CASTLE2.EXE"
   },
@@ -130,6 +137,7 @@
     "homepage": "https://classicdosgames.com/game/Keen_Dreams.html",
     "license": "shareware, free to share (LICENSE.DOC in the ZIP)",
     "url": "https://classicdosgames.com/online/zip/keendr13.zip",
+    "sha256": "4d479667689978c91d3e4e6c5881b3609881a40110db8753569205ba3e36b0bb",
     "file": "dos/keendr13.zip",
     "start": "START.EXE"
   },
@@ -143,6 +151,7 @@
     "homepage": "https://classicdosgames.com/game/Star_Wars:_Dark_Forces.html",
     "license": "shareware demo, free to share (README.TXT in the ZIP)",
     "url": "https://classicdosgames.com/online/zip/dforces1.zip",
+    "sha256": "476fdb63a561c46cbfde9e584c54380ba192ba7b43d7a6ebe229ed6e3e279f71",
     "file": "dos/dforces1.zip",
     "start": "DF.EXE"
   },
@@ -156,6 +165,7 @@
     "homepage": "https://classicdosgames.com/game/Indiana_Jones_and_the_Fate_of_Atlantis.html",
     "license": "demo, free to share (READ.ME in the ZIP)",
     "url": "https://classicdosgames.com/online/zip/fatetdt.zip",
+    "sha256": "4d783afbf0c47ffe3cefcb25a1e3c7e44ebf1479e0fbac53df0c004a2b551747",
     "file": "dos/fatetdt.zip",
     "start": "PLAYFATE.EXE",
     "args": "s"
@@ -183,6 +193,7 @@
     "homepage": "https://classicdosgames.com/game/Doom.html",
     "license": "shareware, free to share (licence in the original package)",
     "url": "https://classicdosgames.com/online/zip/doom19s.zip",
+    "sha256": "f6465cbef3a2f6293606ed226d3b8fef60c6aeefcbe74f0e4d6e8ae2c770e870",
     "file": "dos/doom19s.zip",
     "start": "DOOM.EXE",
     "netplay": {
@@ -200,6 +211,7 @@
     "homepage": "https://classicdosgames.com/game/Heretic.html",
     "license": "shareware, electronic distribution allowed (LICENSE.DOC in the ZIP)",
     "url": "https://classicdosgames.com/online/zip/htic_v12.zip",
+    "sha256": "862baa8fe7284de5ea235ff1470c0ffb95eb0ce04fbc69ad4047784340615450",
     "file": "dos/htic_v12.zip",
     "start": "HERETIC.EXE",
     "netplay": {
@@ -217,6 +229,7 @@
     "homepage": "https://classicdosgames.com/game/Duke_Nukem_3D.html",
     "license": "shareware, free to share and to offer for free download (LICENSE.TXT in the ZIP)",
     "url": "https://classicdosgames.com/online/zip/3dduke13.zip",
+    "sha256": "9a51031970e674f93183375fe7a7c5387e7ba6954e6aaca43480dddb9a87dd9b",
     "file": "dos/3dduke13.zip",
     "start": "DUKE3D.EXE",
     "netplay": {
@@ -242,6 +255,7 @@
     "homepage": "https://github.com/maciejmalecki/trex64",
     "license": "MIT",
     "url": "https://github.com/maciejmalecki/trex64/releases/download/1.0.2/trex.zip",
+    "sha256": "f3b16db9b0811041f42f64503ff2abe253d9a53f93e296cbbd33792ccaed958a",
     "entry": "rex.d64",
     "file": "c64/rex.d64",
     "start": "rex.d64",
@@ -257,6 +271,7 @@
     "homepage": "https://github.com/LucianoCSiqueira/pinkwall",
     "license": "GPL-3.0",
     "url": "https://github.com/LucianoCSiqueira/pinkwall/releases/download/v1.0.1/PinkWall.sfc",
+    "sha256": "c25a17c65669fe1e42de535790ae2a03176e26b6b8432bfe568ffde824142ddc",
     "file": "snes/pinkwall.sfc",
     "start": "pinkwall.sfc",
     "system": "snes"
@@ -271,6 +286,7 @@
     "homepage": "https://github.com/undisbeliever/horizontal-shooter",
     "license": "MIT (code), CC0 (graphics)",
     "url": "https://github.com/undisbeliever/horizontal-shooter/releases/download/v1.1/horizontal-shooter-v1.1.zip",
+    "sha256": "43833a8dcd0116a7462d3d1751534ac9301ed7c358b733fdaf406b44ceeb596b",
     "entry": "horizontal-shooter.sfc",
     "file": "snes/horizontal-shooter.sfc",
     "start": "horizontal-shooter.sfc",
@@ -286,6 +302,7 @@
     "homepage": "https://github.com/NovaSquirrel/NovaTheSquirrel",
     "license": "GPL-3.0",
     "url": "https://github.com/NovaSquirrel/NovaTheSquirrel/releases/download/v1.0.6a/nova.nes",
+    "sha256": "e4780e90b9d1587489bfb797d2ca395be21371ea9262fa9f87f99324ec6960ab",
     "file": "nes/nova.nes",
     "start": "nova.nes",
     "system": "nes"
@@ -300,6 +317,7 @@
     "homepage": "https://github.com/AntonioND/ucity",
     "license": "GPL-3.0",
     "url": "https://github.com/AntonioND/ucity/releases/download/v1.3/ucity.gbc",
+    "sha256": "9422ee2ca7b7ea1d46b58b2a429fff3f354dfd3e732dee1e7ae6220f148ce6e0",
     "file": "gb/ucity.gbc",
     "start": "ucity.gbc",
     "system": "gb"

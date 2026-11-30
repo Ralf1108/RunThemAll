@@ -1,23 +1,34 @@
 #!/usr/bin/env node
 // Downloads the emulator runtimes into site/:
-//   site/boxedwine/    Boxedwine web release (Windows programs)
+//   site/boxedwine/    Boxedwine: own build + file systems of the release (Windows programs)
 //   site/jsdos/        js-dos player + DOSBox backend (DOS programs)
 //   site/emulatorjs/   EmulatorJS + libretro cores (consoles, home computers)
 //   site/v86/          v86 x86 PC emulator + SeaBIOS (complete operating systems)
 // Each folder also gets the GPL license text and the matching source archives.
 // Additionally fetches the coi-serviceworker helper (MIT).
 //
-// Usage: node scripts/fetch-runtimes.mjs [--force]
+// Usage: node scripts/fetch-runtimes.mjs [--force] [--require-build] [--prune]
+//   --force          download everything again, also what is already there
+//   --require-build  stop with an error when the own Boxedwine build (netplay) cannot be
+//                    downloaded, instead of falling back to the release (used by the Pages workflow)
+//   --prune          delete files in vendor/ that this run did not use, e.g. old versions
+//                    (used by the Pages workflow, so that its cache does not keep growing)
+//
+// Downloads are cached in vendor/. A cached file is named after its URL (a short hash of the URL
+// comes first), so a changed URL is downloaded again even if the file name stays the same.
+// Pinned downloads (fixed versions) are checked against their SHA-256 below. The EmulatorJS
+// packages follow npm's "latest" tag and cannot be pinned; they are only checked against the
+// integrity value the npm registry gives for them.
 
 import { createHash } from 'node:crypto';
-import { copyFile, mkdir, readFile, writeFile, stat } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile, stat } from 'node:fs/promises';
 import { constants as zlibConstants, gunzipSync, zstdCompressSync } from 'node:zlib';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createZip, listZip, readZipEntry, readZipEntryRaw } from '../site/js/zip.js';
 import { CORES, SYSTEMS } from '../site/js/systems.js';
 import {
-  BOXEDWINE_COMMIT, BOXEDWINE_VERSION, BUILD_ASSET, BUILD_NAME, SOURCE_URL as BUILD_SOURCE_URL, changesText,
+  BOXEDWINE_COMMIT, BOXEDWINE_VERSION, BUILD_ASSET, BUILD_NAME, BUILD_SHA256, SOURCE_URL as BUILD_SOURCE_URL, changesText,
 } from './build-boxedwine.mjs';
 
 // --- Boxedwine -------------------------------------------------------------
@@ -26,6 +37,7 @@ import {
 // fallback emulator come from the last release.
 const BOXEDWINE_TAG = '26R1.0';
 const BOXEDWINE_ASSET = 'Boxedwine26R1Web.zip';
+const BOXEDWINE_SHA256 = 'ebc634e921f7c65980a7094f3efad84873cede8011eb7dd204446ff1de982945';
 const BOXEDWINE_RELEASE = `https://github.com/danoon2/Boxedwine/releases/download/${BOXEDWINE_TAG}/${BOXEDWINE_ASSET}`;
 const BOXEDWINE_FILES = {
   'SingleThreaded/boxedwine.js': 'st/boxedwine.js',
@@ -46,7 +58,10 @@ const WINE11_FS = {
 // 16-bit Windows modules (e.g. WinG, toolhelp, lzexpand, ole2). They are taken
 // from the full Boxedwine Wine 6.0 file system (identical build) and shipped as
 // an overlay zip that Boxedwine mounts on top of the root file system.
-const WINE6_FULL_FS = 'http://boxedwine.org/v2/2/TinyCore15Wine6.0.zip';
+const WINE6_FULL_FS = {
+  url: 'https://boxedwine.org/v2/2/TinyCore15Wine6.0.zip',
+  sha256: 'ef1aa2e7d350751e2b324a9aa27beb3c22c82a6207b1a02fa18dbb7ba5551efe',
+};
 const WIN16_MODULE = /^opt\/wine\/lib\/wine\/[^/]+16\.so$/;
 // Further Wine modules missing in the web file system that demos need
 // (OpenTTD imports winhttp.dll).
@@ -58,6 +73,7 @@ const JSDOS_VERSION = '8.5.4';
 const EMULATORS_VERSION = '8.5.3';
 const DOSBOX_COMMIT = '528578d5a6f76afd4d5ef4e722b5670826f1183a';
 const JSDOS_TARBALL = `https://registry.npmjs.org/js-dos/-/js-dos-${JSDOS_VERSION}.tgz`;
+const JSDOS_SHA256 = 'df90c94ec6a2598f418b8065f3cb644e51561d09925f33c8994adacc5f12dd83';
 const JSDOS_FILES = {
   'package/dist/js-dos.js': 'js-dos.js',
   'package/dist/js-dos.css': 'js-dos.css',
@@ -72,6 +88,8 @@ const JSDOS_FILES = {
 // Always the newest stable release: the npm dist-tag "latest" of
 // @emulatorjs/emulatorjs (pre-releases are not tagged "latest"). The cores are
 // published as one npm package per core with the same version number.
+// "latest" cannot be pinned with a SHA-256; the tarballs are checked against the integrity value
+// (SHA-512) the npm registry gives for them.
 const EJS_REGISTRY = 'https://registry.npmjs.org/@emulatorjs%2f';
 // Order of the scripts in data/loader.js; concatenated to emulator.min.js
 // because the npm package ships only the unminified sources.
@@ -84,6 +102,11 @@ const EJS_SCRIPTS = ['emulator.js', 'nipplejs.js', 'shaders.js', 'storage.js', '
 const V86_VERSION = '0.5.476';
 const V86_COMMIT = '9457e7a2f6890f3133bb6ac0f749e588f63c4c36';
 const V86_TARBALL = `https://registry.npmjs.org/v86/-/v86-${V86_VERSION}.tgz`;
+const V86_SHA256 = '57864b2ba9038adb0f915e6c57136e8868d971c8ab4e88434aeca1dcffed2fc8';
+// Files from the bios/ folder of V86_COMMIT.
+const SEABIOS_BIN_SHA256 = '73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98';
+const VGABIOS_BIN_SHA256 = 'a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880';
+const BIOS_LICENSE_SHA256 = 'a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c';
 const V86_FILES = {
   'package/build/libv86.mjs': 'libv86.mjs',
   'package/build/v86.wasm': 'v86.wasm',
@@ -93,26 +116,81 @@ const SEABIOS_VERSION = '1.16.2';
 
 // --- coi-serviceworker -----------------------------------------------------
 const COI_COMMIT = '7b1d2a092d0d2dd2b7270b6f12f13605de26f214'; // v0.1.7
+const COI_SHA256 = 'e97bbac6017322d48aa54a5bc7ce473c725a4b7376ff245002e0ba71c3dcdd7e';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const VENDOR = join(ROOT, 'vendor');
 const SITE = join(ROOT, 'site');
 const force = process.argv.includes('--force');
+const requireBuild = process.argv.includes('--require-build');
+const prune = process.argv.includes('--prune');
+/** Files in vendor/ that this run used (--prune deletes the others). */
+const used = new Set();
 
 async function exists(path) {
   try { await stat(path); return true; } catch { return false; }
 }
 
-async function download(url, target) {
+const sha256 = (data) => createHash('sha256').update(data).digest('hex');
+
+/**
+ * The place of a download in the cache: vendor/<dir>/<hash of the URL>-<file name>. A new URL
+ * gets a new file, even if its file name is the same.
+ */
+function cachePath(url, dir = '') {
+  return join(VENDOR, dir, `${sha256(url).slice(0, 12)}-${decodeURIComponent(url.split('/').pop())}`);
+}
+
+/** Why data does not match the expected hash, or '' when it matches (or nothing is expected). */
+function hashProblem(data, check) {
+  if (check.sha256) {
+    const hash = sha256(data);
+    if (hash !== check.sha256) return `SHA-256 ${hash}, expected ${check.sha256}`;
+  }
+  if (check.integrity) {
+    const [algo, expected] = check.integrity.split(/-(.*)/s);
+    const hash = createHash(algo).update(data).digest('base64');
+    if (hash !== expected) return `${algo} ${hash}, expected ${expected} (npm integrity)`;
+  }
+  return '';
+}
+
+/**
+ * Downloads url to target, unless it is there already.
+ * check.sha256 (hex) or check.integrity (npm, e.g. "sha512-...") is checked for new downloads
+ * and for cached files; a cached file that does not match is downloaded again.
+ * check.legacy is the old cache name of the file: it is renamed instead of downloaded again.
+ */
+async function download(url, target, check = {}) {
+  used.add(resolve(target));
+  if (!force && check.legacy && !await exists(target) && await exists(check.legacy)) {
+    await mkdir(dirname(target), { recursive: true });
+    await rename(check.legacy, target);
+    console.log(`  cache: renamed ${check.legacy} to ${target}`);
+  }
   if (!force && await exists(target)) {
-    console.log(`  present: ${target}`);
-    return;
+    const problem = hashProblem(await readFile(target), check);
+    if (!problem) {
+      console.log(`  present: ${target}`);
+      return;
+    }
+    console.log(`  cached file does not match (${problem}), downloading again: ${target}`);
   }
   console.log(`  downloading ${url}`);
   const res = await fetch(url, { redirect: 'follow' });
   if (!res.ok) throw new Error(`Download failed (${res.status}): ${url}`);
+  const data = new Uint8Array(await res.arrayBuffer());
+  const problem = hashProblem(data, check);
+  if (problem) throw Object.assign(new Error(`${url}: ${problem}`), { hashMismatch: true });
   await mkdir(dirname(target), { recursive: true });
-  await writeFile(target, new Uint8Array(await res.arrayBuffer()));
+  await writeFile(target, data);
+}
+
+/** join(base, name), but stops when name (from an archive) would end up outside base. */
+function inside(base, name) {
+  const path = resolve(base, name);
+  if (!path.startsWith(resolve(base) + sep)) throw new Error(`Archive entry outside the target folder: ${name}`);
+  return path;
 }
 
 async function writeOut(target, data) {
@@ -131,6 +209,8 @@ function readTar(data) {
     const type = text(pos + 156, 1);
     const prefix = text(pos + 345, 155);
     const full = prefix ? `${prefix}/${name}` : name;
+    // pax headers (x, g) and GNU long names (L, K) would change the names of the next entries.
+    if (type && 'xgLK'.includes(type)) throw new Error(`tar: entry type "${type}" (pax or GNU long name) is not supported (${full})`);
     if (type === '0' || type === '') files.set(full, data.slice(pos + 512, pos + 512 + size));
     pos += 512 + Math.ceil(size / 512) * 512;
   }
@@ -141,16 +221,34 @@ function readTar(data) {
 // "Build Boxedwine" as a release asset of this repository).
 const BOXEDWINE_BUILD_URL = `https://github.com/Ralf1108/RunThemAll/releases/download/${BUILD_NAME}/${BUILD_ASSET}`;
 
-/** The own build (st/ and mt/ boxedwine.js + .wasm) as Map<name, loader>, or null: then the release's files are used. */
+/**
+ * The own build (st/ and mt/ boxedwine.js + .wasm) as Map<name, loader>, or null: then the release's files are used.
+ * A local build (scripts/build-boxedwine.mjs) in vendor/boxedwine-build/ is used as it is, even if its
+ * SHA-256 differs from the published one (BUILD_SHA256); with --require-build the published file is used.
+ */
 async function ownBoxedwineBuild() {
   const local = join(VENDOR, 'boxedwine-build', BUILD_ASSET);
-  try {
-    await download(BOXEDWINE_BUILD_URL, local); // skipped when it was built locally
-  } catch (err) {
-    console.warn(`  WARNING: ${BUILD_ASSET} is not available (${err.message}).`);
-    console.warn(`  Using the emulator of the Boxedwine ${BOXEDWINE_TAG} release: Windows programs work, but without netplay.`);
-    console.warn('  Build it with scripts/build-boxedwine.mjs or run the workflow "Build Boxedwine".');
-    return null;
+  used.add(resolve(local));
+  const localBuild = !force && !requireBuild && BUILD_SHA256 && await exists(local)
+    && sha256(await readFile(local)) !== BUILD_SHA256;
+  if (localBuild) {
+    console.log(`  using the local build ${local} (not the published release asset)`);
+  } else {
+    try {
+      await download(BOXEDWINE_BUILD_URL, local, { sha256: BUILD_SHA256 });
+    } catch (err) {
+      if (requireBuild || err.hashMismatch) {
+        throw new Error(`${BUILD_ASSET} (needed for netplay) is not available: ${err.message}`);
+      }
+      console.warn(`  WARNING: ${BUILD_ASSET} is not available (${err.message}).`);
+      console.warn(`  Using the emulator of the Boxedwine ${BOXEDWINE_TAG} release: Windows programs work, but without netplay.`);
+      console.warn('  Build it with scripts/build-boxedwine.mjs or run the workflow "Build Boxedwine".');
+      return null;
+    }
+    if (!BUILD_SHA256) {
+      console.warn(`  NOTE: BUILD_SHA256 in scripts/build-boxedwine.mjs is empty, so ${BUILD_ASSET} is not checked.`);
+      console.warn(`  Its SHA-256 is ${sha256(await readFile(local))}; set it there once this is the published asset.`);
+    }
   }
   const zip = new Uint8Array(await readFile(local));
   return new Map(listZip(zip).map((e) => [e.name, () => readZipEntry(zip, e)]));
@@ -159,8 +257,8 @@ async function ownBoxedwineBuild() {
 async function fetchBoxedwine() {
   console.log(`Boxedwine ${BOXEDWINE_TAG}`);
   const out = join(SITE, 'boxedwine');
-  const release = join(VENDOR, BOXEDWINE_ASSET);
-  await download(BOXEDWINE_RELEASE, release);
+  const release = cachePath(BOXEDWINE_RELEASE);
+  await download(BOXEDWINE_RELEASE, release, { sha256: BOXEDWINE_SHA256, legacy: join(VENDOR, BOXEDWINE_ASSET) });
   const own = await ownBoxedwineBuild();
   if (own) console.log(`  emulator from ${BUILD_NAME} (Boxedwine ${BOXEDWINE_VERSION})`);
 
@@ -184,10 +282,9 @@ async function fetchBoxedwine() {
   await buildWin16Overlay(entries.get('SingleThreaded/boxedwine.zip'), archive, join(out, 'wine6', 'win16-extras.zip'));
 
   // Wine 11: the newer file system from boxedwine.org (checked against its SHA-256).
-  const wine11 = join(VENDOR, `TinyCore15Wine11.0-web-v${WINE11_FS.version}.zip`);
-  await download(WINE11_FS.url, wine11);
-  const hash = createHash('sha256').update(await readFile(wine11)).digest('hex');
-  if (hash !== WINE11_FS.sha256) throw new Error(`${WINE11_FS.url}: SHA-256 ${hash}, expected ${WINE11_FS.sha256}`);
+  const wine11 = cachePath(WINE11_FS.url);
+  await download(WINE11_FS.url, wine11,
+    { sha256: WINE11_FS.sha256, legacy: join(VENDOR, `TinyCore15Wine11.0-web-v${WINE11_FS.version}.zip`) });
   await mkdir(join(out, 'wine11'), { recursive: true });
   await copyFile(wine11, join(out, 'wine11', 'boxedwine.zip'));
   console.log(`  wine11/boxedwine.zip (file system v${WINE11_FS.version})`);
@@ -205,7 +302,7 @@ async function fetchBoxedwine() {
     tag: own ? BOXEDWINE_VERSION : BOXEDWINE_TAG,
     source: own ? BUILD_SOURCE_URL : source,
     build: own ? BUILD_NAME : null,
-    filesystems: { wine6: source, wine11: WINE11_FS.url },
+    filesystems: { wine6: BOXEDWINE_RELEASE, wine11: WINE11_FS.url },
   }, null, 2) + '\n');
 }
 
@@ -245,8 +342,9 @@ function patchBoxedwineJs(data, name) {
 
 async function buildWin16Overlay(webRootEntry, releaseArchive, target) {
   console.log('Wine 6: adding 16-bit modules ...');
-  const fullPath = join(VENDOR, 'TinyCore15Wine6.0.zip');
-  await download(WINE6_FULL_FS, fullPath); // ~140 MB, slow server
+  const fullPath = cachePath(WINE6_FULL_FS.url);
+  await download(WINE6_FULL_FS.url, fullPath, // ~140 MB, slow server
+    { sha256: WINE6_FULL_FS.sha256, legacy: join(VENDOR, 'TinyCore15Wine6.0.zip') });
 
   const webRoot = await readZipEntry(releaseArchive, webRootEntry);
   const present = new Set(listZip(webRoot).map((e) => e.name));
@@ -265,8 +363,8 @@ async function buildWin16Overlay(webRootEntry, releaseArchive, target) {
 async function fetchJsDos() {
   console.log(`js-dos ${JSDOS_VERSION}`);
   const out = join(SITE, 'jsdos');
-  const tarball = join(VENDOR, `js-dos-${JSDOS_VERSION}.tgz`);
-  await download(JSDOS_TARBALL, tarball);
+  const tarball = cachePath(JSDOS_TARBALL);
+  await download(JSDOS_TARBALL, tarball, { sha256: JSDOS_SHA256, legacy: join(VENDOR, `js-dos-${JSDOS_VERSION}.tgz`) });
 
   const files = readTar(gunzipSync(await readFile(tarball)));
   for (const [from, to] of Object.entries(JSDOS_FILES)) {
@@ -298,8 +396,8 @@ async function fetchJsDos() {
 async function fetchV86() {
   console.log(`v86 ${V86_VERSION}`);
   const out = join(SITE, 'v86');
-  const tarball = join(VENDOR, `v86-${V86_VERSION}.tgz`);
-  await download(V86_TARBALL, tarball);
+  const tarball = cachePath(V86_TARBALL);
+  await download(V86_TARBALL, tarball, { sha256: V86_SHA256, legacy: join(VENDOR, `v86-${V86_VERSION}.tgz`) });
   const files = readTar(gunzipSync(await readFile(tarball)));
   for (const [from, to] of Object.entries(V86_FILES)) {
     const data = files.get(from);
@@ -308,9 +406,10 @@ async function fetchV86() {
     console.log(`  ${to}`);
   }
   const raw = `https://raw.githubusercontent.com/copy/v86/${V86_COMMIT}/bios/`;
-  for (const name of ['seabios.bin', 'vgabios.bin', 'COPYING.LESSER']) {
-    const target = join(VENDOR, 'v86', name);
-    await download(raw + name, target);
+  const bios = { 'seabios.bin': SEABIOS_BIN_SHA256, 'vgabios.bin': VGABIOS_BIN_SHA256, 'COPYING.LESSER': BIOS_LICENSE_SHA256 };
+  for (const [name, hash] of Object.entries(bios)) {
+    const target = cachePath(raw + name, 'v86');
+    await download(raw + name, target, { sha256: hash, legacy: join(VENDOR, 'v86', name) });
     await writeOut(join(out, 'bios', name === 'COPYING.LESSER' ? 'LICENSE-LGPL-3.0.txt' : name), await readFile(target));
   }
   const sources = {
@@ -334,9 +433,18 @@ async function npmPackage(name, version = 'latest') {
 }
 
 async function npmFiles(meta) {
-  const tarball = join(VENDOR, 'emulatorjs', `${meta.name.split('/')[1]}-${meta.version}.tgz`);
-  await download(meta.dist.tarball, tarball);
+  const tarball = cachePath(meta.dist.tarball, 'emulatorjs');
+  const legacy = join(VENDOR, 'emulatorjs', `${meta.name.split('/')[1]}-${meta.version}.tgz`);
+  if (!meta.dist.integrity) throw new Error(`npm: ${meta.name}@${meta.version} has no integrity value`);
+  await download(meta.dist.tarball, tarball, { integrity: meta.dist.integrity, legacy });
   return readTar(gunzipSync(await readFile(tarball)));
+}
+
+/** A file from an npm package (readTar result), with a clear error when a new release lacks it. */
+function packageFile(files, name, what) {
+  const data = files.get(name);
+  if (!data) throw new Error(`Missing in the ${what} package: ${name.replace(/^package\//, '')}`);
+  return data;
 }
 
 async function fetchEmulatorJs() {
@@ -349,28 +457,30 @@ async function fetchEmulatorJs() {
   const files = await npmFiles(loader);
   for (const [name, content] of files) {
     if (!name.startsWith('package/data/') || name.startsWith('package/data/cores/')) continue;
-    await writeOut(join(data, name.slice('package/data/'.length)), content);
+    await writeOut(inside(data, name.slice('package/data/'.length)), content);
   }
-  const scripts = EJS_SCRIPTS.map((f) => {
-    const content = files.get(`package/data/src/${f}`);
-    if (!content) throw new Error(`Missing in the EmulatorJS package: data/src/${f}`);
-    return new TextDecoder().decode(content);
-  });
+  const scripts = EJS_SCRIPTS.map((f) => new TextDecoder().decode(packageFile(files, `package/data/src/${f}`, 'EmulatorJS')));
   await writeOut(join(data, 'emulator.min.js'), scripts.join(';\n'));
-  await writeOut(join(data, 'emulator.min.css'), files.get('package/data/emulator.css'));
-  await writeOut(join(out, 'LICENSE-GPL-3.0.txt'), files.get('package/LICENSE'));
+  await writeOut(join(data, 'emulator.min.css'), packageFile(files, 'package/data/emulator.css', 'EmulatorJS'));
+  await writeOut(join(out, 'LICENSE-GPL-3.0.txt'), packageFile(files, 'package/LICENSE', 'EmulatorJS'));
 
   const cores = [];
   for (const core of CORES) {
-    const meta = await npmPackage(`core-${core}`, version).catch(() => npmPackage(`core-${core}`));
+    let meta;
+    try {
+      meta = await npmPackage(`core-${core}`, version);
+    } catch {
+      meta = await npmPackage(`core-${core}`);
+      console.warn(`  WARNING: core ${core} has no version ${version}, using its newest version ${meta.version}`);
+    }
     const coreFiles = await npmFiles(meta);
     let count = 0;
     for (const [name, content] of coreFiles) {
       if (name.endsWith('.data')) {
-        await writeOut(join(data, 'cores', name.slice('package/'.length)), content);
+        await writeOut(inside(join(data, 'cores'), name.slice('package/'.length)), content);
         count++;
       } else if (name.startsWith('package/reports/')) {
-        await writeOut(join(data, 'cores', 'reports', name.slice('package/reports/'.length)), content);
+        await writeOut(inside(join(data, 'cores', 'reports'), name.slice('package/reports/'.length)), content);
       }
     }
     if (count === 0) throw new Error(`Core ${core}: no .data files found`);
@@ -419,14 +529,10 @@ async function fetchCoi() {
   await download(
     `https://raw.githubusercontent.com/gzuidhof/coi-serviceworker/${COI_COMMIT}/coi-serviceworker.js`,
     join(SITE, 'coi-serviceworker.js'),
+    { sha256: COI_SHA256 },
   );
 }
 
-/**
- * Demo programs (demos/demos.json): downloaded from their original release,
- * optionally one entry taken out of a ZIP, and placed in site/demos/. Entries
- * with `local` are copied from demos/local/ instead (built from source by us).
- */
 /**
  * Repacks a demo ZIP: removes a leading folder (`strip`) and adds files from
  * other downloads (`add`: [{ url, entry, path }], e.g. OpenGFX for OpenTTD).
@@ -438,8 +544,8 @@ async function bundleDemo(demo, data) {
     .map((e) => ({ name: demo.strip && e.name.startsWith(demo.strip) ? e.name.slice(demo.strip.length) : e.name,
       raw: readZipEntryRaw(data, e) }));
   for (const extra of demo.add ?? []) {
-    const cached = join(VENDOR, 'demos', demo.id, decodeURIComponent(extra.url.split('/').pop()));
-    await download(extra.url, cached);
+    const cached = cachePath(extra.url, join('demos', demo.id));
+    await download(extra.url, cached, { sha256: demoHash(demo, extra), legacy: legacyDemoPath(demo, extra.url) });
     const archive = new Uint8Array(await readFile(cached));
     const entry = listZip(archive).find((e) => e.name === extra.entry);
     if (!entry) throw new Error(`Demo ${demo.id}: ${extra.entry} not in ${extra.url}`);
@@ -471,6 +577,22 @@ async function writeImageParts(target, data, chunk) {
   return { count, bytes };
 }
 
+/** The SHA-256 of a demo download (demos.json: "sha256" next to every "url"). */
+function demoHash(demo, item) {
+  if (!/^[0-9a-f]{64}$/.test(item.sha256 ?? '')) throw new Error(`Demo ${demo.id}: "sha256" missing for ${item.url}`);
+  return item.sha256;
+}
+
+/** Where demos were cached before the cache names had the URL hash (renamed, not downloaded again). */
+function legacyDemoPath(demo, url) {
+  return join(VENDOR, 'demos', demo.id, decodeURIComponent(url.split('/').pop()));
+}
+
+/**
+ * Demo programs (demos/demos.json): downloaded from their original release,
+ * optionally one entry taken out of a ZIP, and placed in site/demos/. Entries
+ * with `local` are copied from demos/local/ instead (built from source by us).
+ */
 async function fetchDemos() {
   console.log('Demos');
   const list = JSON.parse(await readFile(join(ROOT, 'demos', 'demos.json'), 'utf8'));
@@ -484,10 +606,9 @@ async function fetchDemos() {
       console.log(`  ${demo.file} (${demo.title}, from demos/local)`);
       continue;
     }
-    const cached = join(VENDOR, 'demos', demo.id, decodeURIComponent(demo.url.split('/').pop()));
     // Reuse the Boxedwine release that is already cached.
-    const source = demo.url === BOXEDWINE_RELEASE ? join(VENDOR, BOXEDWINE_ASSET) : cached;
-    await download(demo.url, source);
+    const source = demo.url === BOXEDWINE_RELEASE ? cachePath(BOXEDWINE_RELEASE) : cachePath(demo.url, join('demos', demo.id));
+    await download(demo.url, source, { sha256: demoHash(demo, demo), legacy: legacyDemoPath(demo, demo.url) });
     let data = new Uint8Array(await readFile(source));
     if (demo.strip || demo.add) data = await bundleDemo(demo, data);
     if (demo.entry) {
@@ -495,7 +616,7 @@ async function fetchDemos() {
       if (!entry) throw new Error(`Demo ${demo.id}: ${demo.entry} not in the archive`);
       data = await readZipEntry(data, entry);
     }
-    const { url, entry, strip, add, chunk, ...rest } = demo;
+    const { url, sha256: _hash, entry, strip, add, chunk, ...rest } = demo;
     if (chunk) {
       // Large disk images: zstd-compressed parts that v86 loads on demand.
       const parts = await writeImageParts(join(SITE, 'demos', demo.file), data, chunk);
@@ -517,7 +638,19 @@ async function main() {
   await fetchV86();
   await fetchDemos();
   await fetchCoi();
+  if (prune) await pruneVendor();
   console.log('Done.');
+}
+
+/** --prune: deletes files in vendor/ that this run did not use (old versions in the CI cache). */
+async function pruneVendor() {
+  for (const entry of await readdir(VENDOR, { recursive: true, withFileTypes: true })) {
+    const path = resolve(entry.parentPath ?? entry.path, entry.name);
+    if (entry.isFile() && !used.has(path)) {
+      await rm(path);
+      console.log(`  pruned ${path}`);
+    }
+  }
 }
 
 main().catch((err) => {

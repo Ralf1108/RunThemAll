@@ -377,11 +377,22 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
 ## 6. Build and delivery
 
 - `scripts/fetch-runtimes.mjs` downloads everything into `site/` (not in git): `boxedwine/`, `jsdos/`,
-  `emulatorjs/`, `v86/`, `demos/`, `coi-serviceworker.js`. Downloads are cached in `vendor/`.
-  ZIP and tar are unpacked in Node without external tools.
-- Every component gets its licence text and source archives (`*/LICENSE-*.txt`, `*/source/`), linked in the footer.
-- `.github/workflows/pages.yml` runs the script on every push to `main` and publishes `site/`.
-- Boxedwine, js-dos and v86 are pinned; `scripts/update-runtimes.mjs` checks for new versions
+  `emulatorjs/`, `v86/`, `demos/`, `coi-serviceworker.js`. Downloads are cached in `vendor/`, each file
+  named after its URL (short hash of the URL first). ZIP and tar are unpacked in Node without external
+  tools; tar entries with pax or GNU long names, and entries that would land outside the target
+  folder, stop the script.
+- Every download with a fixed version is checked against its SHA-256 (constants in the scripts,
+  `sha256` in `demos/demos.json`); EmulatorJS (npm `latest`) only against the npm integrity value.
+- Every emulator gets its licence text and source archives (`*/LICENSE-*.txt`, `*/source/`), linked in
+  the footer. For the Wine file systems, the EmulatorJS cores and the demos,
+  [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) links the exact upstream source.
+- `.github/workflows/pages.yml` runs the script (`--require-build`: stop if the own Boxedwine build is
+  missing) on every push to `main` and publishes `site/`. Before that it calls
+  `.github/workflows/boxedwine.yml`, which builds Boxedwine when the release for `BUILD_NAME` is
+  missing (a published release is never replaced). Only the deploy job may write to Pages; the
+  actions are pinned to commit SHAs.
+- Boxedwine, js-dos and v86 are pinned; `scripts/update-runtimes.mjs` checks for new versions (for
+  Boxedwine only the release; `BOXEDWINE_COMMIT` and `WINE11_FS` are updated by hand)
   (see [development.md](development.md#update-the-emulators)). The version labels on the page read the
   `version.json` files written by the fetch script.
 - Size of the published site: ~440 MB (EmulatorJS ~206 MB, demos ~120 MB, Boxedwine ~107 MB, js-dos ~6 MB,

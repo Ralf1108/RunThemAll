@@ -1,8 +1,13 @@
 # Third-party components
 
 RunThemAll is an aggregator: these components are **not** part of this repository. They are downloaded
-by `scripts/fetch-runtimes.mjs` and published together with the website. For each one, its licence text
-and source code are published next to it.
+by `scripts/fetch-runtimes.mjs` and published together with the website.
+
+- The emulators (Boxedwine, js-dos, EmulatorJS, v86 with SeaBIOS) have their licence text and their
+  source archives published next to them on the site (`*/LICENSE-*.txt`, `*/source/`).
+- The Wine file systems of Boxedwine, the EmulatorJS cores and the demos are published without a
+  copy of their source code. For each GPL or LGPL part, the exact upstream source of the published
+  version is linked below.
 
 ## Boxedwine (master 0fa70a84, file systems of 26R1.0)
 
@@ -15,14 +20,22 @@ and source code are published next to it.
   and the web file system with Wine 11.0 (version 48) from https://boxedwine.org/v2/48/TinyCore15Wine11.0-web.zip
 - Added: `boxedwine/wine6/win16-extras.zip` with Wine 6.0 modules missing from the web file system
   (16-bit modules such as WinG, toolhelp, ole2, plus `winhttp` and `jsproxy` for OpenTTD).
-  Taken unchanged from the full Boxedwine file system http://boxedwine.org/v2/2/TinyCore15Wine6.0.zip
+  Taken unchanged from the full Boxedwine file system https://boxedwine.org/v2/2/TinyCore15Wine6.0.zip
   (Wine, LGPL-2.1+).
 - Source code: `boxedwine/source/Boxedwine-0fa70a84-source.tar.gz` (emulator, also
   https://github.com/danoon2/Boxedwine/tree/0fa70a84992fb5bf638f05eaf889e0b465282d90) and
   `boxedwine/source/Boxedwine-26R1.0-source.tar.gz` (release)
 
-The file system archives contain Wine (LGPL-2.1 or later) and parts of Tiny Core Linux (GPL); their
-licences are in the archives or with the upstream projects.
+The file system archives contain Wine (LGPL-2.1 or later) and parts of Tiny Core Linux 15 (GPL); their
+licences are in the archives or with the upstream projects. Their source code is not published on this
+site; it is here:
+
+- Wine 6.0 (file system in `Boxedwine26R1Web.zip` and `win16-extras.zip`):
+  https://dl.winehq.org/wine/source/6.0/wine-6.0.tar.xz
+- Wine 11.0 (web file system v48): https://dl.winehq.org/wine/source/11.0/wine-11.0.tar.xz
+- How Boxedwine builds these file systems from Wine: `tools/buildWine` in the Boxedwine source
+  archives above (https://github.com/danoon2/Boxedwine/tree/0fa70a84992fb5bf638f05eaf889e0b465282d90/tools/buildWine)
+- Tiny Core Linux 15: http://tinycorelinux.net/15.x/x86/release/src/ (the server has no https)
 
 ## js-dos 8.5.4 with emulators 8.5.3 (DOSBox)
 
@@ -38,13 +51,16 @@ licences are in the archives or with the upstream projects.
 
 - Project: https://github.com/EmulatorJS/EmulatorJS, https://emulatorjs.org
 - Licence: GNU General Public License v3.0 (`emulatorjs/LICENSE-GPL-3.0.txt`)
-- Used: unchanged npm package `@emulatorjs/emulatorjs` (folder `data/`) and one core package
-  `@emulatorjs/core-<name>` per system in the same version (npm tag `latest`)
+- Used: unchanged npm package `@emulatorjs/emulatorjs` (folder `data/`, npm tag `latest`) and one core
+  package `@emulatorjs/core-<name>` per system in the same version. If a core has no package in that
+  version, its newest version is used and the fetch script prints a warning; `emulatorjs/cores.html`
+  shows the version of every core.
 - The npm package only has unminified sources; they are joined unchanged into `emulator.min.js`
   (same order as in `loader.js`), `emulator.css` is copied as `emulator.min.css`.
 - Source code: `emulatorjs/source/EmulatorJS-<version>-source.tar.gz`
 - Cores: every core file (`*.data`) contains its own licence text. `emulatorjs/cores.html` lists all cores
-  with version, source repository and licence file. **Some cores do not allow commercial use**, e.g.
+  with version, source repository and licence file; their source code is in those repositories (not
+  published on this site). **Some cores do not allow commercial use**, e.g.
   Snes9x, Genesis Plus GX, PicoDrive, FBNeo and MAME 2003-Plus.
 - BIOS: RunThemAll ships no BIOS files. Some cores include free replacements (AROS Kickstart in PUAE,
   HLE BIOS in mGBA, melonDS, PCSX ReARMed, Yabause; VICE, Fuse and Caprice32 bring their own ROMs).
@@ -86,6 +102,20 @@ versions, licence texts and the games that were checked but not included: [demos
 | Nova the Squirrel 1.0.6a | NovaSquirrel | GPL-3.0 (source in the linked repository) | github.com/NovaSquirrel/NovaTheSquirrel |
 | µCity 1.3 | Antonio Niño Díaz | GPL-3.0 (source in the linked repository) | github.com/AntonioND/ucity |
 
+The demos are published without a copy of their source code. Source code of the exact published
+versions of the GPL demos:
+
+| Demo | Licence | Source code |
+|---|---|---|
+| OpenTTD 15.3 | GPL-2.0 | https://cdn.openttd.org/openttd-releases/15.3/openttd-15.3-source.tar.xz |
+| OpenGFX 8.0 (in the OpenTTD demo) | GPL-2.0 | https://github.com/OpenTTD/OpenGFX/archive/refs/tags/8.0.tar.gz |
+| Tiny Core Linux 17.1 | GPL-2.0 | http://tinycorelinux.net/17.x/x86/release/src/ (the server has no https) |
+| KolibriOS 0.7.7.0+8930 | GPL-2.0 | https://git.kolibrios.org/KolibriOS/kolibrios, commit `d50642c` |
+| ReactOS 0.4.15 | GPL-2.0 | https://github.com/reactos/reactos/archive/refs/tags/0.4.15-release.tar.gz |
+| Pink Wall 1.0.1 | GPL-3.0 | https://github.com/LucianoCSiqueira/pinkwall/archive/refs/tags/v1.0.1.tar.gz |
+| Nova the Squirrel 1.0.6a | GPL-3.0 | https://github.com/NovaSquirrel/NovaTheSquirrel/archive/refs/tags/v1.0.6a.tar.gz |
+| µCity 1.3 | GPL-3.0 | https://github.com/AntonioND/ucity/archive/refs/tags/v1.3.tar.gz |
+
 ## Platform logos (`site/img/platforms/`)
 
 The logos on the demo tiles only show which platform a demo belongs to. The trademarks belong to their
@@ -107,3 +137,13 @@ owners (Microsoft, Commodore, Nintendo); RunThemAll is not affiliated with them.
 - Project: https://github.com/gzuidhof/coi-serviceworker
 - Licence: MIT, Copyright (c) 2021 Guido Zuidhof
 - Used: `coi-serviceworker.js` (commit 7b1d2a0)
+
+## GoatCounter count.js
+
+- Project: https://www.goatcounter.com, https://github.com/arp242/goatcounter
+- Licence: ISC, as stated in the header of the file ("This file is released under the ISC license:
+  https://opensource.org/licenses/ISC"). The file has no copyright line of its own; GoatCounter is
+  Copyright (c) Martin Tournoij.
+- Used: `js/goatcounter-count.js`, an unchanged copy of https://gc.zgo.at/count.js (served by this site
+  instead of gc.zgo.at, because Firefox blocked the external script under COEP). It counts page visits
+  without cookies.

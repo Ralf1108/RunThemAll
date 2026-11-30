@@ -2,6 +2,10 @@
 // Checks for new versions of the pinned emulator runtimes and updates them.
 //
 //   Boxedwine   GitHub release (web build)            danoon2/Boxedwine
+//               Only the release: it gives the Wine 6 file system, the readme and the fallback
+//               emulator. The emulator that is used (own build of BOXEDWINE_COMMIT in
+//               scripts/build-boxedwine.mjs) and the Wine 11 file system (WINE11_FS) are
+//               updated by hand, see docs/development.md.
 //   js-dos      npm package js-dos, plus the emulators version it was built
 //               with and the DOSBox commit of that emulators release
 //   v86         npm package v86, plus its git commit and the SeaBIOS version
@@ -15,8 +19,12 @@
 //   node scripts/update-runtimes.mjs           show what would change (nothing is written)
 //   node scripts/update-runtimes.mjs --apply   write the new versions and download them
 //
+// With --apply the SHA-256 values of the new downloads (BOXEDWINE_SHA256, JSDOS_SHA256, ...)
+// are computed and written too; for that the new files are downloaded once more.
+//
 // After --apply: test the demos (npm run serve), then commit.
 
+import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
@@ -42,6 +50,13 @@ async function getText(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   return res.text();
+}
+
+/** SHA-256 (hex) of a download. */
+async function sha256Of(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  return createHash('sha256').update(new Uint8Array(await res.arrayBuffer())).digest('hex');
 }
 
 /** Reads `const NAME = '...';` from the fetch script. */
@@ -107,18 +122,37 @@ async function latestV86() {
   return { V86_VERSION: version, V86_COMMIT: commit, SEABIOS_VERSION: seabios };
 }
 
+// --- SHA-256 of the new downloads (only with --apply) -----------------------
+
+const boxedwineHashes = async (v) => ({
+  BOXEDWINE_SHA256: await sha256Of(`https://github.com/danoon2/Boxedwine/releases/download/${v.BOXEDWINE_TAG}/${v.BOXEDWINE_ASSET}`),
+});
+const jsDosHashes = async (v) => ({
+  JSDOS_SHA256: await sha256Of(`https://registry.npmjs.org/js-dos/-/js-dos-${v.JSDOS_VERSION}.tgz`),
+});
+async function v86Hashes(v) {
+  const bios = `https://raw.githubusercontent.com/copy/v86/${v.V86_COMMIT}/bios/`;
+  return {
+    V86_SHA256: await sha256Of(`https://registry.npmjs.org/v86/-/v86-${v.V86_VERSION}.tgz`),
+    SEABIOS_BIN_SHA256: await sha256Of(`${bios}seabios.bin`),
+    VGABIOS_BIN_SHA256: await sha256Of(`${bios}vgabios.bin`),
+    BIOS_LICENSE_SHA256: await sha256Of(`${bios}COPYING.LESSER`),
+  };
+}
+
 // --- Main ------------------------------------------------------------------
 
 async function main() {
   let source = await readFile(FETCH_SCRIPT, 'utf8');
   const components = [
-    ['Boxedwine', latestBoxedwine],
-    ['js-dos', latestJsDos],
-    ['v86', latestV86],
+    ['Boxedwine', latestBoxedwine, boxedwineHashes],
+    ['js-dos', latestJsDos, jsDosHashes],
+    ['v86', latestV86, v86Hashes],
   ];
 
   const changes = [];
-  for (const [label, latest] of components) {
+  const updated = []; // [wanted versions, hash function] of each component with an update
+  for (const [label, latest, hashes] of components) {
     let wanted;
     try {
       wanted = await latest();
@@ -136,8 +170,10 @@ async function main() {
       console.log(`  ${name}: ${readConst(source, name)} → ${value}`);
       changes.push([name, readConst(source, name), value]);
     }
+    updated.push([wanted, hashes]);
   }
   console.log('EmulatorJS: always downloaded in its newest stable version.');
+  console.log('Boxedwine build (BOXEDWINE_COMMIT) and Wine 11 file system (WINE11_FS): not checked, update by hand.');
 
   if (changes.length === 0) {
     console.log('\nEverything is up to date.');
@@ -148,8 +184,16 @@ async function main() {
     return;
   }
 
-  // The SkiFree demo is part of the Boxedwine release: keep its URL in step.
+  console.log('\nComputing the SHA-256 of the new downloads …');
+  for (const [wanted, hashes] of updated) {
+    for (const [name, value] of Object.entries(await hashes(wanted))) {
+      if (readConst(source, name) !== value) changes.push([name, readConst(source, name), value]);
+    }
+  }
+
+  // The SkiFree demo is part of the Boxedwine release: keep its URL and SHA-256 in step.
   const oldRelease = `https://github.com/danoon2/Boxedwine/releases/download/${readConst(source, 'BOXEDWINE_TAG')}/${readConst(source, 'BOXEDWINE_ASSET')}`;
+  const oldReleaseHash = readConst(source, 'BOXEDWINE_SHA256');
   for (const [name, , value] of changes) source = writeConst(source, name, value);
   const newRelease = `https://github.com/danoon2/Boxedwine/releases/download/${readConst(source, 'BOXEDWINE_TAG')}/${readConst(source, 'BOXEDWINE_ASSET')}`;
   await writeFile(FETCH_SCRIPT, source);
@@ -157,8 +201,9 @@ async function main() {
   if (newRelease !== oldRelease) {
     const demos = await readFile(DEMOS, 'utf8');
     if (demos.includes(oldRelease)) {
-      await writeFile(DEMOS, demos.split(oldRelease).join(newRelease));
-      console.log('demos/demos.json: SkiFree download link set to the new Boxedwine release.');
+      const newReleaseHash = readConst(source, 'BOXEDWINE_SHA256');
+      await writeFile(DEMOS, demos.split(oldRelease).join(newRelease).split(oldReleaseHash).join(newReleaseHash));
+      console.log('demos/demos.json: SkiFree download link and SHA-256 set to the new Boxedwine release.');
     }
   }
 
