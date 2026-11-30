@@ -1,7 +1,7 @@
 // End-to-end encryption of multiplayer rooms, against a running relay (RELAY, default
 // ws://localhost:8090): names, packets and messages, safety codes, forward secrecy, replays,
 // what the relay sees, wrong password, new keys when a member leaves, PCs (sealed Ethernet, DHCP).
-//   cd netplay && go run . -config config.dev.json     (in another terminal)
+//   cd ../Blindswitch && go run . -config config.dev.json     (BlindSwitch checkout, in another terminal)
 //   node tests/netplay/encryption.test.mjs
 const root = new URL('../../site/js/', import.meta.url).href;
 const { roomSecrets, cleanRoomName } = await import(root + 'netcrypt.js');

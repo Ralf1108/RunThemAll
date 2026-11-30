@@ -16,7 +16,7 @@ npm run serve   # http://localhost:8080
 | `npm start` | `fetch` and `serve` in one go |
 | `npm run fetch:force` | downloads everything again, also what is already there |
 | `npm run serve:no-coi` | server without the COOP/COEP headers, like GitHub Pages |
-| `npm run test:netplay` | multiplayer encryption and man-in-the-middle tests; needs a relay on `ws://localhost:8090` (`cd netplay && go run . -config config.dev.json`, or `RELAY=…`) |
+| `npm run test:netplay` | multiplayer encryption and man-in-the-middle tests; needs a relay on `ws://localhost:8090` (BlindSwitch: `go run . -config config.dev.json` in its checkout, see below; or `RELAY=…`) |
 
 ## Update the emulators
 
@@ -151,16 +151,18 @@ scripts/
   serve.mjs            local test server with COOP/COEP headers
 ```
 
-## Netplay relay
+## Multiplayer relay (BlindSwitch)
 
-`blindswitch/` (BlindSwitch) is a separate Go program (the relay server for playing together over the network);
-see `blindswitch/README.md` for running and options, `blindswitch/SPECIFICATION.md` for the protocol
-(it is self-contained and can move into its own repository, see `blindswitch/MOVING.md`), and
-`concepts/netplay-recherche.md` for the research behind it. It is not part of the static site
-and not deployed by the Pages workflow.
+The relay server for playing together over the network is **BlindSwitch**, a separate Go program
+in its own repository: [https://github.com/Ralf1108/Blindswitch](https://github.com/Ralf1108/Blindswitch) (README for running and options, SPECIFICATION.md for the
+protocol). Its history up to 30 Nov 2026 is also here, in the folders `netplay/` and
+`blindswitch/`; `concepts/netplay-recherche.md` has the research behind it. It is not part of the
+static site and not deployed by the Pages workflow. For local multiplayer tests, check it out next
+to RunThemAll and start it:
 
 ```sh
-cd netplay && go test ./... && go run .   # relay on ws://localhost:8090
+git clone https://github.com/Ralf1108/Blindswitch.git ../Blindswitch
+cd ../Blindswitch && go test ./... && go run . -config config.dev.json   # relay on ws://localhost:8090
 ```
 
 The page uses `ws://localhost:8090` as relay by default when it runs on localhost.

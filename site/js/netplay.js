@@ -1,6 +1,7 @@
-// Netplay: the browser side of the relay in /netplay (Go). One WebSocket per player carries
+// Netplay: the browser side of the relay BlindSwitch (Go). One WebSocket per player carries
 // the room handshake (JSON text messages) and the network packets of the emulator (binary
-// messages: 4 bytes peer ID, big endian, then the packet). Protocol: blindswitch/SPECIFICATION.md;
+// messages: 4 bytes peer ID, big endian, then the packet). Protocol: SPECIFICATION.md of the relay
+// BlindSwitch (https://github.com/Ralf1108/Blindswitch);
 // encryption: docs/multiplayer-encryption.md.
 // With a room cipher (netcrypt.js) packets, messages and player names are end-to-end encrypted
 // with session keys (ECDH, forward secrecy): the relay only sees sealed bytes.
@@ -47,7 +48,7 @@ export const ethernetProtocol = (token) => `blindswitch.${token}`;
 
 /**
  * Proof of work before a new room is made (the relay asks for it with a "proof" message when the
- * room does not exist yet; blindswitch/SPECIFICATION.md): the number n whose
+ * room does not exist yet; SPECIFICATION.md of BlindSwitch): the number n whose
  * SHA-256 hash with the relay's challenge (16 bytes, then n as 8 bytes big endian) starts with
  * `bits` zero bits. About 2^bits hashes: 18 take a computer about a second, a phone a few; a busy
  * relay asks for up to 3 bits more.

@@ -1,5 +1,0 @@
-{
-  "origins": ["*"],
-  "bans": { "exempt": ["127.0.0.0/8", "::1"], "log": "" },
-  "autoOff": { "maxBans": 0, "stateFile": "" }
-}

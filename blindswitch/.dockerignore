@@ -1,6 +1,0 @@
-.git
-.github
-dist
-loadtest
-*_test.go
-*.md

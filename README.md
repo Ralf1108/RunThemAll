@@ -68,7 +68,7 @@ Where they come from: [demos/README.md](demos/README.md)
 - **Multiplayer** (beta): *Multiplayer* at the top right, everybody enters the same room name
   and password (the page suggests random ones; a wrong password is another, empty room). Then
   start the same game; the multiplayer demos connect by themselves. Several players on one
-  computer: one browser window each, not tabs. Needs a relay server ([blindswitch/](blindswitch/)).
+  computer: one browser window each, not tabs. Needs a relay server ([BlindSwitch](https://github.com/Ralf1108/Blindswitch)).
 - **Invite a friend**: in a room, *Invite* next to the game (or *Share link* in the room) copies a
   link. Whoever opens it enters the room by itself and starts the same demo. The link contains the
   room password (after the `#`, which browsers never send to a server), so only send it to friends.
@@ -158,8 +158,8 @@ For developers:
 
 - [docs/development.md](docs/development.md): run it locally, update the emulators, publish it
 - [docs/specification.md](docs/specification.md): how it works inside
-- [blindswitch/](blindswitch/): **BlindSwitch**, the relay server for multiplayer, a self-contained component
-  ([README](blindswitch/README.md), [specification](blindswitch/SPECIFICATION.md));
+- [BlindSwitch](https://github.com/Ralf1108/Blindswitch): the relay server for multiplayer, its own repository
+  ([README](https://github.com/Ralf1108/Blindswitch#readme), [specification](https://github.com/Ralf1108/Blindswitch/blob/main/SPECIFICATION.md));
 - [docs/multiplayer-encryption.md](docs/multiplayer-encryption.md): how the page encrypts multiplayer;
   tests with `npm run test:netplay` (encryption and a man-in-the-middle attack, against a running relay)
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): all included projects and their licences
