@@ -1,4 +1,4 @@
-module github.com/Ralf1108/RunThemAll/netplay
+module github.com/Ralf1108/RunThemAll/blindswitch
 
 go 1.24
 

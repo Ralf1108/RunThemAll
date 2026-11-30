@@ -149,9 +149,9 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      Windows programs (Boxedwine, experimental) get a virtual LAN on the level of sockets
      (`js/wine-net.js`, hooked into the patched `boxedwine.js`): address 192.168.78.n, TCP and UDP
      to the other players, no internet. Windows programs can get start parameters like DOS programs.
-     The toolbar shows "Room … · host/guest · n players". Relay: `netplay/` (Go), with rate limits per
+     The toolbar shows "Room … · host/guest · n players". Relay: `blindswitch/` (Go), with rate limits per
      player and address and temporary bans of addresses that overdo it (wrong passwords, guessing,
-     flooding; `netplay/guard.go`); a banned page shows the relay's message with the end of the ban.
+     flooding; `blindswitch/guard.go`); a banned page shows the relay's message with the end of the ban.
    - Touch on the emulator area (`.screen`, `touch-action: none`) goes to the emulator as mouse or touch input;
      it does not scroll or zoom the page.
    - *Quit*: reloads the page.
@@ -301,8 +301,8 @@ CD tracks next to a `.cue` are not listed; the `.cue` is started with all its tr
 ### 5.6 Multiplayer: relay and encryption
 
 Browsers cannot connect to each other directly, so all players of a room talk through a relay
-server (`netplay/`, Go, a pure switch without game logic; a self-contained component with its own
-README, SPECIFICATION.md and release workflows, see netplay/MOVING.md). The relay must
+server (`blindswitch/`, Go, a pure switch without game logic; a self-contained component with its own
+README, SPECIFICATION.md and release workflows, see blindswitch/MOVING.md). The relay must
 not be able to read anything: everything is end-to-end encrypted in the browser with the Web
 Crypto API (`site/js/netcrypt.js`, `site/js/netplay.js`, `site/js/pc-net.js`), comparable to TLS
 with a pre-shared key and ECDHE, with room name and password in place of a certificate. Details:
@@ -360,7 +360,7 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
   strikes for limits hit, broken handshakes, missing proof of work, unknown Ethernet tokens and
   flooding; 20 strikes in 10 minutes ban the address for 10 minutes (three
   times as long per further ban within a day: 30 min, 90 min … at most 24 h), open connections are closed, the page shows the end
-  of the ban (`netplay/guard.go`, see netplay/README.md); four banned IPv6 /64 networks of one
+  of the ban (`blindswitch/guard.go`, see blindswitch/README.md); four banned IPv6 /64 networks of one
   /48 ban the /48. Every ban is written to a ban list
   (`bans.jsonl`, read again at a restart, entries removed after 24 hours); more than 10 bans
   within an hour switch the relay off (auto-off, soft by default: running games go on, nobody new
@@ -370,7 +370,7 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
   (names, order, safety codes, forward secrecy, replays, relay sees no plain text, PCs) and
   `tests/netplay/mitm.test.mjs` with a malicious relay (`tests/netplay/mitm-relay.mjs`) that swaps
   keys: when it knows name and password it reads along but the safety codes differ (or none
-  appears); without the password it reads nothing. The relay itself: `go test ./...` in `netplay/`.
+  appears); without the password it reads nothing. The relay itself: `go test ./...` in `blindswitch/`.
 
 ## 6. Build and delivery
 

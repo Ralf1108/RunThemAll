@@ -14,7 +14,7 @@ import (
 // Ethernet ports for PC emulators with a network card (v86). v86 connects to a relay URL by
 // itself and sends every Ethernet frame as one binary WebSocket message, so the port is its
 // own WebSocket: /v1/eth. The token from the "joined" message of the control socket says whose
-// port it is; it travels as WebSocket subprotocol "netplay.<token>" (ethToken). The room works
+// port it is; it travels as WebSocket subprotocol "blindswitch.<token>" (ethToken). The room works
 // as a switch: it learns which MAC address is behind which port.
 
 // EthPort is one network card in the room.
@@ -157,7 +157,7 @@ func (s *Switch) Forward(from *EthPort, frame []byte) {
 }
 
 // ethToken reads the member's token from the subprotocols the client offers
-// (Sec-WebSocket-Protocol: netplay.<token>). Not from the URL: URLs end up in the logs of
+// (Sec-WebSocket-Protocol: blindswitch.<token>). Not from the URL: URLs end up in the logs of
 // proxies and in browser histories, and the token is a secret. proto is the offered
 // subprotocol as it is: the relay has to select exactly that one, or the browser gives up.
 func ethToken(r *http.Request) (token, proto string) {
@@ -172,7 +172,7 @@ func ethToken(r *http.Request) (token, proto string) {
 	return "", ""
 }
 
-const ethProtocol = "netplay."
+const ethProtocol = "blindswitch."
 
 func (h *Hub) serveEthernet(w http.ResponseWriter, r *http.Request) {
 	ip := h.clientIP(r)

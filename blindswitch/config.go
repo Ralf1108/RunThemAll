@@ -14,7 +14,7 @@ import (
 // FileConfig is config.json: every setting of the relay. Missing fields keep their defaults
 // (DefaultConfig); unknown fields are an error, so typos do not go unnoticed. Durations are
 // strings like "10m" or "12h", sizes strings like "64KB" or "200MB" (or plain numbers: seconds,
-// bytes). `netplay -print-config` prints the defaults as a starting point.
+// bytes). `blindswitch -print-config` prints the defaults as a starting point.
 type FileConfig struct {
 	Listen     string   `json:"listen"`
 	TLS        tlsFile  `json:"tls"`

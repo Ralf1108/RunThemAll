@@ -153,9 +153,9 @@ scripts/
 
 ## Netplay relay
 
-`netplay/` is a separate Go program (the relay server for playing together over the network);
-see `netplay/README.md` for running and options, `netplay/SPECIFICATION.md` for the protocol
-(it is self-contained and can move into its own repository, see `netplay/MOVING.md`), and
+`blindswitch/` (BlindSwitch) is a separate Go program (the relay server for playing together over the network);
+see `blindswitch/README.md` for running and options, `blindswitch/SPECIFICATION.md` for the protocol
+(it is self-contained and can move into its own repository, see `blindswitch/MOVING.md`), and
 `concepts/netplay-recherche.md` for the research behind it. It is not part of the static site
 and not deployed by the Pages workflow.
 

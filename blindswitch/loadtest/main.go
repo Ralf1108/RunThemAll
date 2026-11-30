@@ -1,7 +1,7 @@
-// Load test for the netplay relay. Start the relay with high limits and without proof of work
+// Load test for BlindSwitch. Start the relay with high limits and without proof of work
 // first:
 //
-//	netplay -config loadtest/config.json
+//	blindswitch -config loadtest/config.json
 //
 // then one of
 //

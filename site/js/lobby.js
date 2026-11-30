@@ -303,7 +303,7 @@ export function initLobby($, appHooks) {
     } else activities.delete(from);
     render();
   });
-  // A new room costs a proof of work (netplay/SPECIFICATION.md); 18 bits are about a second.
+  // A new room costs a proof of work (blindswitch/SPECIFICATION.md); 18 bits are about a second.
   // More bits: the relay is busy or this address opened many rooms. Each bit doubles the time.
   client.addEventListener('proof', (e) => {
     const bits = e.detail;

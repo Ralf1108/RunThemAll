@@ -1,4 +1,4 @@
-# Netplay relay: specification
+# BlindSwitch: specification
 
 Protocol version **v1** (the path `/v1`). This document describes what the relay does; how to run
 it is in [README.md](README.md). Names like `rooms.maxMembers` are fields of `config.json` (all
@@ -41,7 +41,7 @@ settings and defaults: README, section Settings).
 | `/` | HTTP GET | plain text: name and version |
 | `/healthz` | HTTP GET | JSON `{"ok":true,"version","rooms","clients","connections","banned","trafficToday","proofOfWork":{"bits","roomsLastMinute"}}` (6.3, 6.4); `bits`: what a new room costs now for an address that opened none lately |
 | `/v1` | WebSocket | control socket: room handshake, packets, messages |
-| `/v1/eth` | WebSocket, subprotocol `netplay.<token>` | Ethernet port of the member with this token (section 5) |
+| `/v1/eth` | WebSocket, subprotocol `blindswitch.<token>` | Ethernet port of the member with this token (section 5) |
 
 WebSocket connections check the `Origin` against `origins` (`*`: any). A connection refused by
 the limits per address gets HTTP 429, a banned address HTTP 403 (control socket: see 4.2), and
@@ -182,8 +182,8 @@ For emulated PCs with a network card. The port belongs to the member whose token
 closes when the member leaves. A member can open several ports.
 
 - **The token** comes from `joined`. The client offers the WebSocket subprotocol
-  `netplay.<token>` (header `Sec-WebSocket-Protocol`; in a browser:
-  `new WebSocket(url, "netplay." + token)`), and the relay selects exactly this subprotocol in
+  `blindswitch.<token>` (header `Sec-WebSocket-Protocol`; in a browser:
+  `new WebSocket(url, "blindswitch." + token)`), and the relay selects exactly this subprotocol in
   its answer. The token is not part of the URL: URLs end up in proxy logs and browser
   histories. `?token=` is not read. Without a known token the answer is HTTP 403 (and a strike).
 - Every binary message is one Ethernet frame (at least 14 bytes; text messages are ignored).

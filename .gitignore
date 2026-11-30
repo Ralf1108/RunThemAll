@@ -38,6 +38,6 @@ desktop.ini
 .claude/settings.local.json
 
 # Netplay relay builds
-netplay/netplay
-netplay/*.exe
+blindswitch/blindswitch
+blindswitch/*.exe
 

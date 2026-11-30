@@ -423,7 +423,7 @@ func (h *Hub) Routes() http.Handler {
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, _ = w.Write([]byte("Netplay relay " + Version + "\nWebSocket: /v1 (control and packets), /v1/eth (Ethernet frames)\n"))
+		_, _ = w.Write([]byte("BlindSwitch " + Version + "\nWebSocket: /v1 (control and packets), /v1/eth (Ethernet frames)\n"))
 	})
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		h.mu.Lock()

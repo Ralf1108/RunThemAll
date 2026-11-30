@@ -1,4 +1,4 @@
-# Netplay relay
+# BlindSwitch
 
 A small WebSocket server that lets browsers talk to each other in **rooms**. Browsers cannot open
 raw TCP or UDP sockets or accept connections, so every page sends its data to this relay, and the
@@ -31,15 +31,15 @@ players, and a malicious-relay test of RunThemAll's end-to-end encryption; no lo
 Build it with Go 1.24 or newer:
 
 ```sh
-go build -o netplay .
-./netplay                          # listens on :8090, plain WebSocket, default settings
-./netplay -print-config > config.json   # all settings with their defaults, to edit
-./netplay                          # now with config.json from the working directory
+go build -o blindswitch .
+./blindswitch                          # listens on :8090, plain WebSocket, default settings
+./blindswitch -print-config > config.json   # all settings with their defaults, to edit
+./blindswitch                          # now with config.json from the working directory
 ```
 
 | Command line | Meaning |
 |---|---|
-| `-config FILE` | settings file (also `NETPLAY_CONFIG`); default `config.json` in the working directory if it exists, else the defaults |
+| `-config FILE` | settings file (also `BLINDSWITCH_CONFIG`); default `config.json` in the working directory if it exists, else the defaults |
 | `-print-config` | print the settings in effect as JSON and exit |
 | `-unlock` | switch the relay on again after an [auto-off](#auto-off) (deletes the state file) |
 | `-version` | print the version and exit |
@@ -78,10 +78,10 @@ A public relay behind such a proxy, used only by RunThemAll, needs just this `co
 Docker (settings, ban log and auto-off state in the volume `/data`):
 
 ```sh
-docker build -t netplay-relay .
-docker run -d --restart unless-stopped -v netplay-data:/data -p 127.0.0.1:8090:8090 \
+docker build -t blindswitch .
+docker run -d --restart unless-stopped -v blindswitch-data:/data -p 127.0.0.1:8090:8090 \
   --read-only --cap-drop ALL --security-opt no-new-privileges \
-  --memory 512m --cpus 2 --pids-limit 100 netplay-relay
+  --memory 512m --cpus 2 --pids-limit 100 blindswitch
 ```
 
 Put `config.json` into the volume (`/data/config.json`), or start with `-config /path/in/container`.
@@ -98,7 +98,7 @@ The options lock the container in, so that even a bug in the relay can do little
 | `--pids-limit 100` | at most 100 processes and threads in the container (the relay uses about 10–20); stops anything that would start processes without end. It does not limit the CPU |
 
 With systemd instead of Docker the same: `DynamicUser=yes`, `ProtectSystem=strict`,
-`StateDirectory=netplay`, `NoNewPrivileges=yes`, `MemoryMax=512M`, `CPUQuota=200%`, `TasksMax=100`.
+`StateDirectory=blindswitch`, `NoNewPrivileges=yes`, `MemoryMax=512M`, `CPUQuota=200%`, `TasksMax=100`.
 
 For local development: `go run . -config config.dev.json` (any page, no limits for this computer,
 no files written).
@@ -330,7 +330,7 @@ too slowly loses packets from its queue (256 messages, at most `connections.queu
 queues together at most `connections.queueTotal` 256 MB).
 
 ```sh
-./netplay -config loadtest/config.json    # :8091, no limits for this computer, no proof of work
+./blindswitch -config loadtest/config.json    # :8091, no limits for this computer, no proof of work
 go run ./loadtest -mode game -rooms 250 -members 4 -rate 35 -size 100
 ```
 

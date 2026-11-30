@@ -1,7 +1,7 @@
 # Multiplayer: encryption and emulators
 
-How the RunThemAll page uses the relay server ([netplay/](../netplay/), its protocol in
-[netplay/SPECIFICATION.md](../netplay/SPECIFICATION.md)). The relay only passes data on; everything
+How the RunThemAll page uses the relay server ([blindswitch/](../blindswitch/), its protocol in
+[blindswitch/SPECIFICATION.md](../blindswitch/SPECIFICATION.md)). The relay only passes data on; everything
 described here happens in the browser. Overview for everybody: the *?* in the room panel and
 [README: Playing together](../README.md#playing-together-and-encryption).
 
@@ -9,7 +9,7 @@ described here happens in the browser. Overview for everybody: the *?* in the ro
 
 Two layers protect the traffic:
 
-- **Transport (TLS):** run the relay with `wss://` (certificate or reverse proxy, see [netplay/README.md](../netplay/README.md#run-it)).
+- **Transport (TLS):** run the relay with `wss://` (certificate or reverse proxy, see [blindswitch/README.md](../blindswitch/README.md#run-it)).
   This hides everything from the networks in between. Pages on https can only use `wss://`.
 - **End to end (in the browser, [`site/js/netcrypt.js`](../site/js/netcrypt.js), [`site/js/netplay.js`](../site/js/netplay.js)):** everything the
   players send each other is sealed with AES-256-GCM before it leaves the browser. The relay, its

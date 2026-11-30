@@ -65,7 +65,7 @@ func dial(t *testing.T, url string) *testClient {
 func tryDialEth(base, token string) (*websocket.Conn, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	conn, _, err := websocket.Dial(ctx, base+"/v1/eth", &websocket.DialOptions{Subprotocols: []string{"netplay." + token}})
+	conn, _, err := websocket.Dial(ctx, base+"/v1/eth", &websocket.DialOptions{Subprotocols: []string{"blindswitch." + token}})
 	return conn, err
 }
 
@@ -76,7 +76,7 @@ func dialEth(t *testing.T, base, token string) *testClient {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.CloseNow() })
-	if got := conn.Subprotocol(); got != "netplay."+token {
+	if got := conn.Subprotocol(); got != "blindswitch."+token {
 		t.Fatalf("the relay selected the subprotocol %q, a browser would give up", got)
 	}
 	return &testClient{t: t, conn: conn}
@@ -362,7 +362,7 @@ func TestEthernetSwitch(t *testing.T) {
 	}
 }
 
-// The token of an Ethernet port comes as WebSocket subprotocol "netplay.<token>" only.
+// The token of an Ethernet port comes as WebSocket subprotocol "blindswitch.<token>" only.
 func TestEthernetToken(t *testing.T) {
 	base := startRelay(t, DefaultConfig())
 	a := dial(t, base+"/v1")
@@ -374,11 +374,11 @@ func TestEthernetToken(t *testing.T) {
 	// Among other subprotocols it is found too.
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	conn, _, err := websocket.Dial(ctx, base+"/v1/eth", &websocket.DialOptions{Subprotocols: []string{"binary", "netplay." + ja.Token}})
+	conn, _, err := websocket.Dial(ctx, base+"/v1/eth", &websocket.DialOptions{Subprotocols: []string{"binary", "blindswitch." + ja.Token}})
 	if err != nil {
 		t.Fatalf("token as second subprotocol: %v", err)
 	}
-	if conn.Subprotocol() != "netplay."+ja.Token {
+	if conn.Subprotocol() != "blindswitch."+ja.Token {
 		t.Fatalf("selected subprotocol %q", conn.Subprotocol())
 	}
 	conn.CloseNow()
@@ -399,7 +399,7 @@ func TestEthernetToken(t *testing.T) {
 	// A subprotocol without the prefix is no token.
 	if c, _, err := websocket.Dial(ctx, base+"/v1/eth", &websocket.DialOptions{Subprotocols: []string{ja.Token}}); err == nil {
 		c.CloseNow()
-		t.Fatal("token without the prefix netplay. was accepted")
+		t.Fatal("token without the prefix blindswitch. was accepted")
 	}
 }
 

@@ -1,4 +1,4 @@
-// Netplay relay: rooms for browsers, packets, JSON messages and a virtual Ethernet switch (made for RunThemAll).
+// BlindSwitch: rooms for browsers, packets, JSON messages and a virtual Ethernet switch (made for RunThemAll).
 //
 // Browsers cannot open raw TCP/UDP sockets, so every emulator sends its network packets
 // to this relay over a WebSocket and the relay passes them on to the other members of the
@@ -6,9 +6,9 @@
 //
 // All settings are in config.json (config.go); without it the defaults apply:
 //
-//	netplay                          # config.json in the working directory, if there is one
-//	netplay -config /etc/netplay.json
-//	netplay -print-config > config.json   # all settings with their defaults
+//	blindswitch                                # config.json in the working directory, if there is one
+//	blindswitch -config /etc/blindswitch.json
+//	blindswitch -print-config > config.json    # all settings with their defaults
 package main
 
 import (
@@ -31,7 +31,7 @@ import (
 var Version = "dev"
 
 func main() {
-	configPath := flag.String("config", os.Getenv("NETPLAY_CONFIG"), "settings file (default: config.json in the working directory, if there is one)")
+	configPath := flag.String("config", os.Getenv("BLINDSWITCH_CONFIG"), "settings file (default: config.json in the working directory, if there is one)")
 	printConfig := flag.Bool("print-config", false, "print the settings in effect (or the defaults) as config.json and exit")
 	unlock := flag.Bool("unlock", false, "switch the relay on again after an auto-off (deletes the state file)")
 	showVersion := flag.Bool("version", false, "print the version and exit")
@@ -105,7 +105,7 @@ func main() {
 	if path != "" {
 		settings = path
 	}
-	log.Printf("netplay %s listening on %s (settings: %s, origins: %s)", Version, cfg.Addr, settings, strings.Join(cfg.Origins, ","))
+	log.Printf("blindswitch %s listening on %s (settings: %s, origins: %s)", Version, cfg.Addr, settings, strings.Join(cfg.Origins, ","))
 	if cfg.TLSCert != "" {
 		err = srv.ServeTLS(ln, cfg.TLSCert, cfg.TLSKey)
 	} else {
