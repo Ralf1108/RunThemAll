@@ -158,7 +158,8 @@ Missing fields keep their default, unknown fields are an error. Durations as `"9
 | `log.rooms` | `false` | log lines about rooms and peers (joined, left with its traffic, closed, Ethernet port opened); off: only the start, bans, auto-off and warnings are logged |
 | `lan` | `"192.168.77.0/24"` | network of every room for the DHCP server (/16 to /28); `"off"`: no DHCP |
 
-`GET /healthz` answers `{"ok":true,"version":…,"rooms":…,"clients":…,"connections":…,"banned":…,"trafficToday":…}`
+`GET /healthz` answers `{"ok":true,"version":…,"rooms":…,"clients":…,"connections":…,"banned":…,"trafficToday":…,"proofOfWork":{"bits":18,"roomsLastMinute":…}}`
+(`bits`: what a new room costs now; more than `rooms.proofOfWork` means the relay is busy)
 for monitoring (`trafficToday`: bytes delivered since 00:00 UTC); after an auto-off HTTP 503 with
 `"ok":false` and `"off":{"since":…,"reason":…}`, over the traffic budget of the day HTTP 503 with
 `"ok":false` and `"budget":true`.

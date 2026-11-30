@@ -89,7 +89,8 @@ function leadingZeroBits(bytes) {
 
 /**
  * A player in a room. Events: "members" (detail: Member[]), "packet" (detail: {from, data}),
- * "message" (detail: {from, data}) and "close" (detail: reason text).
+ * "message" (detail: {from, data}), "close" (detail: reason text) and "proof" (detail: bits of
+ * the proof of work for a new room).
  */
 export class NetplayClient extends EventTarget {
   constructor() {
@@ -214,6 +215,8 @@ export class NetplayClient extends EventTarget {
           timer = setTimeout(() => { fail('The relay did not answer.'); ws.close(); }, 60000);
           ask({});
         } else if (msg.type === 'proof') {
+          // Event "proof" (detail: bits): the page can say that a busy relay takes longer.
+          this.dispatchEvent(new CustomEvent('proof', { detail: Number(msg.bits) || 0 }));
           solveProofOfWork(String(msg.challenge ?? ''), Number(msg.bits) || 0, gone).then((pow) => ask({ pow }));
         } else if (msg.type === 'bye') {
           this.bye = String(msg.message ?? '').slice(0, 200);

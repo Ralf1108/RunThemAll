@@ -433,6 +433,28 @@ func TestSoftAutoOff(t *testing.T) {
 	}
 }
 
+// /healthz shows what a new room costs now and how many rooms were created within the minute.
+func TestHealthzShowsProofOfWork(t *testing.T) {
+	cfg := guardConfig()
+	cfg.PowBits, cfg.PowBusy = 4, 2
+	cfg.CreatePerMin, cfg.JoinPerMin = 1000, 1000
+	cfg.Guard.BanExempt = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8"), netip.MustParsePrefix("::1/128")}
+	base := startRelay(t, cfg)
+	url := base + "/v1"
+	check := func(bits, rooms float64) {
+		t.Helper()
+		_, health := healthz(t, "http"+strings.TrimPrefix(base, "ws"))
+		pow, _ := health["proofOfWork"].(map[string]any)
+		if pow["bits"] != bits || pow["roomsLastMinute"] != rooms {
+			t.Fatalf("proofOfWork in /healthz: %v, want %v bits after %v rooms", health["proofOfWork"], bits, rooms)
+		}
+	}
+	check(4, 0)
+	createRoom(t, url, "h1")
+	createRoom(t, url, "h2")
+	check(5, 2) // busy from 2 rooms within the minute
+}
+
 func healthz(t *testing.T, httpURL string) (int, map[string]any) {
 	t.Helper()
 	resp, err := http.Get(httpURL + "/healthz")

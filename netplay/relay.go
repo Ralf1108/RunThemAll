@@ -433,7 +433,7 @@ func (h *Hub) Routes() http.Handler {
 		banned, conns := h.guard.Stats()
 		today, over := h.budget.state(time.Now())
 		status := map[string]any{"ok": true, "version": Version, "rooms": rooms, "clients": peers, "connections": conns,
-			"banned": banned, "trafficToday": today}
+			"banned": banned, "trafficToday": today, "proofOfWork": h.powStatus()}
 		code := http.StatusOK
 		if over {
 			status["ok"] = false
@@ -1001,13 +1001,31 @@ func (h *Hub) powBits(ip string) int {
 	n := newerThan(h.created, now.Add(-powBusyWindow))
 	m := newerThan(h.createdBy[ipKey(ip)], now.Add(-powAddrWindow))
 	h.mu.Unlock()
-	extra := max(0, m-powFree)
+	return h.cfg.PowBits + min(max(0, m-powFree)+h.busyBits(n), powExtra)
+}
+
+// busyBits: the bits everybody pays more while n rooms were created within the last minute.
+func (h *Hub) busyBits(n int) int {
+	extra := 0
 	if busy := h.cfg.PowBusy; busy > 0 {
 		for t := busy; n >= t && extra < powExtra; t *= 2 {
 			extra++
 		}
 	}
-	return h.cfg.PowBits + min(extra, powExtra)
+	return extra
+}
+
+// powStatus for /healthz: what a new room costs now (for an address that opened none lately),
+// and how many rooms were created within the last minute.
+func (h *Hub) powStatus() map[string]any {
+	h.mu.Lock()
+	n := newerThan(h.created, time.Now().Add(-powBusyWindow))
+	h.mu.Unlock()
+	bits := 0
+	if h.cfg.PowBits > 0 {
+		bits = h.cfg.PowBits + h.busyBits(n)
+	}
+	return map[string]any{"bits": bits, "roomsLastMinute": n}
 }
 
 // newerThan: how many of the times (oldest first) are after t.

@@ -303,6 +303,13 @@ export function initLobby($, appHooks) {
     } else activities.delete(from);
     render();
   });
+  // A new room costs a proof of work (netplay/SPECIFICATION.md); 18 bits are about a second.
+  // More bits: the relay is busy or this address opened many rooms. Each bit doubles the time.
+  client.addEventListener('proof', (e) => {
+    const bits = e.detail;
+    if (bits <= 18) $('np-enter').textContent = 'Making the room …';
+    else $('np-enter').textContent = `Making the room: the relay is busy, about ${2 ** (bits - 18)} s …`;
+  });
   client.addEventListener('close', (e) => {
     activities.clear();
     sessionStorage.removeItem(REJOIN_KEY);

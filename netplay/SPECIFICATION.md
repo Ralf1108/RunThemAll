@@ -39,7 +39,7 @@ settings and defaults: README, section Settings).
 | Path | Kind | Purpose |
 |---|---|---|
 | `/` | HTTP GET | plain text: name and version |
-| `/healthz` | HTTP GET | JSON `{"ok":true,"version","rooms","clients","connections","banned","trafficToday"}` (6.3, 6.4) |
+| `/healthz` | HTTP GET | JSON `{"ok":true,"version","rooms","clients","connections","banned","trafficToday","proofOfWork":{"bits","roomsLastMinute"}}` (6.3, 6.4); `bits`: what a new room costs now for an address that opened none lately |
 | `/v1` | WebSocket | control socket: room handshake, packets, messages |
 | `/v1/eth` | WebSocket, subprotocol `netplay.<token>` | Ethernet port of the member with this token (section 5) |
 
