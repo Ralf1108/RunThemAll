@@ -342,11 +342,19 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
   the sender's sending key (AES-256-GCM; the nonce is the sender's 8-byte sequence number, which
   travels in front; sender, receiver and kind as additional data; 24 bytes more per packet):
   forward secrecy. When a member leaves, everybody makes a new sending key, so who left cannot
-  read on.
+  read on. The sending key goes only to a member the relay lists in the room whose hello knows the
+  own session (never to a session that only sent a hello); a session that left never counts again
+  on the same connection. A lost hello or key message is asked for again (`hello?`, `key?`, at
+  most every 3 s per member), since the relay drops data over its limits.
 - **Safety code.** 12 digits, made in a round of commit and reveal for every set of members
   (each player sends the hash of a random number, then the number once it has all hashes; the
   code is the hash of all numbers and keys): the same for everybody exactly when nobody replaced
-  keys, and nobody in between can try keys until the codes match. Shown in the room.
+  keys, and nobody in between can try keys until the codes match. Everybody who holds the own
+  sending key is part of the round. Shown in the room ("not confirmed yet" until the round ends).
+- **Connecting.** The page waits up to 2 minutes for the relay's first answer: the public relay
+  runs in a cloud container that sleeps when nobody uses it and needs up to 90 s to wake up
+  (cold start). After 4 s without an answer the button says "Waking up the relay, up to 90
+  seconds …". A new room costs a proof of work after that (`proof` message, about a second).
 - **Replay protection.** Data counts only from a session that proved to be live (its hello lists
   the receiver's own fresh session) and only with a higher sequence number than before.
 - **PCs (v86).** The frames go through `pc-net.js`: MAC addresses, the sender's session and the
@@ -446,6 +454,10 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
 | Tiny Core in two browsers, encrypted room | DHCP 192.168.77.10 / .11, ping ~1.9 ms |
 | NES game, two browsers, encrypted room | lockstep runs, frames advance on both |
 | `npm run test:netplay` (encryption, malicious relay) | all ok; a malicious relay that knows the password reads along but the safety codes differ, without the password it reads nothing |
+| `npm run test:netplay`: invisible member, member that "left" played back, lost key message | no key for a member that is not listed; the relay cannot replay a member that left; a lost key is asked for again (all four fail with the code before 1 Dec 2026) |
+| Doom, two browsers entering room name and password by hand, *Restart for 2 players* (local relay) | both stay in the room, both run `IPXSETUP.EXE -nodes 2 -deathmatch`, same safety code |
+| Reload and new tab after entering a room | reload: back in the room; new tab: name and password of the last room in the form |
+| Relay cold start simulated (TCP proxy that waits 20, 75 and 95 s) | hint on the button after 4 s; in the room after the delay (95 s: after 101 s) |
 | Relay `go test ./...` | rooms, proof of work, limits, bans (flooding, connection limits, IPv6 networks), day budget, idle rooms, proxy IP |
 
 Not tested yet: a long multiplayer session, more than two players in a game, multiplayer on phones,
@@ -453,6 +465,34 @@ Windows programs (Boxedwine) in an encrypted room, drag & drop of files, writing
 home computers, BIOS files, CD images with `.cue`, muting Boxedwine and v86 (their demos make no sound).
 
 ## 8. Open points
+
+State on 1 Dec 2026, for whoever continues (also a new session):
+
+- **Relay.** BlindSwitch is its own repository (https://github.com/Ralf1108/Blindswitch, local
+  checkout `D:\Projects\Blindswitch`); RunThemAll contains none of its code and does not change
+  it. For local multiplayer tests start it there with `go run . -config config.dev.json`
+  (`ws://localhost:8090`, any page, no limits for localhost). The public relay (the page's
+  default, `PUBLIC_RELAY` in `site/js/lobby.js`) runs on Azure Container Apps:
+  `wss://blindswitch.calmbush-df741883.swedencentral.azurecontainerapps.io`, `/healthz` shows its
+  state. Its configuration is the operator's business; for the page it needs `origins` with
+  `ralf1108.github.io`, exactly one replica (rooms live in the memory of one instance; several
+  replicas or scaling to zero split or drop rooms) and, behind Azure's proxy, `trustProxy` so
+  that players do not all count as one address.
+- **Protocol between page and relay:** `/v1`, one operation `enter` with a room ID (32 hex digits
+  from room name and password), `proof` before a new room, `bye` before the relay closes a
+  connection, Ethernet port `/v1/eth` with the token as WebSocket subprotocol `blindswitch.<token>`.
+  A change on one side needs the other (see BlindSwitch's SPECIFICATION.md).
+- **Browser tests** used during development (not in the repository; two headless Edge instances
+  driven over the DevTools protocol): Doom invitation and *Restart for 2 players*, NES lockstep,
+  two Tiny Core PCs pinging each other, a relay cold start simulated by a delaying TCP proxy.
+  `npm run test:netplay` covers the encryption without a browser.
+- **Not seen yet on the public relay:** a full Doom round with *Restart for 2 players* (one test
+  by the owner dropped out of the room once; the relay had been redeployed at that time, cause
+  not confirmed), and whether Azure keeps a WebSocket open through a 90 s cold start (if it
+  refuses at once, the page should retry by itself).
+- **Boxedwine build:** a rebuild raises `BUILD_NUMBER` in `scripts/build-boxedwine.mjs`; after the
+  first deploy of a new build its SHA-256 (printed by the publish job) goes into `BUILD_SHA256`
+  (see [development.md](development.md)).
 
 - Test the remaining systems (consoles, Spectrum, CPC, CD images, arcade).
 - Arcade ROM ZIPs: a single opened ZIP is always unpacked, but arcade games need the ZIP as it is.
