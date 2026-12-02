@@ -32,6 +32,8 @@ export class WindowsRunner extends Runner {
     super(ui);
     /** Netplay room (lobby.js): {client} puts the sockets on a virtual LAN (wine-net.js). */
     this.netplay = null;
+    /** Multithreaded build: holds its threads, see threadPause. */
+    this.threads = null;
   }
 
   /**
@@ -100,7 +102,9 @@ export class WindowsRunner extends Runner {
 
     // 3. Configure the Emscripten module before loading boxedwine.js.
     const self = this;
+    this.threads = threaded ? threadPause() : null;
     window.Module = {
+      ...this.threads?.module,
       arguments: args,
       canvas,
       // Boxedwine (since 2026) shows finished frames on a second canvas above the SDL canvas;
@@ -176,6 +180,10 @@ export class WindowsRunner extends Runner {
   get supportsPause() { return true; }
 
   setPaused(paused) {
+    if (this.threads) {
+      this.threads.set(paused);
+      return;
+    }
     if (paused) window.Module?.pauseMainLoop?.();
     else window.Module?.resumeMainLoop?.();
   }
@@ -184,6 +192,48 @@ export class WindowsRunner extends Runner {
     if (window.Module?.requestFullscreen) window.Module.requestFullscreen(false, true);
     else this.ui.canvas.requestFullscreen?.();
   }
+}
+
+/**
+ * Pause of the multithreaded build: its program runs in workers, pauseMainLoop does nothing there.
+ * mt/boxedwine.js is patched for this (BOXEDWINE_PAUSE_PATCHES in scripts/fetch-runtimes.mjs): its
+ * threads wait at their next look at the clock (every system call) while the flag is set.
+ * A waiting thread may own a lock. A call from the page into Boxedwine would then wait for it and
+ * freeze the tab, so these calls are held back until the program goes on: network notifications
+ * and released buttons come then, other input during the pause is dropped.
+ */
+function threadPause() {
+  const flag = new Int32Array(new SharedArrayBuffer(4));
+  let paused = false;
+  let later = [];
+  const hold = (fn, keep) => (...args) => {
+    if (!paused) return fn(...args);
+    if (keep(args)) later.push(Object.assign(() => fn(...args), { fn, first: args[0] }));
+    return 0;
+  };
+  const released = (args) => !args[0]; // first argument: 1 pressed, 0 released
+  return {
+    module: {
+      boxedwinePause: flag,
+      boxedwineWrapExports: (exports) => ({
+        ...exports,
+        boxedwineEmscriptenMouseMove: hold(exports.boxedwineEmscriptenMouseMove, () => false),
+        boxedwineEmscriptenMouseButton: hold(exports.boxedwineEmscriptenMouseButton, released),
+        boxedwineEmscriptenKey: hold(exports.boxedwineEmscriptenKey, released),
+        boxedwine_browser_socket_notify: hold(exports.boxedwine_browser_socket_notify,
+          ([handle]) => !later.some((call) => call.fn === exports.boxedwine_browser_socket_notify && call.first === handle)),
+      }),
+    },
+    set(value) {
+      paused = value;
+      Atomics.store(flag, 0, value ? 1 : 0);
+      if (value) return;
+      Atomics.notify(flag, 0);
+      const calls = later;
+      later = [];
+      for (const call of calls) call();
+    },
+  };
 }
 
 /**

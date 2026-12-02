@@ -54,7 +54,8 @@ After an update:
 4. Boxedwine's `boxedwine.js` is patched (`BOXEDWINE_PATCHES`): `emscripten_get_screen_size` reports
    at least 4096 x 4096, otherwise SDL switches to fullscreen on phones (Windows screen larger than the
    device screen) and the picture turns black when the browser refuses. The build stops if the line
-   is not found in a new version. The changed files carry a notice (GPL 2.0) and the change is
+   is not found in a new version. `mt/boxedwine.js` of the own build also gets a pause for its threads
+   (`BOXEDWINE_PAUSE_PATCHES`). The changed files carry a notice (GPL 2.0) and the change is
    described at the end of `site/boxedwine/README-boxedwine.txt`.
 5. Boxedwine's emulator files (`st/`, `mt/`) come from an own build of a fixed commit of Boxedwine's
    master branch (see below); the Wine 6 file system still comes from the release, the Wine 11 file

@@ -268,7 +268,7 @@ async function fetchBoxedwine() {
     const entry = entries.get(from);
     if (!entry) throw new Error(`Missing in the Boxedwine release: ${from}`);
     let data = own?.has(to) ? await own.get(to)() : await readZipEntry(archive, entry);
-    if (to.endsWith('boxedwine.js')) data = patchBoxedwineJs(data, to);
+    if (to.endsWith('boxedwine.js')) data = patchBoxedwineJs(data, to, Boolean(own));
     if (to === 'README-boxedwine.txt') {
       const ownNote = own ? `\nThe emulator files (st/, mt/) are an own build (${BUILD_NAME}) of Boxedwine ${BOXEDWINE_VERSION},\n`
         + 'not of this release; see source/RunThemAll-changes.txt. The Wine 6 file system is from this release,\n'
@@ -313,30 +313,53 @@ async function fetchBoxedwine() {
 // Reporting a screen size of at least 4096 x 4096 keeps Boxedwine in the page; js/fit.js scales
 // the picture as for every emulator. The code is readable in the release and minified in our
 // build, so each change has a form for both.
-const BOXEDWINE_CHANGE_DATE = '2026-11-27';
+const BOXEDWINE_CHANGE_DATE = '2026-12-02';
 const BOXEDWINE_PATCHES = ['width', 'height'].map((d) => [
   [`HEAP32[((${d})>>2)] = screen.${d};`, `HEAP32[((${d})>>2)] = Math.max(screen.${d}, 4096);`],
   [`[${d}>>>2>>>0]=screen.${d}`, `[${d}>>>2>>>0]=Math.max(screen.${d},4096)`],
 ]);
+// Pause for the multithreaded build (mt/): Windows programs run in workers there, which the page
+// cannot stop (Module.pauseMainLoop only knows a loop on the page's thread). Every thread reads the
+// clock with each system call, so while the page has set a shared flag (js/emulator.js), the clock
+// functions of the workers wait. The exports go through a function of the page, which holds back
+// calls into Boxedwine meanwhile: a waiting thread may own a lock the page would wait for forever.
+const PAUSE_WAIT = 'if(ENVIRONMENT_IS_PTHREAD&&Module["boxedwinePause"])while(Atomics.load(Module["boxedwinePause"],0))Atomics.wait(Module["boxedwinePause"],0,1);';
+const BOXEDWINE_PAUSE_PATCHES = [
+  ['var _emscripten_get_now=()=>performance.timeOrigin+performance.now();',
+    `var _emscripten_get_now=()=>{${PAUSE_WAIT}return performance.timeOrigin+performance.now()};`],
+  ['var _emscripten_date_now=()=>Date.now();', `var _emscripten_date_now=()=>{${PAUSE_WAIT}return Date.now()};`],
+  ['cmd:"load",handlers,wasmMemory,wasmModule}', 'cmd:"load",handlers,wasmMemory,wasmModule,boxedwinePause:Module["boxedwinePause"]}'],
+  ['wasmMemory=msgData.wasmMemory;', 'Module["boxedwinePause"]=msgData.boxedwinePause;wasmMemory=msgData.wasmMemory;'],
+  ['function assignWasmExports(wasmExports){',
+    'function assignWasmExports(wasmExports){if(!ENVIRONMENT_IS_PTHREAD&&Module["boxedwineWrapExports"])wasmExports=Module["boxedwineWrapExports"](wasmExports);'],
+];
 const BOXEDWINE_CHANGE_NOTE = `
 
 Changes by RunThemAll (${BOXEDWINE_CHANGE_DATE})
 ------------------------------------
-st/boxedwine.js and mt/boxedwine.js are changed in one place: the screen size reported to SDL is
-at least 4096 x 4096, so that Boxedwine does not switch to fullscreen on small screens (phones).
-The change is made by scripts/fetch-runtimes.mjs in https://github.com/Ralf1108/RunThemAll; the
+st/boxedwine.js and mt/boxedwine.js: the screen size reported to SDL is at least 4096 x 4096, so
+that Boxedwine does not switch to fullscreen on small screens (phones).
+mt/boxedwine.js of the own build: the threads can be paused (the clock functions of the workers
+wait while a shared flag is set, and the page can wrap the exports).
+The changes are made by scripts/fetch-runtimes.mjs in https://github.com/Ralf1108/RunThemAll; the
 unchanged Boxedwine source is in source/.
 `;
 
-function patchBoxedwineJs(data, name) {
+function patchBoxedwineJs(data, name, own) {
   let text = new TextDecoder().decode(data);
   for (const forms of BOXEDWINE_PATCHES) {
     const form = forms.find(([from]) => text.split(from).length === 2);
     if (!form) throw new Error(`Boxedwine patch: expected "${forms[0][0]}" (or its minified form) once in ${name}`);
     text = text.replace(form[0], form[1]);
   }
+  const pause = own && name.startsWith('mt/'); // the release's emulator has no pause
+  for (const [from, to] of pause ? BOXEDWINE_PAUSE_PATCHES : []) {
+    if (text.split(from).length !== 2) throw new Error(`Boxedwine patch (pause): expected "${from}" once in ${name}`);
+    text = text.replace(from, () => to);
+  }
   const notice = `// Modified by RunThemAll on ${BOXEDWINE_CHANGE_DATE}: the screen size reported to SDL is at least\n`
-    + '// 4096 x 4096 (no fullscreen on small screens). See README-boxedwine.txt. License: GPL 2.0.\n';
+    + `// 4096 x 4096 (no fullscreen on small screens)${pause ? '; the threads can be paused' : ''}.\n`
+    + '// See README-boxedwine.txt. License: GPL 2.0.\n';
   return new TextEncoder().encode(notice + text);
 }
 

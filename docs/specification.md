@@ -112,6 +112,15 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      own, hidden a worker does the waiting (its timers are not slowed down; ~60 frames/s). From the start
      of a program on `document.hidden` is always false and `visibilitychange` does not reach the
      emulators; js-dos also gets `runInBackground`. Phones may still freeze the whole browser.
+     Every audio context gets a constant signal of -120 dB (`js/audio.js`): after 30 s of silence Chrome and
+     Edge replace the sound output by a timer that is too slow in a hidden tab on Windows (EmulatorJS fell
+     to 39 frames/s).
+   - *Play/Pause* of multithreaded Boxedwine: its threads are workers, `pauseMainLoop` does nothing there.
+     `mt/boxedwine.js` is patched (`BOXEDWINE_PAUSE_PATCHES`): while a shared flag is set, every thread waits
+     at its next look at the clock (each system call reads it). The page holds back its own calls into
+     Boxedwine meanwhile (`threadPause` in `js/emulator.js`), as a waiting thread may own a lock: network
+     notifications and released buttons come afterwards, other input is dropped. A thread that only
+     computes, without any system call, runs on until its next one. The clock itself goes on.
    - Keys that games use (arrows, space, page up/down, home/end) do not scroll the page while a program runs.
    - *Multiplayer* (beta): a prominent button at the top right opens the room panel in place of the
      two side panels (on phones above the main column). Name, room name (up to 32 characters,
@@ -464,7 +473,9 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
 | Invitation link with Doom running: guest opens it | guest enters the room with the password from the link and starts Doom for 2 players; host gets *Restart for 2 players*; after it both play deathmatch (the host changed on the way) |
 | Multiplayer room, three browsers (local relay) | same room for any case of the name, names and "SkiFree · IP 192.168.78.2" in the list, rejoin after reload; a wrong password is an empty room with a hint |
 | Doom and Heretic (shareware), two browser windows in one room | deathmatch over IPX |
-| Hidden tab (Edge, headless): Doom, SkiFree, Nova the Squirrel, KolibriOS | picture rate as in a visible tab; *Play/Pause* holds Doom, Nova and KolibriOS, also after showing the tab again |
+| Hidden tab (Edge, headless): Doom, SkiFree, Nova the Squirrel, KolibriOS | picture rate as in a visible tab; *Play/Pause* holds all four, also after showing the tab again |
+| Nova the Squirrel, 48 s hidden, sound on and off | 60 frames/s all the time |
+| Multithreaded Boxedwine, *Play/Pause*: SkiFree (also two tabs in a room), OpenTTD | no new picture while paused, page reacts to mouse, keys and *Save*; goes on, also after 20 quick pauses |
 | Two tabs of one browser window, host or guest starts Doom, the other one presses *Join* (local relay) | both play deathmatch; the host joining a guest starts a round |
 | Join question: own file, *Not now* and *Join* in the list (NES), other program running, invitation link | name only; lockstep runs with a hidden tab; a line instead of a dialog; no question |
 | Duke Nukem 3D (shareware), two browsers | COMMIT connects; the "master" picks *New Game*, both in E1L1 |
@@ -507,9 +518,8 @@ State on 2 Dec 2026, for whoever continues (also a new session):
   by the owner dropped out of the room once; the relay had been redeployed at that time, cause
   not confirmed), and whether Azure keeps a WebSocket open through a 90 s cold start (if it
   refuses at once, the page should retry by itself).
-- **Pause of multithreaded Boxedwine does not work** (seen 2 Dec 2026 with SkiFree, also before the hidden
-  tab change): the program runs on, continuing throws "MainLoop.scheduler is not a function". The
-  main loop does not run on the page's thread there.
+- **Pause of multithreaded Boxedwine** is not tested with a program that uses the network while paused
+  (the held back notifications), and not with one that plays sound.
 - **Boxedwine build:** a rebuild raises `BUILD_NUMBER` in `scripts/build-boxedwine.mjs`; after the
   first deploy of a new build its SHA-256 (printed by the publish job) goes into `BUILD_SHA256`
   (see [development.md](development.md)).
