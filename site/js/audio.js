@@ -15,9 +15,25 @@ for (const name of ['AudioContext', 'webkitAudioContext']) {
     constructor(...args) {
       super(...args);
       contexts.add(this);
+      neverSilent(this);
       this.addEventListener?.('statechange', () => { if (this.state === 'closed') contexts.delete(this); });
     }
   };
+}
+
+/**
+ * After 30 s of silence Chrome and Edge replace the sound output by a timer. In a hidden tab on
+ * Windows that timer is coarse, the clock of the sound runs at 65 % and emulators that follow it
+ * (EmulatorJS) slow down with it. A constant signal of -120 dB, far below anything audible, keeps
+ * the real output. It does not go through the master gain: it is needed while muted, too.
+ */
+function neverSilent(ctx) {
+  try {
+    const source = ctx.createConstantSource();
+    source.offset.value = 1e-6;
+    connect.call(source, ctx.destination);
+    source.start();
+  } catch { /* only a hidden tab is slower then */ }
 }
 
 let muted = false;
