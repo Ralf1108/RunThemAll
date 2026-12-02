@@ -106,6 +106,12 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      DOM exceptions of the browser (e.g. pointer lock refused) do not count.
    - There is no status line: while loading, the loading screen shows the steps and progress; afterwards
      the *Play/Pause* button shows the state. Hints (no sound yet, mouse in v86, crash) appear below the picture.
+   - A program goes on while its tab is hidden; only *Play/Pause* pauses it (`js/background.js`). Browsers
+     stop `requestAnimationFrame` and slow down timers in hidden tabs, so the page's
+     `requestAnimationFrame`, `setTimeout` and `setInterval` are replaced: visible they are the browser's
+     own, hidden a worker does the waiting (its timers are not slowed down; ~60 frames/s). From the start
+     of a program on `document.hidden` is always false and `visibilitychange` does not reach the
+     emulators; js-dos also gets `runInBackground`. Phones may still freeze the whole browser.
    - Keys that games use (arrows, space, page up/down, home/end) do not scroll the page while a program runs.
    - *Multiplayer* (beta): a prominent button at the top right opens the room panel in place of the
      two side panels (on phones above the main column). Name, room name (up to 32 characters,
@@ -126,9 +132,17 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      yet" until its round is finished), a hint while nobody else is there (check name and
      password, or send the link),
      *Share link*, *Leave room*, and the members with host/you and what they run:
-     every page sends `{lobby: 'status', activity: {title, system, net}}` to the room when it starts
+     every page sends `{lobby: 'status', activity: {title, system, net, round, demo, start, running}}` to the room when it starts
      a program and when members change, so the list shows who is on the network in an emulator
      (e.g. "SkiFree · IP 192.168.78.2"). The button turns green and shows room and number of members.
+     **Join question**: once the program of a member runs (`running`, sent when the emulator is loaded, so that
+     the others do not start before it), everybody else is told once per start (`start`, a random ID,
+     remembered in sessionStorage). For a demo the page asks *Join …?* and starts the same demo; for own
+     files it only tells the file name. A page that runs another program gets a line below the picture
+     instead of a dialog. *Join* next to a member in the list does the same later. The network game of
+     demos with `netplay` needs the host of the room to start first: when the host joins a guest, the demo
+     starts again for the whole room (a round as with *Restart for N players*, below; it also starts
+     members who run nothing, without asking them).
      Quitting a program reloads the page; the tab enters the room again by itself (sessionStorage).
      A new tab or a later visit shows name and password of the last room in the form, ready to
      enter (localStorage of this browser).
@@ -449,7 +463,10 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
 | Platform tile → demo list → demo info → *Start* (1440 and 400 px wide) | list and info open below, clicking the tile again closes both |
 | Invitation link with Doom running: guest opens it | guest enters the room with the password from the link and starts Doom for 2 players; host gets *Restart for 2 players*; after it both play deathmatch (the host changed on the way) |
 | Multiplayer room, three browsers (local relay) | same room for any case of the name, names and "SkiFree · IP 192.168.78.2" in the list, rejoin after reload; a wrong password is an empty room with a hint |
-| Doom and Heretic (shareware), two browser windows in one room | deathmatch over IPX; two tabs do not work (a hidden tab stops) |
+| Doom and Heretic (shareware), two browser windows in one room | deathmatch over IPX |
+| Hidden tab (Edge, headless): Doom, SkiFree, Nova the Squirrel, KolibriOS | picture rate as in a visible tab; *Play/Pause* holds Doom, Nova and KolibriOS, also after showing the tab again |
+| Two tabs of one browser window, host or guest starts Doom, the other one presses *Join* (local relay) | both play deathmatch; the host joining a guest starts a round |
+| Join question: own file, *Not now* and *Join* in the list (NES), other program running, invitation link | name only; lockstep runs with a hidden tab; a line instead of a dialog; no question |
 | Duke Nukem 3D (shareware), two browsers | COMMIT connects; the "master" picks *New Game*, both in E1L1 |
 | Tiny Core in two browsers, encrypted room | DHCP 192.168.77.10 / .11, ping ~1.9 ms |
 | NES game, two browsers, encrypted room | lockstep runs, frames advance on both |
@@ -466,7 +483,7 @@ home computers, BIOS files, CD images with `.cue`, muting Boxedwine and v86 (the
 
 ## 8. Open points
 
-State on 1 Dec 2026, for whoever continues (also a new session):
+State on 2 Dec 2026, for whoever continues (also a new session):
 
 - **Relay.** BlindSwitch is its own repository (https://github.com/Ralf1108/Blindswitch, local
   checkout `D:\Projects\Blindswitch`); RunThemAll contains none of its code and does not change
@@ -490,6 +507,9 @@ State on 1 Dec 2026, for whoever continues (also a new session):
   by the owner dropped out of the room once; the relay had been redeployed at that time, cause
   not confirmed), and whether Azure keeps a WebSocket open through a 90 s cold start (if it
   refuses at once, the page should retry by itself).
+- **Pause of multithreaded Boxedwine does not work** (seen 2 Dec 2026 with SkiFree, also before the hidden
+  tab change): the program runs on, continuing throws "MainLoop.scheduler is not a function". The
+  main loop does not run on the page's thread there.
 - **Boxedwine build:** a rebuild raises `BUILD_NUMBER` in `scripts/build-boxedwine.mjs`; after the
   first deploy of a new build its SHA-256 (printed by the publish job) goes into `BUILD_SHA256`
   (see [development.md](development.md)).

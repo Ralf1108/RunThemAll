@@ -676,6 +676,7 @@ select {
 .mp-member-state { display: flex; align-items: center; gap: .35rem; font-size: .8rem; color: var(--muted);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mp-member.online .mp-member-state { color: #2da44e; }
+.mp-member > .wx-btn { margin-left: auto; flex: none; }
 .mp-dot { flex: none; width: .5rem; height: .5rem; border-radius: 50%; background: #2da44e;
   box-shadow: 0 0 0 3px rgb(45 164 78 / .2); }
 .mp-room .hint { margin: .8rem 0 0; font-size: .8rem; }

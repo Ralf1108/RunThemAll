@@ -62,13 +62,16 @@ Where they come from: [demos/README.md](demos/README.md)
   that need `Esc` get it from *Keys*, or in fullscreen (Chrome, Edge) from the real key.
 - **Phone or tablet**: DOS games get a touch gamepad over the picture (*Pad*, on by itself on touch screens).
   The ⚙ on the pad sets which key each button sends; it is remembered per game.
+- **Hidden tab**: a program goes on when you switch to another tab. To stop it, press *Play/Pause*.
 - **Save games**: *Save* shows the files the program changed. Download it as a ZIP or, in Chrome or
   Edge with an opened folder, write it back directly (*Apply to folder*).
 - **Settings**: every demo has an *Options* button (speed, memory, Windows version).
 - **Multiplayer** (beta): *Multiplayer* at the top right, everybody enters the same room name
   and password (the page suggests random ones; a wrong password is another, empty room). Then
-  start the same game; the multiplayer demos connect by themselves. Several players on one
-  computer: one browser window each, not tabs. Needs a relay server ([BlindSwitch](https://github.com/Ralf1108/Blindswitch)).
+  start the same game; the multiplayer demos connect by themselves. When somebody starts a demo,
+  the others are asked whether they join (later: *Join* next to the name in the room). For own
+  files they only see what was started and open the same program themselves. Several players on one
+  computer: one tab or browser window each. Needs a relay server ([BlindSwitch](https://github.com/Ralf1108/Blindswitch)).
 - **Invite a friend**: in a room, *Share link* copies a
   link. Whoever opens it enters the room by itself and starts the same demo. The link contains the
   room password (after the `#`, which browsers never send to a server), so only send it to friends.

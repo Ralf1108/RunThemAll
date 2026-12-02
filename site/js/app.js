@@ -1,9 +1,10 @@
+import { hideVisibility } from './background.js'; // first: it replaces the timers of the page
 import { audioSuspended, isMuted, setMuted } from './audio.js';
 import { fromDataTransfer, fromDirectoryHandle, fromFileList, fromStoredFiles, findPrograms, totalSize } from './workspace.js';
 import { clearRestart, saveRestart, takeRestart } from './restart.js';
 import { KEY_BY_ID, VIRTUAL_KEYS } from './keys.js';
 import { createGamepad, loadMapping, PAD_BUTTONS, saveMapping } from './gamepad.js';
-import { announceRestart, client as netplayClient, hostRound, initLobby, lobbyNote, netplayForConsole, netplayForDos, netplayForPc, netplayForWindows, netplayStatus, setActivity } from './lobby.js';
+import { activityRunning, announceRestart, client as netplayClient, hostRound, initLobby, lobbyNote, memberActivity, netplayForConsole, netplayForDos, netplayForPc, netplayForWindows, netplayStatus, setActivity } from './lobby.js';
 import { fetchWithProgress } from './runner.js';
 import { WindowsRunner, canUseThreads, clearPersistentStorage } from './emulator.js';
 import { DosRunner } from './dos.js';
@@ -403,6 +404,7 @@ function hideLoader() {
   loaderSteps.forEach((li) => { li.classList.remove('active'); li.classList.add('done'); });
   $('loader').hidden = true;
   $('btn-pause').disabled = false; // the emulator is ready now
+  activityRunning(); // the others in the room are asked whether they join
   clearRestart(); // files kept for "Options → Restart" are no longer needed
   // The browser may hold back the sound until the next click or key press (see audio.js).
   setTimeout(() => {
@@ -418,6 +420,7 @@ function hideLoader() {
 async function start(overrides = {}) {
   const program = selectedProgram();
   if (!workspace || !program || emulator) return; // one emulator per page
+  hideVisibility(); // the program goes on while the tab is hidden
   const opts = { ...readOptions(), ...overrides };
   if (program.kind === 'game') {
     opts.system = $('opt-system').value;
@@ -606,13 +609,6 @@ $('btn-pause').addEventListener('click', () => {
   setPaused(!paused);
   emulator.setPaused(paused);
   status(paused ? 'Paused' : 'Running');
-});
-
-// Some emulators (js-dos) pause by themselves while the tab is hidden and continue when it is
-// shown again, also after the user paused. Keep the user's pause: set it again after their handlers.
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden || !paused || !emulator) return;
-  for (const delay of [0, 200, 800]) setTimeout(() => { if (paused) emulator?.setPaused(true); }, delay);
 });
 
 // Console: messages of the emulator below the picture; orange while closed, green while open.
@@ -1445,6 +1441,8 @@ const lobbyReady = initLobby($, {
     else if (!busy()) startRound(r);
     else offerRound(r); // another program: only when the member wants to
   },
+  memberStarted,
+  joinDemo,
 });
 
 /**
@@ -1461,16 +1459,83 @@ async function offerRound(r) {
       startRound(r);
       return;
     }
-    const canSave = !$('btn-changes').hidden;
-    showDialog(`Join ${demo.title}?`,
-      `The running program is stopped and ${demo.title} starts with the room.`
-        + (canSave ? ' Files the program changed are lost unless you save them first.' : ''),
-      [], false, [
-        { label: 'Cancel' },
-        ...(canSave ? [{ label: 'Save first …', run: () => $('btn-changes').click() }] : []),
-        { label: 'Join', primary: true, run: () => reloadWith(() => saveRestart({ demoId: demo.id, program: demo.start, options: {}, round: r })) },
-      ]);
+    confirmSwitch(demo, () => r);
   } });
+}
+
+/** Asks before the running program is stopped for a demo of the room; makeRound gives its round or null. */
+function confirmSwitch(demo, makeRound) {
+  const canSave = !$('btn-changes').hidden;
+  showDialog(`Join ${demo.title}?`,
+    `The running program is stopped and ${demo.title} starts with the room.`
+      + (canSave ? ' Files the program changed are lost unless you save them first.' : ''),
+    [], false, [
+      { label: 'Cancel' },
+      ...(canSave ? [{ label: 'Save first …', run: () => $('btn-changes').click() }] : []),
+      { label: 'Join', primary: true, run: () => {
+        const round = makeRound();
+        reloadWith(() => saveRestart({ demoId: demo.id, program: demo.start, options: {}, round }));
+      } },
+    ]);
+}
+
+/**
+ * A member started a program: ask whether to start it as well. Only demos can be started from
+ * here, the files of others stay with them; then the dialog just tells what was started.
+ * @param {number} peer
+ * @param {{title:string, system:string, net:string, demo:string, start:string}} activity
+ */
+async function memberStarted(peer, activity) {
+  const demo = (await demoList).find((d) => d.id === activity.demo);
+  await lobbyReady;
+  // An invitation or a restart may be about to start something on this page.
+  await new Promise((t) => setTimeout(t, 800));
+  while ($('msg-dialog').open) await new Promise((t) => setTimeout(t, 500)); // one question at a time
+  if (memberActivity(peer)?.start !== activity.start) return; // stopped meanwhile
+  const who = netplayClient.members.find((m) => m.peer === peer)?.name || 'Somebody';
+  if (busy()) {
+    // Never in the way of a running program: a line below the picture, Join is in the room panel.
+    const same = demo ? currentDemo?.id === demo.id : !currentDemo && runInfo?.program.path.split('/').pop() === activity.title;
+    if (emulator && !same) message(`${who} started ${demo?.title ?? activity.title}.${demo ? ' To join: Multiplayer, then Join next to the name.' : ''}`);
+    return;
+  }
+  if (demo) {
+    showDialog(`Join ${demo.title}?`, `${who} started ${demo.title} in your room. Start it as well and play together?`, [], false, [
+      { label: 'Not now' },
+      { label: 'Join', primary: true, run: () => joinDemo(demo.id) },
+    ]);
+  } else {
+    showDialog(`${who} started a program`, `${activity.title} (${activity.system})${activity.net ? ` · ${activity.net}` : ''}. `
+      + 'It is from their own files: to play together, open the same program on your computer and start it.');
+  }
+}
+
+/**
+ * Starts the demo another member runs. The network game of the multiplayer demos needs the host of
+ * the room to start first: when the host joins somebody, it starts again for the whole room.
+ */
+async function joinDemo(id) {
+  const demo = (await demoList).find((d) => d.id === id);
+  if (!demo) return;
+  const makeRound = () => {
+    if (!demo.netplay || !netplayClient.isHost || netplayClient.members.length < 2) return null;
+    const r = newRound(demo);
+    announceRestart(r.demo, r.round, r.players);
+    return r;
+  };
+  if (emulator) {
+    confirmSwitch(demo, makeRound);
+    return;
+  }
+  if (busy()) return;
+  const r = makeRound();
+  if (r) startRound(r);
+  else launchDemo(demo);
+}
+
+/** A new start of a multiplayer demo for everybody who is in the room now. */
+function newRound(demo) {
+  return { demo: demo.id, round: Math.random().toString(36).slice(2, 10), players: netplayClient.members.length };
 }
 
 /**
@@ -1524,7 +1589,7 @@ function updateRestartHint() {
 netplayClient.addEventListener('members', updateRestartHint);
 $('np-restart-btn').addEventListener('click', () => {
   if (restarting || !emulator || !currentDemo) return; // a double click sends one round only
-  const r = { demo: currentDemo.id, round: Math.random().toString(36).slice(2, 10), players: netplayClient.members.length };
+  const r = newRound(currentDemo);
   announceRestart(r.demo, r.round, r.players);
   restartWith({}, { round: r });
 });

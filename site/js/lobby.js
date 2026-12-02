@@ -18,6 +18,7 @@ import { wineAddress } from './wine-net.js';
 const RELAY_KEY = 'runthemall-netplay-relay';
 const NAME_KEY = 'runthemall-netplay-name';
 const REJOIN_KEY = 'runthemall-netplay-room'; // sessionStorage: the room of this tab
+const SEEN_KEY = 'runthemall-netplay-seen'; // sessionStorage: starts of others this tab was told about
 const LAST_ROOM_KEY = 'runthemall-netplay-last-room'; // localStorage: name and password of the last room, for the form
 
 /** The public relay (BlindSwitch) of RunThemAll. */
@@ -46,7 +47,7 @@ function defaultRelay() {
 
 export const client = new NetplayClient();
 
-/** What the members run: peer -> {title, system, net}. */
+/** What the members run: peer -> {title, system, net, demo, round, start, running}. */
 const activities = new Map();
 /** What this page runs, sent to the others. */
 let ownActivity = null;
@@ -57,8 +58,8 @@ let relayAnswered = false;
 let roomPassword = '';
 /** Demo this page runs (id from demos.json), for the invitation link. */
 let ownDemo = '';
-/** Hooks of app.js: start a demo from an invitation, restart a demo when the host restarted it. */
-let hooks = { startDemo: () => {}, restartDemo: () => {} };
+/** Hooks of app.js, see initLobby. */
+let hooks = { startDemo: () => {}, restartDemo: () => {}, memberStarted: () => {}, joinDemo: () => {} };
 
 /**
  * The invitation link: room and relay as parameters, the running demo too; the password after
@@ -177,11 +178,41 @@ export function netplayStatus() {
  * @param {{title:string, system:string, kind:'dos'|'pc'|'windows'|'console', demo?:string, round?:string}|null} what
  */
 export function setActivity(what) {
-  ownActivity = what && { title: what.title, system: what.system, net: networkText(what.kind), round: what.round ?? '' };
+  ownActivity = what && { title: what.title, system: what.system, net: networkText(what.kind), round: what.round ?? '',
+    demo: what.demo ?? '', start: Math.random().toString(36).slice(2, 10), running: false };
   ownDemo = what?.demo ?? '';
   sendActivity(0);
   render();
 }
+
+/**
+ * The program of setActivity runs now (the emulator is loaded): the others are asked whether they
+ * join. Not earlier, as their game connects to this one.
+ */
+export function activityRunning() {
+  if (!ownActivity || ownActivity.running) return;
+  ownActivity.running = true;
+  sendActivity(0);
+}
+
+/** What a member runs, or undefined. */
+export const memberActivity = (peer) => activities.get(peer);
+
+/**
+ * Tells app.js once per start that a member started a program. Not when somebody else runs the
+ * same demo already: then this page was told about that one, and the member just joined it.
+ */
+function noticeStart(from, activity) {
+  if (!activity.running || !activity.start) return;
+  let seen = [];
+  try { seen = JSON.parse(stored('sessionStorage', SEEN_KEY) ?? '[]'); } catch { /* nothing stored */ }
+  if (seen.includes(activity.start) || noticed.has(activity.start)) return;
+  noticed.add(activity.start);
+  store('sessionStorage', SEEN_KEY, JSON.stringify([...seen, activity.start].slice(-50)));
+  const joined = activity.demo && [...activities].some(([peer, a]) => peer !== from && a.running && a.demo === activity.demo);
+  if (!joined) hooks.memberStarted(from, activity);
+}
+const noticed = new Set(); // also without sessionStorage
 
 function networkText(kind) {
   switch (kind) {
@@ -199,7 +230,9 @@ function sendActivity(to) {
 
 /**
  * @param {(id:string)=>HTMLElement} $
- * @param {{startDemo:(id:string)=>void, restartDemo:(r:{demo:string, round:string, players:number})=>void}} appHooks
+ * @param {{startDemo:(id:string)=>void, restartDemo:(r:{demo:string, round:string, players:number})=>void,
+ *   memberStarted:(peer:number, activity:object)=>void, joinDemo:(id:string)=>void}} appHooks start the
+ *   demo of an invitation; the host restarted a demo; a member started a program; Join in the list
  * @returns {Promise<void>} settles once the page has entered its room again (after a reload or
  *   from an invitation link) or knows it will not: a restart waits for it before it starts.
  */
@@ -315,7 +348,7 @@ export function initLobby($, appHooks) {
       + 'The multiplayer demos (Doom, Heretic, Duke Nukem 3D) start their network game by themselves. '
       + 'Other DOS games: choose IPX network play. '
       + (client.isHost ? 'Console games: your game is copied to the others, you are player 1.' : 'Console games: you play as player 2, 3 or 4.')
-      + ' Several players on one computer: use one browser window each, not tabs (a hidden tab stops).';
+      + ' Several players on one computer: one tab or browser window each.';
   };
   const activityOf = (peer) => (peer === client.peer ? ownActivity : activities.get(peer));
 
@@ -340,7 +373,11 @@ export function initLobby($, appHooks) {
         system: String(data.activity.system ?? '').slice(0, 40),
         net: String(data.activity.net ?? '').slice(0, 40),
         round: String(data.activity.round ?? '').slice(0, 16),
+        demo: String(data.activity.demo ?? '').slice(0, 80),
+        start: String(data.activity.start ?? '').slice(0, 16),
+        running: data.activity.running === true,
       });
+      noticeStart(from, activities.get(from));
     } else activities.delete(from);
     render();
   });
@@ -489,5 +526,11 @@ function memberItem(m, activity) {
   } else state.textContent = 'in the room, no game started';
   text.append(line, state);
   li.append(avatar, text);
+  if (activity?.demo && activity.running && m.peer !== client.peer && activity.demo !== ownDemo) {
+    const join = Object.assign(document.createElement('button'), { type: 'button', className: 'wx-btn wx-small', textContent: 'Join' });
+    join.title = `Start ${activity.title} as well`;
+    join.addEventListener('click', () => hooks.joinDemo(activity.demo));
+    li.append(join);
+  }
   return li;
 }
