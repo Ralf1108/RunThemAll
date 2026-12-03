@@ -153,7 +153,7 @@ site/                  the website (this is what gets published)
   js/v86.js            complete PCs with v86
   js/fit.js            scales the picture to the screen area (keeps the aspect ratio)
   js/platforms.js      logos and colours of the demo platforms
-  js/background.js     programs keep running while the tab is hidden
+  js/background.js     lets programs keep running in a hidden tab (multiplayer)
   js/audio.js          unlocks sound the browser holds back
   js/report.js         recognises crashes, builds the prefilled GitHub issue
   js/restart.js        keeps the files for one reload when restarting with other options

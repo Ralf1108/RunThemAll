@@ -1,4 +1,4 @@
-import { hideVisibility } from './background.js'; // first: it replaces the timers of the page
+import { hideVisibility, onTabChange, tabHidden } from './background.js'; // first: it replaces the timers of the page
 import { audioSuspended, isMuted, setMuted } from './audio.js';
 import { fromDataTransfer, fromDirectoryHandle, fromFileList, fromStoredFiles, findPrograms, totalSize } from './workspace.js';
 import { clearRestart, saveRestart, takeRestart } from './restart.js';
@@ -404,6 +404,7 @@ function hideLoader() {
   loaderSteps.forEach((li) => { li.classList.remove('active'); li.classList.add('done'); });
   $('loader').hidden = true;
   $('btn-pause').disabled = false; // the emulator is ready now
+  updateTabPause(); // it may have started in a hidden tab
   activityRunning(); // the others in the room are asked whether they join
   clearRestart(); // files kept for "Options → Restart" are no longer needed
   // The browser may hold back the sound until the next click or key press (see audio.js).
@@ -420,7 +421,7 @@ function hideLoader() {
 async function start(overrides = {}) {
   const program = selectedProgram();
   if (!workspace || !program || emulator) return; // one emulator per page
-  hideVisibility(); // the program goes on while the tab is hidden
+  hideVisibility(); // no emulator pauses by itself, updateTabPause decides
   const opts = { ...readOptions(), ...overrides };
   if (program.kind === 'game') {
     opts.system = $('opt-system').value;
@@ -607,9 +608,24 @@ function setPaused(value) {
 $('btn-pause').addEventListener('click', () => {
   if (!emulator) return;
   setPaused(!paused);
-  emulator.setPaused(paused);
+  if (!tabPaused) emulator.setPaused(paused);
   status(paused ? 'Paused' : 'Running');
 });
+
+// A hidden tab pauses its program, but not in a multiplayer room: there the others wait for its
+// answers. The Play/Pause button keeps showing what the user chose.
+let tabPaused = false;
+function updateTabPause() {
+  const value = Boolean(emulator) && !$('btn-pause').disabled && tabHidden() && !netplayClient.connected;
+  if (value === tabPaused) return;
+  if (value && emulator.pausedInside) return; // the user paused with the emulator's own button
+  tabPaused = value;
+  if (!paused) emulator.setPaused(value);
+}
+onTabChange(updateTabPause);
+// The room can be entered or lost while the tab is hidden.
+netplayClient.addEventListener('members', updateTabPause);
+netplayClient.addEventListener('close', updateTabPause);
 
 // Console: messages of the emulator below the picture; orange while closed, green while open.
 function setConsoleOpen(open) {

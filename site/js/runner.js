@@ -122,6 +122,9 @@ export class Runner {
   /** Whether the emulation can be paused. */
   get supportsPause() { return false; }
 
+  /** True if the user paused with a button of the emulator itself. */
+  get pausedInside() { return false; }
+
   /**
    * Pauses or resumes the emulation.
    * @param {boolean} paused

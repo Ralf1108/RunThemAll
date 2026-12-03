@@ -1,4 +1,5 @@
-// Programs keep running while their tab is hidden (pausing is only done with the Pause button).
+// Programs can keep running while their tab is hidden. Whether they do is decided in app.js: in a
+// multiplayer room they go on (the others wait for answers), alone they are paused.
 // Browsers stop requestAnimationFrame in hidden tabs and slow down timers to one per second or
 // even one per minute; the emulators also pause by themselves when they see that the page is
 // hidden. The timers of workers are not slowed down. So this module
@@ -151,6 +152,15 @@ window.cancelAnimationFrame = (id) => {
 // --- the tab is hidden or shown -------------------------------------------------------------
 
 let pretendVisible = false;
+const listeners = [];
+
+/** True while the tab is really hidden, also after hideVisibility(). */
+export const tabHidden = () => hidden;
+
+/** Calls fn when the tab is hidden or shown, also after hideVisibility(). */
+export function onTabChange(fn) {
+  listeners.push(fn);
+}
 
 // Capturing on window: runs before all listeners on the document.
 window.addEventListener('visibilitychange', (e) => {
@@ -168,6 +178,7 @@ window.addEventListener('visibilitychange', (e) => {
     cancelFrame = null;
     for (const [id, frame] of frames) if (!frame.native) nativeFrame(id, frame);
   }
+  for (const fn of listeners) call(fn, []);
 }, true);
 
 /**

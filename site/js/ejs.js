@@ -184,6 +184,8 @@ export class EmulatorJsRunner extends Runner {
 
   get supportsPause() { return true; }
 
+  get pausedInside() { return Boolean(window.EJS_emulator?.paused); }
+
   setPaused(paused) {
     // EmulatorJS's own pause (also updates its pause/play button)
     if (paused) window.EJS_emulator?.pause();

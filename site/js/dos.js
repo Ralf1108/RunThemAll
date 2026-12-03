@@ -165,7 +165,7 @@ export class DosRunner extends Runner {
       backend: 'dosbox',
       backendLocked: true,
       autoStart: true,
-      runInBackground: true, // a hidden tab does not pause (see background.js)
+      runInBackground: true, // app.js decides whether a hidden tab pauses (updateTabPause)
       kiosk: true,
       renderAspect: '4/3', // DOS ran on 4:3 monitors (320x200 has non-square pixels)
       lang: 'en',

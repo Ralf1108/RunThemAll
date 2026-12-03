@@ -106,8 +106,11 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      DOM exceptions of the browser (e.g. pointer lock refused) do not count.
    - There is no status line: while loading, the loading screen shows the steps and progress; afterwards
      the *Play/Pause* button shows the state. Hints (no sound yet, mouse in v86, crash) appear below the picture.
-   - A program goes on while its tab is hidden; only *Play/Pause* pauses it (`js/background.js`). Browsers
-     stop `requestAnimationFrame` and slow down timers in hidden tabs, so the page's
+   - Hidden tab: outside a multiplayer room the program is paused and goes on when the tab is shown
+     (`updateTabPause` in `js/app.js`; a pause by the user stays). In a room it keeps running, as the
+     others wait for its answers; entering or losing the room while hidden changes it at once.
+   - Keeping it running is the work of `js/background.js`. Browsers stop `requestAnimationFrame`
+     and slow down timers in hidden tabs, so the page's
      `requestAnimationFrame`, `setTimeout` and `setInterval` are replaced: visible they are the browser's
      own, hidden a worker does the waiting (its timers are not slowed down; ~60 frames/s). From the start
      of a program on `document.hidden` is always false and `visibilitychange` does not reach the
@@ -473,7 +476,8 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
 | Invitation link with Doom running: guest opens it | guest enters the room with the password from the link and starts Doom for 2 players; host gets *Restart for 2 players*; after it both play deathmatch (the host changed on the way) |
 | Multiplayer room, three browsers (local relay) | same room for any case of the name, names and "SkiFree · IP 192.168.78.2" in the list, rejoin after reload; a wrong password is an empty room with a hint |
 | Doom and Heretic (shareware), two browser windows in one room | deathmatch over IPX |
-| Hidden tab (Edge, headless): Doom, SkiFree, Nova the Squirrel, KolibriOS | picture rate as in a visible tab; *Play/Pause* holds all four, also after showing the tab again |
+| Hidden tab, no room (Edge, headless): Doom, SkiFree, Nova the Squirrel, KolibriOS | no new picture while hidden, goes on when shown; also when hidden while loading; a pause by the user stays |
+| Hidden tab, in a room: the same four | keep running at full speed; pause when the connection to the relay is lost |
 | Nova the Squirrel, 48 s hidden, sound on and off | 60 frames/s all the time |
 | Multithreaded Boxedwine, *Play/Pause*: SkiFree (also two tabs in a room), OpenTTD | no new picture while paused, page reacts to mouse, keys and *Save*; goes on, also after 20 quick pauses |
 | Two tabs of one browser window, host or guest starts Doom, the other one presses *Join* (local relay) | both play deathmatch; the host joining a guest starts a round |
@@ -519,7 +523,8 @@ State on 2 Dec 2026, for whoever continues (also a new session):
   not confirmed), and whether Azure keeps a WebSocket open through a 90 s cold start (if it
   refuses at once, the page should retry by itself).
 - **Pause of multithreaded Boxedwine** is not tested with a program that uses the network while paused
-  (the held back notifications), and not with one that plays sound.
+  (the held back notifications), and not with one that plays sound (a small test program calling
+  `PlaySound` opened no sound output in Wine 6 or Wine 11, cause not looked into).
 - **Boxedwine build:** a rebuild raises `BUILD_NUMBER` in `scripts/build-boxedwine.mjs`; after the
   first deploy of a new build its SHA-256 (printed by the publish job) goes into `BUILD_SHA256`
   (see [development.md](development.md)).

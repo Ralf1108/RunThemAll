@@ -62,7 +62,8 @@ Where they come from: [demos/README.md](demos/README.md)
   that need `Esc` get it from *Keys*, or in fullscreen (Chrome, Edge) from the real key.
 - **Phone or tablet**: DOS games get a touch gamepad over the picture (*Pad*, on by itself on touch screens).
   The ⚙ on the pad sets which key each button sends; it is remembered per game.
-- **Hidden tab**: a program goes on when you switch to another tab. To stop it, press *Play/Pause*.
+- **Hidden tab**: a program pauses when you switch to another tab and goes on when you come back.
+  In a multiplayer room it keeps running, as the others wait for it; there only *Play/Pause* pauses it.
 - **Save games**: *Save* shows the files the program changed. Download it as a ZIP or, in Chrome or
   Edge with an opened folder, write it back directly (*Apply to folder*).
 - **Settings**: every demo has an *Options* button (speed, memory, Windows version).
