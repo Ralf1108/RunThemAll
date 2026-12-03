@@ -501,6 +501,7 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
 | Boxedwine's clock (a tiny EXE that writes `GetTickCount` and the system time, both builds) | alone: a pause or hidden tab does not count; in a room the time goes on; the date and time stay right |
 | Two tabs of one browser window, host or guest starts Doom, the other one presses *Join* (local relay) | both play deathmatch; the host joining a guest starts a round |
 | Join question: own file, *Not now* and *Join* in the list (NES), other program running, invitation link | name only; lockstep runs with a hidden tab; a line instead of a dialog; no question |
+| End-to-end tests (`npm run test:e2e`, headless Edge, local relay): Doom, Heretic, Duke Nukem 3D, Nova, OpenTTD | both connect over the relay, each player fires once (ammo display changes), NES pictures the same on both, OpenTTD client joins |
 | OpenTTD (Wine 6, multithreaded), two tabs in a room (local relay, Boxedwine build 3) | *Start server* in one, *Search LAN* in the other finds it; the client loads the map (256 x 256) and stays in the game (45 s seen) |
 | Duke Nukem 3D (shareware), two browsers | COMMIT connects; the "master" picks *New Game*, both in E1L1 |
 | Tiny Core in two browsers, encrypted room | DHCP 192.168.77.10 / .11, ping ~1.9 ms |

@@ -17,6 +17,7 @@
     "serve:no-coi": "node scripts/serve.mjs --no-coi",
     "start": "node scripts/fetch-runtimes.mjs && node scripts/serve.mjs",
     "test:netplay": "node tests/netplay/encryption.test.mjs && node tests/netplay/mitm.test.mjs",
+    "test:e2e": "node tests/browser/e2e/doom.test.mjs && node tests/browser/e2e/heretic.test.mjs && node tests/browser/e2e/duke3d.test.mjs && node tests/browser/e2e/nova.test.mjs && node tests/browser/e2e/openttd.test.mjs",
     "test:browser": "node tests/browser/update.test.mjs && node tests/browser/hidden-tab.test.mjs && node tests/browser/join.test.mjs && node tests/browser/reconnect.test.mjs && node tests/browser/boxedwine.test.mjs"
   }
 }
