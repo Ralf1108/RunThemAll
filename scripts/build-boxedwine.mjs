@@ -31,7 +31,7 @@ export const EMSCRIPTEN_VERSION = '5.0.7';
  * the release name. A published release is never replaced, so every build has its own name and
  * nobody gets an old copy from a cache.
  */
-export const BUILD_NUMBER = 1;
+export const BUILD_NUMBER = 2;
 export const BUILD_NAME = `boxedwine-${BOXEDWINE_COMMIT.slice(0, 8)}-runthemall.${BUILD_NUMBER}`;
 export const BUILD_ASSET = `${BUILD_NAME}-web.zip`;
 /**
@@ -40,7 +40,7 @@ export const BUILD_ASSET = `${BUILD_NAME}-web.zip`;
  * release, copy the SHA-256 from its log (or the release notes) here. While it is '', the download
  * is not checked and the fetch script prints a note.
  */
-export const BUILD_SHA256 = '93ece724578eb38f109ebc3fd30817cc7d92f5bbe0b93c298f3ad3024209c5f6';
+export const BUILD_SHA256 = '';
 export const SOURCE_URL = `https://github.com/danoon2/Boxedwine/archive/${BOXEDWINE_COMMIT}.tar.gz`;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -50,10 +50,36 @@ const SRC = join(WORK, `Boxedwine-${BOXEDWINE_COMMIT}`);
 
 /**
  * RunThemAll's changes to the C++ code (GPL 2.0: listed in RunThemAll-changes.txt).
- * None at the moment: the web build of this commit already has everything netplay needs.
  * Each entry: { file, why, from, to } (from must occur once).
+ *
+ * Boxedwine's counters (CLOCK_MONOTONIC, GetTickCount) came from the date and time. With the
+ * monotonic clock instead they can stand still while a program is paused (BOXEDWINE_CLOCK_PATCHES in
+ * fetch-runtimes.mjs), and the date and time inside Windows stay right. The counter starts at
+ * one second: the clocks of two threads may differ a little, and it must not go below zero.
  */
-export const PATCHES = [];
+export const PATCHES = [{
+  file: 'platform/linux/platform.cpp',
+  why: 'the microsecond counter uses the monotonic clock, not the date and time',
+  from: 'return getSystemTimeAsMicroSeconds()-CounterStart;',
+  to: `static const double start = emscripten_get_now() - 1000.0;
+    return (unsigned long long int)((emscripten_get_now() - start) * 1000.0);`,
+}, {
+  file: 'platform/linux/platform.cpp',
+  why: 'declares emscripten_get_now',
+  from: '#include <sys/time.h>\n',
+  to: '#include <sys/time.h>\n#include <emscripten.h>\n',
+}, {
+  file: 'platform/sdl/knativesystem.cpp',
+  why: 'the millisecond counter uses the monotonic clock (SDL_GetTicks falls back to the date and time here)',
+  from: 'return SDL_GetTicks();',
+  to: `static const double start = emscripten_get_now() - 1000.0;
+    return (U32)(U64)(emscripten_get_now() - start);`,
+}, {
+  file: 'platform/sdl/knativesystem.cpp',
+  why: 'declares emscripten_get_now',
+  from: '#include "boxedwine.h"\n',
+  to: '#include "boxedwine.h"\n#include <emscripten.h>\n',
+}];
 
 const TARGETS = { st: 'Release', mt: 'MultiThreaded' }; // our name -> Build/<dir> of the makefile target
 const MAKE_TARGETS = { st: 'release', mt: 'multiThreaded' };
@@ -132,7 +158,7 @@ function buildInDocker() {
 /** The changes in readable form (also written next to the source archive by the fetch script). */
 export function changesText() {
   const changes = PATCHES.length
-    ? `with these changes to the C++ code:\n\n${PATCHES.map((p) => `* ${p.file}: ${p.why}\n--- original\n${p.from}+++ changed\n${p.to}`).join('\n')}`
+    ? `with these changes to the C++ code:\n\n${PATCHES.map((p) => `* ${p.file}: ${p.why}\n--- original\n${p.from.trimEnd()}\n+++ changed\n${p.to.trimEnd()}\n`).join('\n')}`
     : 'without changes to the source code.';
   return `Boxedwine ${BOXEDWINE_VERSION}, built by RunThemAll (${BUILD_NAME}) from
 ${SOURCE_URL}

@@ -323,19 +323,19 @@ const BOXEDWINE_PATCHES = ['width', 'height'].map((d) => [
 // clock with each system call, so while the page has set a shared flag (js/emulator.js), the clock
 // functions of the workers wait. The exports go through a function of the page, which holds back
 // calls into Boxedwine meanwhile: a waiting thread may own a lock the page would wait for forever.
-// Both builds: the clocks lag behind by the time the program was paused, so it sees no jump. The
-// workers read the lag next to the flag, the page's thread asks Module.boxedwineLag.
+// Both builds: the monotonic clock lags behind by the time the program was paused, so it sees no
+// jump (the counters of the own build use it, see PATCHES in build-boxedwine.mjs); the date and time
+// stay right. The workers read the lag next to the flag, the page's thread asks Module.boxedwineLag.
 const PAUSE_WAIT = 'if(ENVIRONMENT_IS_PTHREAD&&Module["boxedwinePause"])while(Atomics.load(Module["boxedwinePause"],0))Atomics.wait(Module["boxedwinePause"],0,1);';
 const PAGE_LAG = '(Module["boxedwineLag"]?Module["boxedwineLag"]():0)';
 const THREAD_LAG = `(ENVIRONMENT_IS_PTHREAD?(Module["boxedwinePause"]?Atomics.load(Module["boxedwinePause"],1):0):${PAGE_LAG})`;
 const BOXEDWINE_CLOCK_PATCHES = [ // st/
   ['var _emscripten_get_now=()=>performance.now();', `var _emscripten_get_now=()=>performance.now()-${PAGE_LAG};`],
-  ['var _emscripten_date_now=()=>Date.now();', `var _emscripten_date_now=()=>Date.now()-${PAGE_LAG};`],
 ];
 const BOXEDWINE_PAUSE_PATCHES = [ // mt/
   ['var _emscripten_get_now=()=>performance.timeOrigin+performance.now();',
     `var _emscripten_get_now=()=>{${PAUSE_WAIT}return performance.timeOrigin+performance.now()-${THREAD_LAG}};`],
-  ['var _emscripten_date_now=()=>Date.now();', `var _emscripten_date_now=()=>{${PAUSE_WAIT}return Date.now()-${THREAD_LAG}};`],
+  ['var _emscripten_date_now=()=>Date.now();', `var _emscripten_date_now=()=>{${PAUSE_WAIT}return Date.now()};`],
   ['cmd:"load",handlers,wasmMemory,wasmModule}', 'cmd:"load",handlers,wasmMemory,wasmModule,boxedwinePause:Module["boxedwinePause"]}'],
   ['wasmMemory=msgData.wasmMemory;', 'Module["boxedwinePause"]=msgData.boxedwinePause;wasmMemory=msgData.wasmMemory;'],
   ['function assignWasmExports(wasmExports){',
@@ -349,10 +349,10 @@ st/boxedwine.js and mt/boxedwine.js: the screen size reported to SDL is at least
 that Boxedwine does not switch to fullscreen on small screens (phones).
 mt/boxedwine.js of the own build: the threads can be paused (the clock functions of the workers
 wait while a shared flag is set, and the page can wrap the exports).
-st/boxedwine.js and mt/boxedwine.js of the own build: the clocks can lag behind by the time the
-program was paused.
+st/boxedwine.js and mt/boxedwine.js of the own build: the monotonic clock can lag behind by the
+time the program was paused.
 The changes are made by scripts/fetch-runtimes.mjs in https://github.com/Ralf1108/RunThemAll; the
-unchanged Boxedwine source is in source/.
+Boxedwine source is in source/, RunThemAll's changes to it in source/RunThemAll-changes.txt.
 `;
 
 function patchBoxedwineJs(data, name, own) {
@@ -368,7 +368,7 @@ function patchBoxedwineJs(data, name, own) {
     text = text.replace(from, () => to);
   }
   const notice = `// Modified by RunThemAll on ${BOXEDWINE_CHANGE_DATE}: the screen size reported to SDL is at least\n`
-    + `// 4096 x 4096 (no fullscreen on small screens)${pause ? '; the threads can be paused' : ''}${own ? '; the clocks can lag' : ''}.\n`
+    + `// 4096 x 4096 (no fullscreen on small screens)${pause ? '; the threads can be paused' : ''}${own ? '; the monotonic clock can lag' : ''}.\n`
     + '// See README-boxedwine.txt. License: GPL 2.0.\n';
   return new TextEncoder().encode(notice + text);
 }

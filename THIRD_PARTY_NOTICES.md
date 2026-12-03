@@ -13,8 +13,9 @@ by `scripts/fetch-runtimes.mjs` and published together with the website.
 
 - Project: https://github.com/danoon2/Boxedwine
 - Licence: GNU General Public License v2.0 (`boxedwine/LICENSE-GPL-2.0.txt`)
-- Emulator (`boxedwine.js`, `boxedwine.wasm`): built by RunThemAll from the unchanged source of
-  commit 0fa70a84 of the master branch (`scripts/build-boxedwine.mjs`). `boxedwine.js` is changed
+- Emulator (`boxedwine.js`, `boxedwine.wasm`): built by RunThemAll from the source of
+  commit 0fa70a84 of the master branch with small changes to its clock (`PATCHES` in
+  `scripts/build-boxedwine.mjs`, also in `boxedwine/source/RunThemAll-changes.txt`). `boxedwine.js` is changed
   in a few places (screen size, pause of the threads, clock, see `boxedwine/README-boxedwine.txt`).
 - Used unchanged: the file system with Wine 6.0 from the official release `Boxedwine26R1Web.zip`,
   and the web file system with Wine 11.0 (version 48) from https://boxedwine.org/v2/48/TinyCore15Wine11.0-web.zip
