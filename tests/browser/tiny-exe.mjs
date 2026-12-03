@@ -99,3 +99,12 @@ export function networkExe() {
     loop: [['Sleep', 50], ['sendto', '*s', '&name', 4, 0, '&all', 16],
       ...[1, 2, 3].map(() => ['recvfrom', '*s', '&buffer', 64, 0, 0, 0, { addIfPositive: 'count' }]), ...writeFile('count', 4)] });
 }
+
+/** Writes the list of network cards (SIO_GET_INTERFACE_LIST, used by OpenTTD) to cards.bin: result, size, list. */
+export function cardsExe() {
+  return tinyExe({ imports: { 'kernel32.dll': FILE, 'ws2_32.dll': ['WSAStartup', 'socket', 'WSAIoctl'] },
+    data: { name: 'cards.bin', file: 4, written: 4, wsa: 512, s: 4, result: 4, size: 4, list: 1520 },
+    start: [createFile('name'), ['WSAStartup', 0x202, '&wsa'], ['socket', 2, 2, 17, { save: 's' }],
+      ['WSAIoctl', '*s', 0x4004747f, 0, 0, '&list', 1520, '&size', 0, 0, { save: 'result' }], ...writeFile('result', 1528)],
+    loop: [['Sleep', 50]] });
+}

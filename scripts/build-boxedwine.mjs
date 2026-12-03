@@ -31,7 +31,7 @@ export const EMSCRIPTEN_VERSION = '5.0.7';
  * the release name. A published release is never replaced, so every build has its own name and
  * nobody gets an old copy from a cache.
  */
-export const BUILD_NUMBER = 2;
+export const BUILD_NUMBER = 3;
 export const BUILD_NAME = `boxedwine-${BOXEDWINE_COMMIT.slice(0, 8)}-runthemall.${BUILD_NUMBER}`;
 export const BUILD_ASSET = `${BUILD_NAME}-web.zip`;
 /**
@@ -56,6 +56,10 @@ const SRC = join(WORK, `Boxedwine-${BOXEDWINE_COMMIT}`);
  * monotonic clock instead they can stand still while a program is paused (BOXEDWINE_CLOCK_PATCHES in
  * fetch-runtimes.mjs), and the date and time inside Windows stay right. The counter starts at
  * one second: the clocks of two threads may differ a little, and it must not go below zero.
+ *
+ * Wine 6 could not list the network cards (GetAdaptersInfo, SIO_GET_INTERFACE_LIST), so games that
+ * look for servers in the LAN did not know where to send their broadcast (OpenTTD). It needs
+ * if_nametoindex(), which asks over a Unix socket, and /proc/net/route.
  */
 export const PATCHES = [{
   file: 'platform/linux/platform.cpp',
@@ -79,6 +83,51 @@ export const PATCHES = [{
   why: 'declares emscripten_get_now',
   from: '#include "boxedwine.h"\n',
   to: '#include "boxedwine.h"\n#include <emscripten.h>\n',
+}, {
+  file: 'source/kernel/kunixsocket.cpp',
+  why: 'requests about network cards (SIOCGIF...) are answered on Unix sockets, too',
+  from: `U32 KUnixSocketObject::ioctl(KThread* thread, U32 request) {
+`,
+  to: `U32 KUnixSocketObject::ioctl(KThread* thread, U32 request) {
+    if ((request & 0xffffff00) == 0x8900) {
+        return KSocketObject::createInetSocket(K_AF_INET, K_SOCK_DGRAM, 0)->ioctl(thread, request);
+    }
+`,
+}, {
+  file: 'source/kernel/kbrowsersocket.cpp',
+  why: 'answers SIOCGIFNAME (number of a network card -> name)',
+  from: `    kwarn_fmt("KBrowserSocketObject::ioctl request=%x not implemented", request);
+`,
+  to: `    if (request == 0x8910) { // SIOCGIFNAME
+        U32 address = IOCTL_ARG1;
+        const KEmulatedNetworkInterface* iface = getEmulatedNetworkInterfaceByIndex(thread->memory->readd(address + K_IFNAMSIZ));
+        if (!iface) {
+            return -K_ENODEV;
+        }
+        thread->memory->memset(address, 0, K_IFNAMSIZ);
+        thread->memory->memcpy(address, iface->name, (U32)strlen(iface->name) + 1);
+        this->error = 0;
+        return 0;
+    }
+    kwarn_fmt("KBrowserSocketObject::ioctl request=%x not implemented", request);
+`,
+}, {
+  file: 'source/sdl/startupArgs.cpp',
+  why: 'adds /proc/net/route with the local network of eth0',
+  from: `    Fs::addVirtualFile(B("/proc/net/dev"), openProcNetDev, K__S_IREAD, k_mdev(0, 0), procNetNode);
+`,
+  to: String.raw`    Fs::addVirtualFile(B("/proc/net/dev"), openProcNetDev, K__S_IREAD, k_mdev(0, 0), procNetNode);
+    Fs::addVirtualFile(B("/proc/net/route"), [](const std::shared_ptr<FsNode>& node, U32 flags, U32 data) {
+        BString text = B("Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n");
+        const KEmulatedNetworkInterface* eth0 = getEmulatedNetworkInterfaceByName(B("eth0"));
+        if (eth0) {
+            char line[128];
+            snprintf(line, sizeof(line), "eth0\t%08X\t00000000\t0001\t0\t0\t0\t%08X\t0\t0\t0\n", eth0->ipv4 & eth0->netmask, eth0->netmask);
+            text += line;
+        }
+        return new BufferAccess(node, flags, text);
+        }, K__S_IREAD, k_mdev(0, 0), procNetNode);
+`,
 }];
 
 const TARGETS = { st: 'Release', mt: 'MultiThreaded' }; // our name -> Build/<dir> of the makefile target

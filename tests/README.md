@@ -5,7 +5,7 @@
 | `npm run test:netplay` | encryption of multiplayer rooms, without a browser | relay |
 | `npm run test:browser` | the site in a headless Edge or Chrome, about 20 minutes | relay, `npm run fetch` done |
 
-The relay: `cd ../Blindswitch && go run . -config config.dev.json` (`ws://localhost:8090`, change it with
+The relay: `cd ../Blindswitch && go run ./cmd/blindswitch -config config.dev.json` (`ws://localhost:8090`, change it with
 the variable `RELAY`). The web server starts by itself if none runs on port 8080. The browser is looked
 for in the usual places; `BROWSER` sets its path. No packages are needed.
 

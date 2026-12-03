@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RUNNING, check, enterRoom, randomRoom, relayProxy, run, sleep, tab, tmp } from './lib.mjs';
-import { clockExe, networkExe, toneExe } from './tiny-exe.mjs';
+import { cardsExe, clockExe, networkExe, toneExe } from './tiny-exe.mjs';
 
 const BUILDS = ['mt', 'st'];
 async function start(t, name, exe, threads, wine = 'wine6') {
@@ -64,6 +64,19 @@ await run({
   ...Object.fromEntries(BUILDS.map((b) => [`tone ${b} wine6`, () => tone(b, 'wine6')])),
   'tone mt wine11': () => tone('mt', 'wine11'),
   ...Object.fromEntries(BUILDS.flatMap((b) => [[`clock ${b} alone`, () => clock(b, false)], [`clock ${b} in a room`, () => clock(b, true)]])),
+
+  ...Object.fromEntries([['mt', 'wine6'], ['st', 'wine6'], ['mt', 'wine11']].map(([b, wine]) => [`network cards ${b} ${wine}`, async () => {
+    const t = await tab();
+    await enterRoom(t, 'Anna', randomRoom());
+    await start(t, 'cards.exe', cardsExe(), b, wine);
+    await t.until(`FS.readFile('/d_drive/cards.bin').length === 1528`);
+    // Result and size, then INTERFACE_INFO (76 bytes): flags (2: broadcast), address, broadcast address, mask.
+    const cards = await read(t, 'cards.bin', `(v.getInt32(0, true) ? [] : Array.from({ length: v.getUint32(4, true) / 76 }, (_, i) => {
+      const at = 8 + i * 76, ip = (o) => [0, 1, 2, 3].map((k) => v.getUint8(at + o + k)).join('.');
+      return (v.getUint32(at, true) & 2 ? 'broadcast ' : '') + ip(8) + ' ' + ip(56); }))`);
+    check(cards.includes('broadcast 192.168.78.1 255.255.255.0'), 'Windows lists the network card of the room', cards.join(', '));
+    await noErrors(t);
+  }])),
 
   async 'network: pause while the other one sends, lost connection'() {
     const room = randomRoom(), B = await relayProxy();

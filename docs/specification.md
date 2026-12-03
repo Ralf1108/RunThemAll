@@ -501,6 +501,7 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
 | Boxedwine's clock (a tiny EXE that writes `GetTickCount` and the system time, both builds) | alone: a pause or hidden tab does not count; in a room the time goes on; the date and time stay right |
 | Two tabs of one browser window, host or guest starts Doom, the other one presses *Join* (local relay) | both play deathmatch; the host joining a guest starts a round |
 | Join question: own file, *Not now* and *Join* in the list (NES), other program running, invitation link | name only; lockstep runs with a hidden tab; a line instead of a dialog; no question |
+| OpenTTD (Wine 6, multithreaded), two tabs in a room (local relay, Boxedwine build 3) | *Start server* in one, *Search LAN* in the other finds it; the client loads the map (256 x 256) and stays in the game (45 s seen) |
 | Duke Nukem 3D (shareware), two browsers | COMMIT connects; the "master" picks *New Game*, both in E1L1 |
 | Tiny Core in two browsers, encrypted room | DHCP 192.168.77.10 / .11, ping ~1.9 ms |
 | NES game, two browsers, encrypted room | lockstep runs, frames advance on both |
@@ -521,7 +522,7 @@ State on 3 Dec 2026, for whoever continues (also a new session):
 
 - **Relay.** BlindSwitch is its own repository (https://github.com/Ralf1108/Blindswitch, local
   checkout `../Blindswitch`); RunThemAll contains none of its code and does not change
-  it. For local multiplayer tests start it there with `go run . -config config.dev.json`
+  it. For local multiplayer tests start it there with `go run ./cmd/blindswitch -config config.dev.json`
   (`ws://localhost:8090`, any page, no limits for localhost). The public relay (the page's
   default, `PUBLIC_RELAY` in `site/js/lobby.js`) runs on Azure Container Apps:
   `wss://blindswitch.calmbush-df741883.swedencentral.azurecontainerapps.io`, `/healthz` shows its
@@ -565,8 +566,7 @@ State on 3 Dec 2026, for whoever continues (also a new session):
   - **Argon2id** instead of PBKDF2 for the room secret: memory-hard, so graphics cards
     help an attacker much less. Not in Web Crypto; needs a reviewed WebAssembly library (e.g.
     hash-wasm, MIT, ~30 KB). Costs ~0.3–1 s when entering a room.
-  - OpenTTD (Boxedwine) over the virtual LAN: the client stops with its own crash report after
-    receiving the map. Tried again on 3 Dec 2026 with command line options (`-D`, `-n`): the client stayed
-    in its menu and never connected, so whether the crash is still there is open.
+  - OpenTTD (Boxedwine): "no compatible GPU found" at the start; whether Boxedwine can pass on the 3D
+    acceleration is not checked yet. Multiplayer with Wine 11 was not tried.
   - Doom shareware: the licence text is only in the original LHA-packed package, not checked yet.
   - Duke Nukem 3D: whether *DukeMatch* (instead of cooperative) was chosen in the test is not confirmed.

@@ -17,7 +17,7 @@ npm run serve   # http://localhost:8080
 | `npm run fetch:force` | downloads everything again, also what is already there |
 | `node scripts/fetch-runtimes.mjs --require-build` | stops with an error if the own Boxedwine build is missing, instead of using the release's emulator without netplay (the Pages workflow does this) |
 | `npm run serve:no-coi` | server without the COOP/COEP headers, like GitHub Pages |
-| `npm run test:netplay` | multiplayer encryption and man-in-the-middle tests; needs a relay on `ws://localhost:8090` (BlindSwitch: `go run . -config config.dev.json` in its checkout, see below; or `RELAY=…`) |
+| `npm run test:netplay` | multiplayer encryption and man-in-the-middle tests; needs a relay on `ws://localhost:8090` (BlindSwitch: `go run ./cmd/blindswitch -config config.dev.json` in its checkout, see below; or `RELAY=…`) |
 
 ## Update the emulators
 
@@ -199,7 +199,7 @@ to RunThemAll and start it:
 
 ```sh
 git clone https://github.com/Ralf1108/Blindswitch.git ../Blindswitch
-cd ../Blindswitch && go test ./... && go run . -config config.dev.json   # relay on ws://localhost:8090
+cd ../Blindswitch && go test ./... && go run ./cmd/blindswitch -config config.dev.json   # relay on ws://localhost:8090
 ```
 
 The page uses `ws://localhost:8090` as relay by default when it runs on localhost; on GitHub Pages

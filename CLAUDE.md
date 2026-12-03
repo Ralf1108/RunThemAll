@@ -42,7 +42,7 @@ site in `site/`, published by GitHub Pages.
 npm run fetch            # emulators and demos into site/ (cached in vendor/, hash-checked)
 npm run serve            # http://localhost:8080 with the headers the emulators need
 npm run test:netplay     # multiplayer encryption tests; needs a relay on ws://localhost:8090:
-                         #   cd ../Blindswitch && go run . -config config.dev.json
+                         #   cd ../Blindswitch && go run ./cmd/blindswitch -config config.dev.json
 npm run test:browser     # the site in a headless browser, about 20 minutes; needs the same relay
 ```
 
