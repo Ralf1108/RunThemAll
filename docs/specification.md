@@ -545,7 +545,7 @@ State on 3 Dec 2026, for whoever continues (also a new session):
   first deploy of a new build its SHA-256 (printed by the publish job) goes into `BUILD_SHA256`
   (see [development.md](development.md)).
 
-- Test the remaining systems (consoles, Spectrum, CPC, CD images, arcade).
+- Test the remaining systems with real programs (state: docs/systems.md, *Tested so far*), CD images, arcade.
 - Arcade ROM ZIPs: a single opened ZIP is always unpacked, but arcade games need the ZIP as it is.
   Only ZIPs inside a folder are detected as arcade games.
 - EmulatorJS save games are stored in the browser (IndexedDB), not in the opened folder.
@@ -566,6 +566,7 @@ State on 3 Dec 2026, for whoever continues (also a new session):
     help an attacker much less. Not in Web Crypto; needs a reviewed WebAssembly library (e.g.
     hash-wasm, MIT, ~30 KB). Costs ~0.3–1 s when entering a room.
   - OpenTTD (Boxedwine) over the virtual LAN: the client stops with its own crash report after
-    receiving the map.
+    receiving the map. Tried again on 3 Dec 2026 with command line options (`-D`, `-n`): the client stayed
+    in its menu and never connected, so whether the crash is still there is open.
   - Doom shareware: the licence text is only in the original LHA-packed package, not checked yet.
   - Duke Nukem 3D: whether *DukeMatch* (instead of cooperative) was chosen in the test is not confirmed.
