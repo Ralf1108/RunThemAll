@@ -102,9 +102,12 @@ export class WindowsRunner extends Runner {
 
     // 3. Configure the Emscripten module before loading boxedwine.js.
     const self = this;
-    this.threads = threaded ? threadPause() : null;
+    this.clock = pausableClock(threaded);
+    this.threads = threaded ? threadPause(this.clock.state) : null;
+    present.onFirstFrame(() => enableSound());
     window.Module = {
       ...this.threads?.module,
+      boxedwineLag: this.clock.lag,
       arguments: args,
       canvas,
       // Boxedwine (since 2026) shows finished frames on a second canvas above the SDL canvas;
@@ -180,6 +183,10 @@ export class WindowsRunner extends Runner {
   get supportsPause() { return true; }
 
   setPaused(paused) {
+    // Played with others over the network the time goes on, like on a real PC; alone it stands still.
+    const alone = !this.netplay?.client.connected;
+    if (paused && alone) this.clock.stop();
+    if (!paused) this.clock.go(); // before the threads look at the clock again
     if (this.threads) {
       this.threads.set(paused);
       return;
@@ -195,6 +202,49 @@ export class WindowsRunner extends Runner {
 }
 
 /**
+ * The time the program sees (BOXEDWINE_CLOCK_PATCHES and BOXEDWINE_PAUSE_PATCHES in
+ * scripts/fetch-runtimes.mjs): it lags behind by the time the clock was stopped.
+ * state: [0] set while the threads wait (threadPause), [1] lag in ms, read by the threads.
+ */
+function pausableClock(threaded) {
+  const state = new Int32Array(threaded ? new SharedArrayBuffer(8) : 2);
+  let since = null;
+  // Rounded down: the time never goes back.
+  const lag = () => state[1] + (since === null ? 0 : Math.floor(performance.now() - since));
+  return {
+    state,
+    lag,
+    stop() { since ??= performance.now(); },
+    go() {
+      const value = lag();
+      since = null;
+      Atomics.store(state, 1, value);
+    },
+  };
+}
+
+/**
+ * Boxedwine opens the sound only after a mouse button event, as browsers allow sound only after a
+ * user action. Who plays with the keyboard would hear nothing. The click on Start counts for the
+ * browser, so release a button nobody pressed (the 5th one, at the place where the pointer is);
+ * without such a click (page reloaded) it waits for the first key or click.
+ */
+function enableSound() {
+  const release = () => window.Module._boxedwineEmscriptenMouseButton?.(0, 4, 0, 0, 1);
+  if (navigator.userActivation?.hasBeenActive) {
+    release();
+    return;
+  }
+  const once = () => {
+    window.removeEventListener('keydown', once, true);
+    window.removeEventListener('pointerdown', once, true);
+    release();
+  };
+  window.addEventListener('keydown', once, true);
+  window.addEventListener('pointerdown', once, true);
+}
+
+/**
  * Pause of the multithreaded build: its program runs in workers, pauseMainLoop does nothing there.
  * mt/boxedwine.js is patched for this (BOXEDWINE_PAUSE_PATCHES in scripts/fetch-runtimes.mjs): its
  * threads wait at their next look at the clock (every system call) while the flag is set.
@@ -202,8 +252,7 @@ export class WindowsRunner extends Runner {
  * freeze the tab, so these calls are held back until the program goes on: network notifications
  * and released buttons come then, other input during the pause is dropped.
  */
-function threadPause() {
-  const flag = new Int32Array(new SharedArrayBuffer(4));
+function threadPause(flag) {
   let paused = false;
   let later = [];
   const hold = (fn, keep) => (...args) => {
@@ -272,11 +321,18 @@ function presentLayer(canvas) {
   const finish = (state) => { if (state && typeof Atomics !== 'undefined') Atomics.store(state, 0, 0); };
   let ctx2d = null;
   let bitmapCtx = null;
+  let firstFrame = null;
+  const shown = () => {
+    if (firstFrame) setTimeout(firstFrame); // not from inside Boxedwine's call
+    firstFrame = null;
+  };
   return {
     canvas: layer,
+    onFirstFrame(fn) { firstFrame = fn; },
     /** A frame from WebGL rendering (ImageBitmap), optionally a part of it. */
     frame(bitmap, state, sx, sy, sw, sh) {
       if (!bitmap) return finish(state);
+      shown();
       sx = Math.max(0, sx | 0);
       sy = Math.max(0, sy | 0);
       sw = Math.max(1, Math.min(bitmap.width - sx, sw | 0 || bitmap.width));
@@ -297,6 +353,7 @@ function presentLayer(canvas) {
     /** A frame from software rendering: RGBA bytes. */
     softwareFrame(width, height, buffer, state) {
       if (!buffer) return finish(state);
+      shown();
       resize(width, height);
       if (bitmapCtx) return finish(state); // the canvas already has a bitmap renderer
       ctx2d ??= layer.getContext('2d');

@@ -123,7 +123,11 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      at its next look at the clock (each system call reads it). The page holds back its own calls into
      Boxedwine meanwhile (`threadPause` in `js/emulator.js`), as a waiting thread may own a lock: network
      notifications and released buttons come afterwards, other input is dropped. A thread that only
-     computes, without any system call, runs on until its next one. The clock itself goes on.
+     computes, without any system call, runs on until its next one.
+   - Boxedwine's clock (both builds of the own build): it stands still while the program is paused, so a game
+     sees no jump (`pausableClock` in `js/emulator.js`, `BOXEDWINE_CLOCK_PATCHES`). The date and time inside
+     Windows lag behind by that time afterwards. A program connected to a room is different: its time goes on
+     during *Pause*, as it does for the other players.
    - Keys that games use (arrows, space, page up/down, home/end) do not scroll the page while a program runs.
    - *Multiplayer* (beta): a prominent button at the top right opens the room panel in place of the
      two side panels (on phones above the main column). Name, room name (up to 32 characters,
@@ -243,6 +247,8 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
   monitor, js-dos uses `renderAspect: '4/3'`, EmulatorJS cores keep their system's ratio.
 - `js/audio.js` resumes audio that the browser held back until the first click; a hint asks
   for a click if sound is still blocked.
+- Boxedwine opens the sound only after a mouse button event. `enableSound` in `js/emulator.js` sends
+  the release of a button nobody pressed after the first picture, so keyboard players hear sound, too.
 
 ## 4. Detection
 
@@ -480,6 +486,8 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
 | Hidden tab, in a room: the same four | keep running at full speed; pause when the connection to the relay is lost |
 | Nova the Squirrel, 48 s hidden, sound on and off | 60 frames/s all the time |
 | Multithreaded Boxedwine, *Play/Pause*: SkiFree (also two tabs in a room), OpenTTD | no new picture while paused, page reacts to mouse, keys and *Save*; goes on, also after 20 quick pauses |
+| Boxedwine with sound (a tiny EXE that loops a tone, Wine 6, both builds) | sound without a click into the picture; silent while paused or hidden, comes back, also after 15 quick pauses |
+| Boxedwine's clock (a tiny EXE that writes `GetTickCount` and the system time, both builds) | alone: 10 s pause or hidden tab do not count; in a room the time goes on |
 | Two tabs of one browser window, host or guest starts Doom, the other one presses *Join* (local relay) | both play deathmatch; the host joining a guest starts a round |
 | Join question: own file, *Not now* and *Join* in the list (NES), other program running, invitation link | name only; lockstep runs with a hidden tab; a line instead of a dialog; no question |
 | Duke Nukem 3D (shareware), two browsers | COMMIT connects; the "master" picks *New Game*, both in E1L1 |
@@ -494,7 +502,7 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
 
 Not tested yet: a long multiplayer session, more than two players in a game, multiplayer on phones,
 Windows programs (Boxedwine) in an encrypted room, drag & drop of files, writing back into a folder, DOS/4GW programs, most consoles and
-home computers, BIOS files, CD images with `.cue`, muting Boxedwine and v86 (their demos make no sound).
+home computers, BIOS files, CD images with `.cue`, muting Boxedwine and v86 with the sound button (their demos make no sound).
 
 ## 8. Open points
 
@@ -523,8 +531,7 @@ State on 2 Dec 2026, for whoever continues (also a new session):
   not confirmed), and whether Azure keeps a WebSocket open through a 90 s cold start (if it
   refuses at once, the page should retry by itself).
 - **Pause of multithreaded Boxedwine** is not tested with a program that uses the network while paused
-  (the held back notifications), and not with one that plays sound (a small test program calling
-  `PlaySound` opened no sound output in Wine 6 or Wine 11, cause not looked into).
+  (the held back notifications).
 - **Boxedwine build:** a rebuild raises `BUILD_NUMBER` in `scripts/build-boxedwine.mjs`; after the
   first deploy of a new build its SHA-256 (printed by the publish job) goes into `BUILD_SHA256`
   (see [development.md](development.md)).
