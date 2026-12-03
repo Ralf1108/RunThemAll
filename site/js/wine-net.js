@@ -92,8 +92,11 @@ export class WineNet {
     this.budget = BYTES_BURST;
     this.lastRefill = performance.now();
     this.timer = 0;
-    this.onPacket = (e) => this.receive(e.detail.from, e.detail.data);
+    // Peers here are home IDs (NetplayClient): they stay when a player comes back after a lost connection.
+    this.onPacket = (e) => this.receive(client.homeOf(e.detail.from), e.detail.data);
     this.onMembers = () => this.membersChanged();
+    this.onAgain = (e) => this.resetConnections((s) => s.peer !== client.home && (!e.detail || s.peer === e.detail));
+    client.addEventListener('again', this.onAgain);
     client.addEventListener('packet', this.onPacket);
     client.addEventListener('members', this.onMembers);
   }
@@ -107,16 +110,16 @@ export class WineNet {
   get virtualIp() { return this.ownAddress; }
 
   addressOf(peer) {
-    if (peer === this.client.peer) return this.ownAddress;
-    return wineAddress(this.client.members.find((m) => m.peer === peer)?.num);
+    if (peer === this.client.home) return this.ownAddress;
+    return wineAddress(this.client.members.find((m) => m.home === peer)?.num);
   }
 
   /** The peer behind an address, the own peer for loopback, 0 for broadcast, null if unknown. */
   peerOf(addr) {
-    if (addr === this.ownAddress || addr.startsWith('127.') || addr === '0.0.0.0') return this.client.peer;
+    if (addr === this.ownAddress || addr.startsWith('127.') || addr === '0.0.0.0') return this.client.home;
     if (addr === '255.255.255.255' || addr === `${LAN}255`) return 0;
     if (!addr.startsWith(LAN)) return null;
-    return this.client.members.find((m) => wineAddress(m.num) === addr)?.peer ?? null;
+    return this.client.members.find((m) => wineAddress(m.num) === addr)?.home ?? null;
   }
 
   /** Name lookup: the own hostname and the names of the players. */
@@ -182,7 +185,7 @@ export class WineNet {
       const [peer, bytes] = this.out.shift();
       this.budget -= bytes.length;
       this.outBytes -= bytes.length;
-      this.client.sendPacket(peer, bytes);
+      this.client.sendPacket(peer && this.client.peerOf(peer), bytes);
     }
     // Room again in the send queue: TCP sockets that waited for it can write.
     if (wasFull && !this.outFull) for (const s of this.sockets.values()) if (s.kind === 'tcp') this.notify(s);
@@ -320,9 +323,14 @@ export class WineNet {
   }
 
   membersChanged() {
-    const present = new Set(this.client.members.map((m) => m.peer));
+    const present = new Set(this.client.members.map((m) => m.home));
+    this.resetConnections((s) => !present.has(s.peer));
+  }
+
+  /** TCP connections whose data got lost on the way cannot go on: "connection reset". */
+  resetConnections(which) {
     for (const s of [...this.conns.values()]) {
-      if (!present.has(s.peer)) {
+      if (which(s)) {
         s.error = ECONNRESET;
         this.closed(s);
         this.notify(s);
@@ -500,7 +508,7 @@ export class WineNet {
       }
       const peer = this.peerOf(addr);
       if (peer === null) return len; // outside the LAN: lost, like on a network without a router
-      if (this.outFull && peer !== this.client.peer) return len; // queue full: lost, like on a busy network
+      if (this.outFull && peer !== this.client.home) return len; // queue full: lost, like on a busy network
       const buf = new Uint8Array(5 + len);
       buf[0] = UDP;
       new DataView(buf.buffer).setUint16(1, s.localPort);
@@ -604,11 +612,11 @@ export class WineNet {
 
   /** Sends bytes to a peer (the transport's send() is the socket call). */
   sendRaw(peer, bytes) {
-    if (peer === this.client.peer) {
+    if (peer === this.client.home) {
       queueMicrotask(() => this.receive(peer, bytes));
       return;
     }
-    if (peer === 0) queueMicrotask(() => this.receive(this.client.peer, bytes)); // broadcast: also here
+    if (peer === 0) queueMicrotask(() => this.receive(this.client.home, bytes)); // broadcast: also here
     this.out.push([peer, bytes]);
     this.outBytes += bytes.length;
     this.pump();
@@ -618,5 +626,6 @@ export class WineNet {
   dispose() {
     this.client.removeEventListener('packet', this.onPacket);
     this.client.removeEventListener('members', this.onMembers);
+    this.client.removeEventListener('again', this.onAgain);
   }
 }

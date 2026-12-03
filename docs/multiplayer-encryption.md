@@ -188,6 +188,10 @@ elliptic curve code beyond the browser's; planned once such libraries are mature
 
 ### Limits
 
+- A player who comes back after a lost connection tells the others its old ID (`was` message). It is
+  encrypted like all messages, so the relay cannot forge it; but the others cannot check it, so a member
+  of the room could claim the place of somebody who left. Members of a room trust each other anyway.
+
 What the relay still sees, in spite of the encryption:
 
 | What | Visible | Meaning |

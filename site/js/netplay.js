@@ -90,8 +90,14 @@ function leadingZeroBits(bytes) {
 
 /**
  * A player in a room. Events: "members" (detail: Member[]), "packet" (detail: {from, data}),
- * "message" (detail: {from, data}), "close" (detail: reason text) and "proof" (detail: bits of
- * the proof of work for a new room).
+ * "message" (detail: {from, data}), "close" (detail: reason text, see also closeCode), "proof"
+ * (detail: bits of the proof of work for a new room) and "again" (detail: home ID of a player who
+ * lost the connection and is back, 0: this page).
+ *
+ * The relay gives a new peer ID, and perhaps another number, to who comes back after a lost
+ * connection (open with secure.again). Running games know the old ones. So every player keeps the
+ * first peer ID as "home" ID and its number; after coming back it tells the others ("was" message,
+ * end-to-end encrypted). Games that address players by ID use home IDs (homeOf, peerOf).
  */
 export class NetplayClient extends EventTarget {
   constructor() {
@@ -103,6 +109,11 @@ export class NetplayClient extends EventTarget {
     this.host = 0;
     this.token = '';
     this.num = 0; // number in the room (1, 2, …): addresses in virtual networks
+    this.home = 0; // own first peer ID in this room
+    this.homeNum = 0;
+    /** What members who came back said: peer -> {home, num}. */
+    this.claims = new Map();
+    this.closeCode = ''; // code of the relay's last bye ('' when the connection just broke)
     /** @type {Member[]} */
     this.members = [];
     this.relayMembers = [];
@@ -149,9 +160,14 @@ export class NetplayClient extends EventTarget {
    * @param {{cipher?:import('./netcrypt.js').RoomCipher, pairSalt?:Uint8Array, room?:string, name?:string}} [secure]
    *   encrypted room (roomSecrets in netcrypt.js): hello carries only the room ID; the room name
    *   and the player name stay in the browser
+   *   secure.again: the connection was lost, this player comes back (keeps home ID and number)
    */
   async open(relay, hello, secure = {}) {
     this.close();
+    if (!secure.again) {
+      this.home = 0;
+      this.claims.clear();
+    }
     this.cipher = secure.cipher ?? null;
     this.pairSalt = secure.pairSalt ?? null;
     this.name = secure.name ?? hello.name ?? '';
@@ -190,6 +206,7 @@ export class NetplayClient extends EventTarget {
         if (this.ws === ws) {
           const was = this.room;
           const why = this.bye || 'The connection to the relay was closed.';
+          this.closeCode = this.byeCode;
           this.reset();
           if (was) this.dispatchEvent(new CustomEvent('close', { detail: why }));
         }
@@ -223,18 +240,23 @@ export class NetplayClient extends EventTarget {
           solveProofOfWork(String(msg.challenge ?? ''), Number(msg.bits) || 0, gone).then((pow) => ask({ pow }));
         } else if (msg.type === 'bye') {
           this.bye = String(msg.message ?? '').slice(0, 200);
+          this.byeCode = String(msg.code ?? '').slice(0, 20);
         } else if (msg.type === 'error') {
           clearTimeout(timer);
           fail(msg.message || msg.code);
         } else if (msg.type === 'joined') {
           clearTimeout(timer);
           Object.assign(this, { room: secure.room ?? msg.room, peer: msg.peer, host: msg.host, token: msg.token, num: msg.num ?? 0 });
+          const back = this.home !== 0;
+          if (!back) Object.assign(this, { home: msg.peer, homeNum: this.num });
           settled = true;
+          if (back) this.dispatchEvent(new CustomEvent('again', { detail: 0 }));
           resolve(msg);
         } else if (msg.type === 'members') {
           const before = new Set(this.relayMembers.map((m) => m.peer));
           this.relayMembers = msg.members ?? [];
           this.host = msg.host;
+          for (const peer of this.claims.keys()) if (!this.relayMembers.some((m) => m.peer === peer)) this.claims.delete(peer);
           if (this.cipher) {
             const now = new Set(this.relayMembers.map((m) => m.peer));
             // A session that left never counts again on this connection: the relay cannot list
@@ -251,9 +273,10 @@ export class NetplayClient extends EventTarget {
             if (this.relayMembers.some((m) => !before.has(m.peer))) this.sendHello();
           }
           this.updateMembers();
+          this.tellHome();
         } else if (msg.type === 'msg') {
           if (!this.cipher) {
-            this.dispatchEvent(new CustomEvent('message', { detail: { from: msg.from, data: msg.data } }));
+            this.receiveMessage(msg.from, msg.data);
             return;
           }
           // "R…": sealed with the room key (handshake), "S…": with the sender's sending key.
@@ -266,7 +289,7 @@ export class NetplayClient extends EventTarget {
             this.inOrder(ws, () => this.openFromSender(from, 'm', sealed, (plain) => {
               let data;
               try { data = JSON.parse(dec.decode(plain)); } catch { return; }
-              this.dispatchEvent(new CustomEvent('message', { detail: { from, data } }));
+              this.receiveMessage(from, data);
             }));
           }
         }
@@ -301,6 +324,62 @@ export class NetplayClient extends EventTarget {
     else this.sendData('m', to, enc.encode(JSON.stringify(data)), (sealed) => JSON.stringify({ type: 'msg', to, data: `S${toBase64(sealed)}` }));
   }
 
+  receiveMessage(from, data) {
+    if (data?.netplay === 'was') this.receiveHome(from, data);
+    else this.dispatchEvent(new CustomEvent('message', { detail: { from, data } }));
+  }
+
+  // --- players who come back after a lost connection (see the class comment) ---
+
+  /** The home ID of a member (its first peer ID). */
+  homeOf(peer) {
+    return peer === this.peer ? this.home : this.claims.get(peer)?.home ?? peer;
+  }
+
+  /** The member with a home ID now; the ID itself when nobody came back with it. */
+  peerOf(home) {
+    if (home === this.home) return this.peer;
+    for (const [peer, c] of this.claims) if (c.home === home) return peer;
+    return home;
+  }
+
+  /** Tells the others who we were; again for everybody who comes later. */
+  tellHome(to = 0) {
+    if (this.home && this.home !== this.peer) this.sendMessage(to, { netplay: 'was', home: this.home, num: this.homeNum });
+  }
+
+  receiveHome(from, data) {
+    const home = Number(data.home) || 0, num = Number(data.num) || 0;
+    if (!Number.isInteger(home) || home <= 0 || !Number.isInteger(num) || num < 1 || num > 250) return;
+    if (this.claims.has(from) || home === this.home || home === from) return;
+    for (const c of this.claims.values()) if (c.home === home) return; // somebody else is this player
+    this.claims.set(from, { home, num });
+    this.updateMembers();
+    this.dispatchEvent(new CustomEvent('again', { detail: home }));
+  }
+
+  /**
+   * The numbers of the members: players who came back get their old one, unless somebody else
+   * got it meanwhile. Their old connection may still be listed for a while.
+   */
+  numbers() {
+    const claimOf = (peer) => (peer === this.peer
+      ? (this.home !== this.peer ? { home: this.home, num: this.homeNum } : undefined) : this.claims.get(peer));
+    const homes = new Set(this.relayMembers.map((m) => claimOf(m.peer)?.home).filter(Boolean));
+    const out = new Map(), used = new Set();
+    const give = (m, num) => {
+      let n = num;
+      for (let i = 1; used.has(n); i++) n = i;
+      used.add(n);
+      out.set(m.peer, n);
+    };
+    const list = this.relayMembers;
+    for (const m of list) if (!claimOf(m.peer) && !homes.has(m.peer)) give(m, m.num);
+    for (const m of list) if (claimOf(m.peer)) give(m, used.has(claimOf(m.peer).num) ? m.num : claimOf(m.peer).num);
+    for (const m of list) if (!out.has(m.peer)) give(m, m.num); // old connections
+    return out;
+  }
+
   /** Handshake messages are sealed with the room key (kind "h"). */
   sendHandshake(to, data) {
     if (!this.connected) return;
@@ -317,7 +396,10 @@ export class NetplayClient extends EventTarget {
 
   /** The members with their own names (encrypted rooms: from their hello messages). */
   updateMembers() {
-    this.members = !this.cipher ? this.relayMembers : this.relayMembers.map((m) => ({
+    const nums = this.numbers();
+    this.num = nums.get(this.peer) ?? this.num;
+    this.members = this.relayMembers.map((m) => ({ ...m, num: nums.get(m.peer), home: this.homeOf(m.peer) }));
+    if (this.cipher) this.members = this.members.map((m) => ({
       ...m, name: m.peer === this.peer ? this.name || 'Player' : this.senders.get(m.peer)?.name ?? `Player ${m.num ?? ''}`.trim(),
     }));
     this.dispatchEvent(new CustomEvent('members', { detail: this.members }));
@@ -655,6 +737,7 @@ export class NetplayClient extends EventTarget {
     s.ready = ready;
     // Names update; a member that became ready gets the lobby status again (members event).
     this.updateMembers();
+    if (ready) this.tellHome();
   }
 
   /**
@@ -686,6 +769,7 @@ export class NetplayClient extends EventTarget {
     this.sasPending = new Map();
     clearTimeout(this.sasTimer);
     this.bye = '';
+    this.byeCode = '';
     this.gone = new Set(); // sessions that left the room on this connection (see members)
     this.askedAt = new Map(); // "peer what" -> when we last asked for it again (askAgain)
   }
@@ -703,17 +787,18 @@ export class NetplayClient extends EventTarget {
 /**
  * The network of js-dos 8.5 (option "sharedNet"), backed by the relay instead of js-dos' own
  * WebRTC network. js-dos polls recvBinary() every 16 ms and addresses players by peer ID; the
- * IPX server runs inside the DOSBox of the host, the others connect to the host's peer ID.
+ * IPX server runs inside the DOSBox of the host, the others connect to the host's peer ID. The
+ * IDs are home IDs (see NetplayClient), so a game goes on after a lost connection.
  * @param {NetplayClient} client
  */
 export function jsdosNet(client) {
   const queue = [];
   const onPacket = (e) => {
-    if (queue.length < 1024) queue.push({ peerId: e.detail.from, data: e.detail.data });
+    if (queue.length < 1024) queue.push({ peerId: client.homeOf(e.detail.from), data: e.detail.data });
   };
   client.addEventListener('packet', onPacket);
   const net = {
-    peerId: client.peer,
+    peerId: client.home,
     connected: new Set(),
     wait() {},
     registerAlias: async () => {},
@@ -721,13 +806,15 @@ export function jsdosNet(client) {
     // "=host" (or a peer ID) is all that is needed to find the IPX server.
     queryAliases: async (query) => {
       const name = query.replace(/^=/, '');
-      const peer = name === 'host' ? client.host : Number(name);
+      const peer = name === 'host' ? client.homeOf(client.host) : Number(name);
       return peer ? [{ alias: name, peerId: peer }] : [];
     },
     sendBinary(data, peerId) {
-      if (!peerId || peerId === client.peer) throw new Error(`Cannot send to self (${peerId})`);
+      if (!peerId || peerId === client.home) throw new Error(`Cannot send to self (${peerId})`);
       net.connected.add(peerId);
-      return client.sendPacket(peerId, data) ? data.byteLength : 0;
+      // While the connection is lost the packet is lost, too, like on a real network.
+      client.sendPacket(client.peerOf(peerId), data);
+      return data.byteLength;
     },
     recvBinary() {
       const packet = queue.shift();

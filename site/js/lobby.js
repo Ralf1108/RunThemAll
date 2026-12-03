@@ -47,6 +47,22 @@ function defaultRelay() {
 
 export const client = new NetplayClient();
 
+/**
+ * The connection was lost and the page tries to come back (see reconnect in initLobby). Set here,
+ * before the listeners of app.js: they must not take it for leaving the room.
+ * "gaveup" on the client: it did not work, the page is not in the room any more.
+ */
+let reconnecting = false;
+// "idle": the relay closed the room because nobody used it. Then the page comes back with the player.
+client.addEventListener('close', () => { reconnecting = client.closeCode !== 'idle'; });
+
+/** In a room, or on the way back into it after a lost connection. */
+export const inRoom = () => client.connected || reconnecting;
+
+/** Waits before the attempts to come back, in seconds; the last one repeats up to RECONNECT_MINUTES. */
+const RECONNECT_WAITS = [1, 2, 4, 8, 15, 30];
+const RECONNECT_MINUTES = 10;
+
 /** What the members run: peer -> {title, system, net, demo, round, start, running}. */
 const activities = new Map();
 /** What this page runs, sent to the others. */
@@ -144,7 +160,7 @@ export function hostRound() {
  */
 export function netplayForDos() {
   if (!client.connected) return null;
-  return { net: jsdosNet(client), isHost: client.isHost, hostPeer: client.host };
+  return { net: jsdosNet(client), isHost: client.isHost, hostPeer: client.homeOf(client.host) };
 }
 
 /**
@@ -168,6 +184,7 @@ export function netplayForConsole() {
 
 /** Short text for the toolbar while a program runs, e.g. "Room 4711 · host · 2 players". */
 export function netplayStatus() {
+  if (reconnecting) return 'Connection lost, connecting again …';
   if (!client.connected) return '';
   const n = client.members.length;
   return `Room ${client.room} · ${client.isHost ? 'host' : 'guest'} · ${n} player${n === 1 ? '' : 's'}`;
@@ -388,12 +405,69 @@ export function initLobby($, appHooks) {
     const bits = e.detail;
     $('np-enter').textContent = bits <= 18 ? 'Entering …' : 'Entering … (busy relay, a few seconds)';
   });
+  const showStatus = () => { if (!$('run-netplay').hidden) $('run-netplay').textContent = netplayStatus(); };
   client.addEventListener('close', (e) => {
     activities.clear();
+    render();
+    if (reconnecting) {
+      reconnect(e.detail);
+      return;
+    }
+    // Idle: the relay closes rooms nobody uses. In again when the player is back (a key or click).
+    error(`${e.detail} The page enters it again when you are back.`);
+    if (!$('run-netplay').hidden) $('run-netplay').textContent = 'Room closed (idle)';
+    const back = () => {
+      for (const type of ['pointerdown', 'keydown']) window.removeEventListener(type, back, true);
+      if (client.connected || entering || !lastRoom) return;
+      reconnecting = true;
+      reconnect(e.detail);
+    };
+    for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, back, true);
+  });
+
+  /** The room of the last successful enter(), null after leaving it. */
+  let lastRoom = null;
+  /** Ends the waiting of reconnect(); the player enters a room by hand or gives up. */
+  let stopWaiting = () => {};
+  const stopReconnect = () => {
+    reconnecting = false;
+    stopWaiting();
+  };
+
+  /** The connection was lost: enters the same room again, with growing waits. */
+  async function reconnect(why) {
+    const until = Date.now() + RECONNECT_MINUTES * 60000;
+    $('np-stop').hidden = false;
+    showStatus();
+    for (let i = 0; reconnecting && lastRoom && Date.now() < until; i++) {
+      error(`${why} Connecting again …`);
+      // A little random: after a restart of the relay not everybody comes at the same moment.
+      const ms = (RECONNECT_WAITS[Math.min(i, RECONNECT_WAITS.length - 1)] + Math.random()) * 1000;
+      await new Promise((r) => {
+        stopWaiting = r;
+        setTimeout(r, ms);
+        window.addEventListener('online', r, { once: true });
+      });
+      if (!reconnecting) break;
+      if (await enter({ ...lastRoom, again: true })) {
+        $('np-stop').hidden = true;
+        return; // enter() has ended the reconnecting
+      }
+    }
+    $('np-stop').hidden = true;
+    if (client.connected) return;
+    reconnecting = false;
     store('sessionStorage', REJOIN_KEY, null);
     render();
-    error(e.detail);
+    showStatus();
+    $('run-netplay').textContent ||= 'Not connected';
+    error(why);
     open(true);
+    client.dispatchEvent(new Event('gaveup'));
+  }
+  $('np-stop').addEventListener('click', () => {
+    lastRoom = null;
+    stopReconnect();
   });
 
   /** One attempt to enter at a time: a second one would close the socket of the first. */
@@ -403,7 +477,7 @@ export function initLobby($, appHooks) {
     for (const input of $('np-setup').querySelectorAll('input, button, select')) input.disabled = locked;
   };
 
-  async function enter({ relayUrl, room, password, who }) {
+  async function enter({ relayUrl, room, password, who, again = false }) {
     if (entering) return false;
     if (!password) {
       error('Enter the password of the room, or press New for a new room.');
@@ -414,7 +488,7 @@ export function initLobby($, appHooks) {
       error('Enter the address of a relay server first (under Server).');
       return false;
     }
-    error('');
+    if (!again) error('');
     entering = true;
     lockForm(true);
     let waking = 0;
@@ -430,7 +504,13 @@ export function initLobby($, appHooks) {
         if (!relayAnswered && !client.connected) $('np-enter').textContent = 'Waking up the relay, up to 90 seconds …';
       }, 4000);
       await client.open(relayUrl, { type: 'enter', room: roomId, name: 'Player' },
-        { cipher, pairSalt, room: cleanRoomName(room), name: who || 'Player' });
+        { cipher, pairSalt, room: cleanRoomName(room), name: who || 'Player', again });
+      if (again && !reconnecting) { // stopped meanwhile
+        client.close();
+        return false;
+      }
+      reconnecting = false;
+      lastRoom = { relayUrl, room, password, who };
       roomPassword = password;
       store('sessionStorage', REJOIN_KEY, JSON.stringify({ relayUrl, room, password, who }));
       // The form shows this room again next time (this browser only; the password stays on this computer).
@@ -457,6 +537,7 @@ export function initLobby($, appHooks) {
       return;
     }
     if (entering) return;
+    stopReconnect();
     const relayUrl = relay.value.trim();
     store('localStorage', RELAY_KEY, relayUrl);
     store('localStorage', NAME_KEY, name.value.trim());
@@ -464,6 +545,7 @@ export function initLobby($, appHooks) {
     enter({ relayUrl, room, password: $('np-password').value, who: name.value.trim() });
   });
   $('np-leave').addEventListener('click', () => {
+    lastRoom = null;
     store('sessionStorage', REJOIN_KEY, null);
     relayNote('');
     activities.clear();

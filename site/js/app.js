@@ -4,7 +4,7 @@ import { fromDataTransfer, fromDirectoryHandle, fromFileList, fromStoredFiles, f
 import { clearRestart, saveRestart, takeRestart } from './restart.js';
 import { KEY_BY_ID, VIRTUAL_KEYS } from './keys.js';
 import { createGamepad, loadMapping, PAD_BUTTONS, saveMapping } from './gamepad.js';
-import { activityRunning, announceRestart, client as netplayClient, hostRound, initLobby, lobbyNote, memberActivity, netplayForConsole, netplayForDos, netplayForPc, netplayForWindows, netplayStatus, setActivity } from './lobby.js';
+import { activityRunning, announceRestart, client as netplayClient, hostRound, initLobby, inRoom, lobbyNote, memberActivity, netplayForConsole, netplayForDos, netplayForPc, netplayForWindows, netplayStatus, setActivity } from './lobby.js';
 import { fetchWithProgress } from './runner.js';
 import { WindowsRunner, canUseThreads, clearPersistentStorage } from './emulator.js';
 import { DosRunner } from './dos.js';
@@ -616,7 +616,7 @@ $('btn-pause').addEventListener('click', () => {
 // answers. The Play/Pause button keeps showing what the user chose.
 let tabPaused = false;
 function updateTabPause() {
-  const value = Boolean(emulator) && !$('btn-pause').disabled && tabHidden() && !netplayClient.connected;
+  const value = Boolean(emulator) && !$('btn-pause').disabled && tabHidden() && !inRoom();
   if (value === tabPaused) return;
   if (value && emulator.pausedInside) return; // the user paused with the emulator's own button
   tabPaused = value;
@@ -626,6 +626,7 @@ onTabChange(updateTabPause);
 // The room can be entered or lost while the tab is hidden.
 netplayClient.addEventListener('members', updateTabPause);
 netplayClient.addEventListener('close', updateTabPause);
+netplayClient.addEventListener('gaveup', updateTabPause);
 
 // Console: messages of the emulator below the picture; orange while closed, green while open.
 function setConsoleOpen(open) {

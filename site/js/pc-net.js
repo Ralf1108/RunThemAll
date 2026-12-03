@@ -33,12 +33,21 @@ export class SealedEthernet {
     this.waiting = []; // frames before the port is open
     this.tx = Promise.resolve();
     this.rx = Promise.resolve();
-    // The token as subprotocol: not in the URL, so not in the access log of a proxy.
-    this.ws = new WebSocket(ethernetUrl(client.relay), [ethernetProtocol(client.token)]);
-    this.ws.binaryType = 'arraybuffer';
-    this.ws.onopen = () => { for (const f of this.waiting.splice(0)) this.ws.send(f); };
-    this.ws.onmessage = (e) => this.receive(new Uint8Array(e.data));
+    this.connect();
+    // Back after a lost connection: a new port with the new token; the PC keeps its address.
+    this.onAgain = (e) => { if (!e.detail) this.connect(); };
+    client.addEventListener('again', this.onAgain);
     emulator.add_listener('net0-send', (frame) => this.send(new Uint8Array(frame)));
+  }
+
+  connect() {
+    this.ws?.close();
+    this.waiting = []; // sealed with the keys of the old connection
+    // The token as subprotocol: not in the URL, so not in the access log of a proxy.
+    const ws = this.ws = new WebSocket(ethernetUrl(this.client.relay), [ethernetProtocol(this.client.token)]);
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = () => { for (const f of this.waiting.splice(0)) ws.send(f); };
+    ws.onmessage = (e) => this.receive(new Uint8Array(e.data));
   }
 
   get addressText() { return this.address.join('.'); }
@@ -50,6 +59,7 @@ export class SealedEthernet {
       if (reply) setTimeout(() => this.emulator.bus.send('net0-receive', reply), 0);
       return;
     }
+    if (!this.client.connected) return; // lost, like with an unplugged cable
     const header = new Uint8Array(HEAD);
     header.set(frame.subarray(0, 12));
     header.set(this.client.session, 12);
@@ -89,6 +99,7 @@ export class SealedEthernet {
   }
 
   close() {
+    this.client.removeEventListener('again', this.onAgain);
     this.ws.close();
   }
 

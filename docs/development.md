@@ -82,7 +82,7 @@ Netplay needs Boxedwine's browser networking (`project/emscripten/boxedwine-net.
 hand Boxedwine a "transport" for the guest's sockets, `js/wine-net.js` is ours), which is in the
 master branch but not in a release yet. `scripts/build-boxedwine.mjs` downloads the source of the
 commit `BOXEDWINE_COMMIT` and runs Boxedwine's own makefile (targets `release` and `multiThreaded`)
-with Emscripten `EMSCRIPTEN_VERSION` (5.0.7). `PATCHES` could change the C++ code; it is empty.
+with Emscripten `EMSCRIPTEN_VERSION` (5.0.7). `PATCHES` changes the C++ code in a few places (the counters use the monotonic clock).
 
 ```sh
 node scripts/build-boxedwine.mjs   # Linux: needs emsdk (activated), make, python3
@@ -173,6 +173,7 @@ site/                  the website (this is what gets published)
 demos/demos.json       list of demos
 demos/local/           demo files stored in the repository
 docs/                  documentation, docs/images/ has the README screenshots
+tests/browser/         tests of the site in a headless browser (npm run test:browser, see tests/README.md)
 tests/netplay/         multiplayer encryption and man-in-the-middle tests (npm run test:netplay)
 scripts/
   fetch-runtimes.mjs   downloads emulators, licences and source code

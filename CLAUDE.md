@@ -23,8 +23,17 @@ site in `site/`, published by GitHub Pages.
 - **After a push, do not check GitHub Actions or Pages automatically** (the GitHub API rate-limits);
   only when asked.
 - **BlindSwitch** (the relay server) is its own repository: https://github.com/Ralf1108/Blindswitch,
-  local checkout `D:\Projects\Blindswitch`. Never edit, commit or push there; only run it for tests.
+  local checkout `../Blindswitch`. Never edit, commit or push there; only run it for tests.
   If RunThemAll needs a change in the relay, say what is needed.
+- **Boxedwine is patched** in two places. Keep both in mind when it is updated:
+  - `scripts/fetch-runtimes.mjs` replaces exact pieces of text in the generated `boxedwine.js`
+    (`BOXEDWINE_PATCHES`, `BOXEDWINE_PAUSE_PATCHES`, `BOXEDWINE_CLOCK_PATCHES`: screen size, pause, clock).
+    With a new Boxedwine or Emscripten version a text may look different. Then `npm run fetch` stops with
+    "Boxedwine patch …: expected …": find the new form in `boxedwine.js` and adapt the patch, never drop it.
+  - `PATCHES` in `scripts/build-boxedwine.mjs` changes the C++ code. A change there needs a new
+    `BUILD_NUMBER` and an empty `BUILD_SHA256` (see docs/development.md).
+  - Afterwards run `node tests/browser/boxedwine.test.mjs`.
+  - The emulator of the Boxedwine release (used when the own build is missing) has no pause and no clock patch.
 - The owner creates pull requests and issues upstream (other projects) himself.
 
 ## Commands
@@ -34,8 +43,8 @@ npm run fetch            # emulators and demos into site/ (cached in vendor/, ha
 npm run serve            # http://localhost:8080 with the headers the emulators need
 npm run test:netplay     # multiplayer encryption tests; needs a relay on ws://localhost:8090:
                          #   cd ../Blindswitch && go run . -config config.dev.json
+npm run test:browser     # the site in a headless browser, about 20 minutes; needs the same relay
 ```
 
 Go is not necessarily installed globally; earlier sessions used a Go toolchain in the session
-scratchpad. Browser tests (two headless Edge instances over the DevTools protocol) are not in the
-repository; docs/specification.md section 8 lists what they covered.
+scratchpad. Browser tests use a headless Edge or Chrome, see tests/README.md.

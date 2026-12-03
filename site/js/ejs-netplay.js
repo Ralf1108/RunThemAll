@@ -98,6 +98,11 @@ export class ConsoleNetplay extends EventTarget {
     client.addEventListener('packet', this.onPacket);
     client.addEventListener('message', this.onMessage);
     client.addEventListener('members', this.onMembers);
+    this.rejoining = false; // back after a lost connection, waiting for the host's state
+    this.onAgain = (e) => { if (!e.detail) this.cameBack(); };
+    this.onClose = () => { if (this.gm) this.status('Netplay: connection lost, connecting again …'); };
+    client.addEventListener('again', this.onAgain);
+    client.addEventListener('close', this.onClose);
     hookMainLoop(() => this.beforeFrame());
   }
 
@@ -382,6 +387,7 @@ export class ConsoleNetplay extends EventTarget {
       this.acks.set(from, data.n);
     } else if (data.ejs === 'sync' && from === this.client.host && Array.isArray(data.players)) {
       if (!this.gm || !data.players.includes(this.client.peer)) return;
+      this.rejoining = false;
       this.active = false;
       this.frozen = true;
       this.prepare(data.epoch, data.players); // the host's inputs may come before the state is loaded
@@ -396,9 +402,37 @@ export class ConsoleNetplay extends EventTarget {
     }
   }
 
+  /**
+   * This page is in the room again with a new peer ID (and perhaps as the host). Nobody knows it:
+   * the host shares its game as at the start, a guest asks for the host's state.
+   */
+  cameBack() {
+    if (!this.gm) return;
+    this.ready.clear();
+    this.players = [];
+    this.incoming = null;
+    clearTimeout(this.incomingTimer);
+    this.rejoining = true; // the members event that follows knows who the host is
+  }
+
   membersChanged() {
     if (!this.gm) return;
     const members = new Set(this.client.members.map((m) => m.peer));
+    if (this.rejoining) {
+      if (this.isHost) {
+        this.rejoining = false;
+        this.ready.set(this.client.peer, this.game);
+        this.client.sendMessage(0, { ejs: 'host-started' });
+        this.sync();
+      } else {
+        // Sent again with every members event until the host's answer: it may not know our keys yet.
+        this.active = false;
+        this.frozen = true;
+        this.status('Netplay: connected again, waiting for the host …');
+        this.client.sendMessage(this.client.host, { ejs: 'ready', game: this.game });
+      }
+      return;
+    }
     if (this.isHost) {
       // Who left gets no more parts of the state (and is not waited for).
       for (const peer of [...(this.acks?.keys() ?? [])]) if (!members.has(peer)) this.acks.delete(peer);
@@ -421,6 +455,8 @@ export class ConsoleNetplay extends EventTarget {
     this.client.removeEventListener('packet', this.onPacket);
     this.client.removeEventListener('message', this.onMessage);
     this.client.removeEventListener('members', this.onMembers);
+    this.client.removeEventListener('again', this.onAgain);
+    this.client.removeEventListener('close', this.onClose);
     this.active = false;
     this.frozen = false;
   }

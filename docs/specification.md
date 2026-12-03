@@ -124,9 +124,10 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      Boxedwine meanwhile (`threadPause` in `js/emulator.js`), as a waiting thread may own a lock: network
      notifications and released buttons come afterwards, other input is dropped. A thread that only
      computes, without any system call, runs on until its next one.
-   - Boxedwine's clock (both builds of the own build): it stands still while the program is paused, so a game
-     sees no jump (`pausableClock` in `js/emulator.js`, `BOXEDWINE_CLOCK_PATCHES`). The date and time inside
-     Windows lag behind by that time afterwards. A program connected to a room is different: its time goes on
+   - Boxedwine's clock (both builds of the own build): the counters (`GetTickCount`, `CLOCK_MONOTONIC`) stand
+     still while the program is paused, so a game sees no jump (`pausableClock` in `js/emulator.js`,
+     `BOXEDWINE_CLOCK_PATCHES`, and `PATCHES` in `scripts/build-boxedwine.mjs`, as Boxedwine took its
+     counters from the date). Date and time inside Windows stay right. A program connected to a room is different: its time goes on
      during *Pause*, as it does for the other players.
    - Keys that games use (arrows, space, page up/down, home/end) do not scroll the page while a program runs.
    - *Multiplayer* (beta): a prominent button at the top right opens the room panel in place of the
@@ -160,6 +161,14 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      starts again for the whole room (a round as with *Restart for N players*, below; it also starts
      members who run nothing, without asking them).
      Quitting a program reloads the page; the tab enters the room again by itself (sessionStorage).
+   - Connection to the relay lost (network, relay restarted): the page enters the room again by itself
+     (`reconnect` in `js/lobby.js`: after 1, 2, 4, 8, 15, then every 30 s, for 10 minutes; *Stop connecting*
+     ends it). The program keeps running meanwhile, also in a hidden tab. The relay gives a new peer ID and
+     perhaps another number; every player keeps its first ID ("home" ID) and number and tells the others in
+     an encrypted `was` message (`NetplayClient` in `js/netplay.js`). DOS games (IPX) go on; Windows
+     programs keep their IP address, open TCP connections are reset (data was lost); the network card of a
+     PC gets a new port, its address stays; console games get the state of the host again. When the relay
+     closed the room because nobody used it (`idle`), the page comes back with the next key or click.
      A new tab or a later visit shows name and password of the last room in the form, ready to
      enter (localStorage of this browser).
      **Invitation link** (*Share link* in the room; Web Share API on touch devices, else clipboard): `?room=NAME&relay=URL[&demo=ID]#pw=PASSWORD`
@@ -483,11 +492,13 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
 | Multiplayer room, three browsers (local relay) | same room for any case of the name, names and "SkiFree · IP 192.168.78.2" in the list, rejoin after reload; a wrong password is an empty room with a hint |
 | Doom and Heretic (shareware), two browser windows in one room | deathmatch over IPX |
 | Hidden tab, no room (Edge, headless): Doom, SkiFree, Nova the Squirrel, KolibriOS | no new picture while hidden, goes on when shown; also when hidden while loading; a pause by the user stays |
-| Hidden tab, in a room: the same four | keep running at full speed; pause when the connection to the relay is lost |
+| Hidden tab, in a room: the same four | keep running at full speed, also while a lost connection is restored |
+| Connection lost and back (a proxy cuts it): guest, host, both | Doom waits and goes on; NES lockstep starts again; KolibriOS gets a new Ethernet port; same numbers as before |
+| UDP program in Boxedwine (both tabs send and receive): 8 s pause, lost connection | page reacts, both receive each other again afterwards |
 | Nova the Squirrel, 48 s hidden, sound on and off | 60 frames/s all the time |
 | Multithreaded Boxedwine, *Play/Pause*: SkiFree (also two tabs in a room), OpenTTD | no new picture while paused, page reacts to mouse, keys and *Save*; goes on, also after 20 quick pauses |
 | Boxedwine with sound (a tiny EXE that loops a tone, Wine 6, both builds) | sound without a click into the picture; silent while paused or hidden, comes back, also after 15 quick pauses |
-| Boxedwine's clock (a tiny EXE that writes `GetTickCount` and the system time, both builds) | alone: 10 s pause or hidden tab do not count; in a room the time goes on |
+| Boxedwine's clock (a tiny EXE that writes `GetTickCount` and the system time, both builds) | alone: a pause or hidden tab does not count; in a room the time goes on; the date and time stay right |
 | Two tabs of one browser window, host or guest starts Doom, the other one presses *Join* (local relay) | both play deathmatch; the host joining a guest starts a round |
 | Join question: own file, *Not now* and *Join* in the list (NES), other program running, invitation link | name only; lockstep runs with a hidden tab; a line instead of a dialog; no question |
 | Duke Nukem 3D (shareware), two browsers | COMMIT connects; the "master" picks *New Game*, both in E1L1 |
@@ -506,10 +517,10 @@ home computers, BIOS files, CD images with `.cue`, muting Boxedwine and v86 with
 
 ## 8. Open points
 
-State on 2 Dec 2026, for whoever continues (also a new session):
+State on 3 Dec 2026, for whoever continues (also a new session):
 
 - **Relay.** BlindSwitch is its own repository (https://github.com/Ralf1108/Blindswitch, local
-  checkout `D:\Projects\Blindswitch`); RunThemAll contains none of its code and does not change
+  checkout `../Blindswitch`); RunThemAll contains none of its code and does not change
   it. For local multiplayer tests start it there with `go run . -config config.dev.json`
   (`ws://localhost:8090`, any page, no limits for localhost). The public relay (the page's
   default, `PUBLIC_RELAY` in `site/js/lobby.js`) runs on Azure Container Apps:
@@ -522,16 +533,14 @@ State on 2 Dec 2026, for whoever continues (also a new session):
   from room name and password), `proof` before a new room, `bye` before the relay closes a
   connection, Ethernet port `/v1/eth` with the token as WebSocket subprotocol `blindswitch.<token>`.
   A change on one side needs the other (see BlindSwitch's SPECIFICATION.md).
-- **Browser tests** used during development (not in the repository; two headless Edge instances
-  driven over the DevTools protocol): Doom invitation and *Restart for 2 players*, NES lockstep,
-  two Tiny Core PCs pinging each other, a relay cold start simulated by a delaying TCP proxy.
-  `npm run test:netplay` covers the encryption without a browser.
+- **Browser tests:** `npm run test:browser` (tests/README.md): hidden tab, joining, lost connection,
+  Windows programs while paused. Not in the repository, but done by hand during development: *Restart
+  for 2 players*, two Tiny Core PCs pinging each other, a relay cold start simulated by a delaying TCP
+  proxy. `npm run test:netplay` covers the encryption without a browser.
 - **Not seen yet on the public relay:** a full Doom round with *Restart for 2 players* (one test
   by the owner dropped out of the room once; the relay had been redeployed at that time, cause
   not confirmed), and whether Azure keeps a WebSocket open through a 90 s cold start (if it
   refuses at once, the page should retry by itself).
-- **Pause of multithreaded Boxedwine** is not tested with a program that uses the network while paused
-  (the held back notifications).
 - **Boxedwine build:** a rebuild raises `BUILD_NUMBER` in `scripts/build-boxedwine.mjs`; after the
   first deploy of a new build its SHA-256 (printed by the publish job) goes into `BUILD_SHA256`
   (see [development.md](development.md)).

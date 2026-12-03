@@ -98,6 +98,7 @@ through a **relay server** on the internet, a bit like a post office.
   code for everybody means nobody sits in between, even if somebody had guessed the password.
 - **You have to trust the page**, as with every web application: it is built from this public
   repository. Whoever wants to be sure can serve the `site/` directory oneself.
+- A lost connection to the relay comes back by itself, and the game goes on.
 - The *?* next to "Encrypted" in the room explains it on the page. What the relay still sees: that
   somebody is in a room, when and how much is sent, not what.
 
