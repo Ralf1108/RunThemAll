@@ -14,6 +14,8 @@ Single files and tests: `node tests/browser/reconnect.test.mjs doom` (names that
 - `browser/hidden-tab.test.mjs`: a hidden tab pauses its program, except in a multiplayer room
 - `browser/join.test.mjs`: the question whether to join what a member started
 - `browser/reconnect.test.mjs`: the connection to the relay is lost (a proxy cuts it) and comes back
+- `browser/update.test.mjs`: after an update of the site no old module from the browser cache is used
+  (needs no relay)
 - `browser/boxedwine.test.mjs`: sound, clock and network of Windows programs while paused, with tiny
   programs made by `browser/tiny-exe.mjs`
 

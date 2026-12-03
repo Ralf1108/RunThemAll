@@ -117,6 +117,20 @@ const SEABIOS_VERSION = '1.16.2';
 // --- coi-serviceworker -----------------------------------------------------
 const COI_COMMIT = '7b1d2a092d0d2dd2b7270b6f12f13605de26f214'; // v0.1.7
 const COI_SHA256 = 'e97bbac6017322d48aa54a5bc7ce473c725a4b7376ff245002e0ba71c3dcdd7e';
+// GitHub Pages lets browsers keep files for 10 minutes. After an update a browser could so mix old and
+// new modules, and then no script of the page starts. With "no-cache" it asks the server each time
+// whether its copy is still right (a short answer, no new download).
+const COI_PATCHES = [
+  ['/*! coi-serviceworker v0.1.7',
+    '/*! Modified by RunThemAll: files of the site are always checked with the server. */\n/*! coi-serviceworker v0.1.7'],
+  ['            fetch(request)\n',
+    '            fetch(request, r.cache === "default" && new URL(r.url).origin === self.location.origin\n'
+    + '                ? { cache: "no-cache" } : {})\n'],
+  // The browser's memory cache comes before the service worker: it must ask, too.
+  ['                    return new Response(response.body, {\n',
+    '                    if (new URL(r.url).origin === self.location.origin) newHeaders.set("Cache-Control", "no-cache");\n\n'
+    + '                    return new Response(response.body, {\n'],
+];
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const VENDOR = join(ROOT, 'vendor');
@@ -559,11 +573,15 @@ ${rows}
 
 async function fetchCoi() {
   console.log('coi-serviceworker');
-  await download(
-    `https://raw.githubusercontent.com/gzuidhof/coi-serviceworker/${COI_COMMIT}/coi-serviceworker.js`,
-    join(SITE, 'coi-serviceworker.js'),
-    { sha256: COI_SHA256 },
-  );
+  const url = `https://raw.githubusercontent.com/gzuidhof/coi-serviceworker/${COI_COMMIT}/coi-serviceworker.js`;
+  const cached = cachePath(url);
+  await download(url, cached, { sha256: COI_SHA256 });
+  let text = await readFile(cached, 'utf8');
+  for (const [from, to] of COI_PATCHES) {
+    if (text.split(from).length !== 2) throw new Error(`coi-serviceworker patch: expected "${from}" once`);
+    text = text.replace(from, () => to);
+  }
+  await writeOut(join(SITE, 'coi-serviceworker.js'), text);
 }
 
 /**

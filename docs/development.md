@@ -130,6 +130,10 @@ once more. If that fails too, *Actions → the run → Re-run failed jobs* repea
   `Cross-Origin-Embedder-Policy: require-corp`.
 - GitHub Pages cannot set headers, so [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker)
   adds them in the browser.
+- It also makes the browser check every file of the site with the server (`COI_PATCHES` in
+  `scripts/fetch-runtimes.mjs`). GitHub Pages lets browsers keep files for 10 minutes; after an update
+  old and new modules could be mixed, and then no button worked. Its answers say `no-cache`, too,
+  because the browser's memory cache comes before the service worker.
 - Without the service worker (e.g. Firefox private mode) the single-threaded version is used automatically.
 
 ## Add a demo

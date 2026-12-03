@@ -137,7 +137,8 @@ owners (Microsoft, Commodore, Nintendo); RunThemAll is not affiliated with them.
 
 - Project: https://github.com/gzuidhof/coi-serviceworker
 - Licence: MIT, Copyright (c) 2021 Guido Zuidhof
-- Used: `coi-serviceworker.js` (commit 7b1d2a0)
+- Used: `coi-serviceworker.js` (commit 7b1d2a0), changed by `scripts/fetch-runtimes.mjs`: files of the
+  site are always checked with the server
 
 ## GoatCounter count.js
 

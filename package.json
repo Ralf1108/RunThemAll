@@ -17,6 +17,6 @@
     "serve:no-coi": "node scripts/serve.mjs --no-coi",
     "start": "node scripts/fetch-runtimes.mjs && node scripts/serve.mjs",
     "test:netplay": "node tests/netplay/encryption.test.mjs && node tests/netplay/mitm.test.mjs",
-    "test:browser": "node tests/browser/hidden-tab.test.mjs && node tests/browser/join.test.mjs && node tests/browser/reconnect.test.mjs && node tests/browser/boxedwine.test.mjs"
+    "test:browser": "node tests/browser/update.test.mjs && node tests/browser/hidden-tab.test.mjs && node tests/browser/join.test.mjs && node tests/browser/reconnect.test.mjs && node tests/browser/boxedwine.test.mjs"
   }
 }
