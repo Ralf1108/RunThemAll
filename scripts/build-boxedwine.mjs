@@ -40,7 +40,7 @@ export const BUILD_ASSET = `${BUILD_NAME}-web.zip`;
  * release, copy the SHA-256 from its log (or the release notes) here. While it is '', the download
  * is not checked and the fetch script prints a note.
  */
-export const BUILD_SHA256 = '';
+export const BUILD_SHA256 = '6fa6d5caf7cfbed3bef6b1aad07e222c85198d621ef45c2277797ec91459dc64';
 export const SOURCE_URL = `https://github.com/danoon2/Boxedwine/archive/${BOXEDWINE_COMMIT}.tar.gz`;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
