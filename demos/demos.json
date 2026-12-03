@@ -97,6 +97,7 @@
     ],
     "file": "windows/openttd-15.3.zip",
     "start": "openttd.exe",
+    "args": "-v win32",
     "wine": "wine6"
   },
   {

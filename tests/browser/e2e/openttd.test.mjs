@@ -5,9 +5,8 @@ import { check, click, finish, keys, players, run, sleep, traffic } from './game
 
 // Positions in OpenTTD's 800 x 600 window (Boxedwine's screen), from screenshots of OpenTTD 15.3.
 const AT = {
-  closeMessage: [268, 279], // "no compatible GPU found"
-  surveyNo: [333, 348], // "Participate in automated survey?"
   closeSoundMessage: [268, 283], // "Only a fallback sound set was found"
+  surveyNo: [333, 348], // "Participate in automated survey?"
   multiplayer: [400, 319], // main menu
   playerName: [626, 98],
   startServer: [635, 520],
@@ -19,7 +18,7 @@ const AT = {
 };
 
 async function toMultiplayer(t, name) {
-  for (const p of ['closeMessage', 'surveyNo', 'closeSoundMessage', 'multiplayer', 'playerName']) await click(t, ...AT[p]);
+  for (const p of ['closeSoundMessage', 'surveyNo', 'multiplayer', 'playerName']) await click(t, ...AT[p]);
   await keys(t, [...name]);
 }
 

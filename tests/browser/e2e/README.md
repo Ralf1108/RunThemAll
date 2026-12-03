@@ -5,9 +5,14 @@ relay, starts a game for both and plays a few seconds: each player fires once, t
 closed. They check quickly that multiplayer still works after a change.
 
 ```sh
-npm run test:e2e                       # all games, about 8 minutes
-node tests/browser/e2e/doom.test.mjs   # one game
+npm run test:e2e                         # all games at the same time, about 3 minutes
+node tests/browser/e2e/all.mjs --serial  # one after the other, about 8 minutes
+node tests/browser/e2e/doom.test.mjs     # one game
 ```
+
+`all.mjs` runs every `*.test.mjs` of this folder in its own browser at the same time (each line of
+output starts with the name of the game) and starts the web server once for all of them. On a slow
+computer the games may run too slowly for the waiting times of the tests; then use `--serial`.
 
 They need the relay (`cd ../Blindswitch && go run ./cmd/blindswitch -config config.dev.json`) and
 `npm run fetch`; the web server on port 8080 starts by itself. Screenshots of the end are saved; the
@@ -72,9 +77,10 @@ test prints where.
 - Boxedwine with Wine 6, every player has the address 192.168.78.<number> (`js/wine-net.js`).
 - Needs **Boxedwine build 3**: before it, Wine 6 could not list the network cards and *Search LAN*
   found nothing.
-- OpenTTD takes about 45 s to start. At the first start it shows two messages and a question
-  ("no compatible GPU found", "Participate in automated survey?", "Only a fallback sound set was
-  found"); the test clicks them away at fixed places, then *Multiplayer*, types the player name.
+- OpenTTD takes about 45 s to start. At the first start it shows a message and a question ("Only a
+  fallback sound set was found", "Participate in automated survey?"); the test clicks them away at
+  fixed places, then *Multiplayer*, types the player name. (The demo starts with `-v win32`, so the
+  message "no compatible GPU found" does not come: see docs/specification.md.)
 - Anna: *Start server*, game name, *New Game*, *Generate* (about 20 s). Ben: *Search LAN* (the
   answer of the server must come), first line of the list, *Join game*; the map (about 90 KB) comes
   in about 10 s.

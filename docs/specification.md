@@ -309,6 +309,16 @@ CD tracks next to a `.cue` are not listed; the `.cue` is started with all its tr
   the functions that show frames on a second canvas `boxedwine-webgl-canvas-0`, networking).
 - Single- and multithreaded builds. "Automatic" uses multithreaded when the page is *cross-origin isolated*.
 - File systems: Wine 6.0 (37 MB) and Wine 11.0 (v48, 97 MB, no 16-bit support).
+- **OpenGL / 3D:** Boxedwine passes OpenGL on to WebGL 2 and reports itself as OpenGL 3.0
+  ("BoxedWine WebGL"); shaders go to WebGL unchanged. Direct3D works through Wine's WineD3D, which
+  Boxedwine sets up to write WebGL shaders (`WINE_D3D_CONFIG=webgl=1,webgl_glsl_es=1` and the DLLs in
+  `drive_c/webgl`); only the Wine 11 file system has them and the guest `libGL.so.1`. With Wine 6
+  there is no OpenGL at all: Wine logs "Failed to load libGL: libGL.so.1 ... OpenGL support is
+  disabled" (Boxedwine removes `/lib/libGL.so.1` from file systems older than version 10; ours is
+  version 3). OpenTTD's hardware acceleration needs OpenGL 3.2 on Windows ("Need at least OpenGL
+  version 3.2 on Windows", seen with `-d driver=5` under Wine 11) and desktop GLSL shaders, so it
+  cannot work in the browser; the demo starts with `-v win32` (software drawing, as before) so that
+  the message "no compatible GPU found" does not come.
 - **Win16 overlay**: the web Wine 6 file system lacks 34 16-bit modules (WinG, toolhelp, lzexpand, ole2, …).
   The build script takes them unchanged from the full Boxedwine file system `TinyCore15Wine6.0.zip`
   and stores them as `wine6/win16-extras.zip` (~385 KB), mounted with `-zip`. A few more missing modules
@@ -567,7 +577,7 @@ State on 3 Dec 2026, for whoever continues (also a new session):
   - **Argon2id** instead of PBKDF2 for the room secret: memory-hard, so graphics cards
     help an attacker much less. Not in Web Crypto; needs a reviewed WebAssembly library (e.g.
     hash-wasm, MIT, ~30 KB). Costs ~0.3–1 s when entering a room.
-  - OpenTTD (Boxedwine): "no compatible GPU found" at the start; whether Boxedwine can pass on the 3D
-    acceleration is not checked yet. Multiplayer with Wine 11 was not tried.
+  - OpenTTD (Boxedwine): starts and runs with Wine 11 too (single player); multiplayer with Wine 11
+    was not tried.
   - Doom shareware: the licence text is only in the original LHA-packed package, not checked yet.
   - Duke Nukem 3D: whether *DukeMatch* (instead of cooperative) was chosen in the test is not confirmed.

@@ -230,7 +230,7 @@ Open questions:
 | `strip` | optional: folder at the start of the paths in the ZIP to remove |
 | `add` | optional: more files from other downloads to put into the ZIP (`url`, `sha256`, `entry`, `path`) |
 | `wine` | optional: Wine version the demo needs (`wine6` or `wine11`) |
-| `args` | optional: command line arguments for the DOS program, e.g. the sound card |
+| `args` | optional: command line arguments for the program, e.g. the sound card of a DOS game |
 | `netplay` | optional, DOS: in a multiplayer room with 2+ players start `start` with `args` instead, after the DOS commands in `prelude`; `{players}` becomes the number of players |
 | `cycles` | optional: fixed DOSBox speed (cycles) |
 | `memory` | optional: RAM in MB for v86 |
