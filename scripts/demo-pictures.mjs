@@ -32,8 +32,6 @@ const WHEN = {
   paddws: { wait: 20 },
   rooftoprun: { wait: 5 },
   botmanager: { wait: 5 },
-  blobby: { wait: 40 },
-  codebreaker: { wait: 30, area: [0, 0, 0.55, 0.52] },
 };
 
 // In the page: takes the area, cuts away the black border and makes the picture WIDTH pixels wide.

@@ -15,10 +15,10 @@ programs and operating systems, and the title screen when nothing else exists.
 | Picture | Shows | Source | Licence |
 |---|---|---|---|
 | big2small | title screen | recorded by scripts/demo-pictures.mjs | GPL-3.0, like the game |
-| blobby | title screen | recorded by scripts/demo-pictures.mjs | GPL-2.0, like the game |
+| blobby | the game's icon (`data/Icon.bmp`) | [blobby2-win32-1.1.1.zip](https://sourceforge.net/projects/blobby/files/) | GPL-2.0, like the game |
 | boppin | Amiga box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Boppin%27_Amiga_Cover.jpg) | cover of the publisher (Apogee), fair use |
 | botmanager | title screen | recorded by scripts/demo-pictures.mjs | MIT, like the game |
-| codebreaker | the window of the program | recorded by scripts/demo-pictures.mjs | GPL-2.0, like the program |
+| codebreaker | program icon (`CODEMAIN.ICO` from the source code) | [code.zip](https://www.muppetlabs.com/~breadbox/pub/software/code.zip) | GPL-2.0, like the program |
 | cotw | cover of part 2, changed by us: no "II", subtitle "A Question of Vengeance" (font Metal Mania, OFL) | [Wikipedia](https://en.wikipedia.org/wiki/File:Castle_of_the_Winds_II_Cover.jpg) | cover of the publisher (Epic MegaGames), fair use |
 | cotw2 | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Castle_of_the_Winds_II_Cover.jpg) | cover of the publisher (Epic MegaGames), fair use |
 | dabg | title screen | recorded by scripts/demo-pictures.mjs | zlib, like the game |
