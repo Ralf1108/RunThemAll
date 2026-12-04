@@ -46,7 +46,7 @@ The page lists all 41 platforms on the right. Details and file types: [docs/syst
 Free games, programs and operating systems, ready to try:
 
 - **Operating systems**: Tiny Core Linux, KolibriOS, ReactOS, a DOS prompt
-- **Windows**: SkiFree, OpenTTD, Castle of the Winds 1 and 2
+- **Windows**: SkiFree, OpenTTD, Blobby Volley 2, Castle of the Winds 1 and 2, Code Breaker
 - **DOS**: Keen Dreams, Dark Forces, Indiana Jones and the Fate of Atlantis, Boppin', and for multiplayer Doom, Heretic and Duke Nukem 3D (shareware)
 - **Retro**: T-Rex 64 and PADD WS (C64), Pink Wall, Horizontal Shooter, Kit's Rooftop Run and BOT MANAGER (SNES), Nova the Squirrel, Thwaite, Double Action
   Blaster Guys and RHDE (NES, the last three for two players), µCity, Libbet, Geometrix and Big2Small (Game Boy)

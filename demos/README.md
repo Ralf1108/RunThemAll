@@ -70,6 +70,16 @@
 - Needs the Wine modules `winhttp` and `jsproxy`, added by the fetch script. The message about missing
   graphics acceleration at start is harmless. Runs (tested 24 Nov 2026).
 
+**Blobby Volley 2 1.1.1**: Boxedwine with Wine 11 (Wine 6 lacks the Microsoft C runtime DLLs it needs)
+- Authors: the Blobby Volley team (Jonathan Sieber, Daniel Knobe, Sven Rech, Erik Schultheis; graphics Silvio
+  Mummert, Richard Bertrand), https://github.com/danielknobe/blobbyvolley2
+- Download: https://downloads.sourceforge.net/project/blobby/Blobby%20Volley%202%20%28Win32%29/1.1.1/blobby2-win32-1.1.1.zip
+  (the official file server of the project; no GitHub release files)
+- File: `demos/windows/blobby-1.1.1.zip`
+- Licence: GPL-2.0 (`COPYING.txt` in the ZIP), source: https://github.com/danielknobe/blobbyvolley2
+- Two players on one keyboard or against the computer. Its LAN game (Host Game / LAN Game) was tried between two
+  browsers on 4 Dec 2026: the guest did not find the host yet, so it is not marked as multiplayer.
+
 ### Windows 3.x (16 bit)
 
 **Castle of the Winds 1.1A (full version)**: Boxedwine with Wine 6
@@ -83,6 +93,14 @@
   the old shareware text from 1993.
 - Like SkiFree, does not strictly meet rule 1 but was released by the author. Will be removed if the rights
   holder objects. Runs (tested 24 Nov 2026).
+
+**Code Breaker**: Boxedwine with Wine 6
+- Author: Brian Raiter (1997), https://www.muppetlabs.com/~breadbox/software/windows.html
+- Download: https://www.muppetlabs.com/~breadbox/pub/software/code.zip (the author's own server; the file has no
+  version in its name, the SHA-256 in demos.json fixes it)
+- File: `demos/win16/code.zip` (75,273 bytes, unchanged, with the source code)
+- Licence: GPL-2.0 or later (`README.TXT` and `COPYING` in the ZIP)
+- A Win16 program built with Microsoft C; it runs (unlike the Open Watcom programs below).
 
 ### DOS
 
@@ -279,6 +297,8 @@ All DOS demos run (tested 25 Nov 2026, the multiplayer demos 28 Nov 2026).
 | [Snake64](https://github.com/chrhe1234/snake64) (chrhe) | C64 | MIT | the menu needs F1/F3, and keys of the C64 keyboard do not reach VICE in EmulatorJS (see docs/specification.md, open points) |
 | [The Uni Games](https://github.com/ricardoquesada/c64-the-uni-games) (Ricardo Quesada) | C64 | Apache-2.0 | a race starts with Space (C64 keyboard, see above); not finished |
 | [TinyBubbles](https://github.com/SPixs/TinyBubbles) (SPixs) | C64 | GPL-3.0 | shows wrong characters instead of its graphics in VICE (EmulatorJS) |
+| [C-Dogs SDL 2.5](https://github.com/cxong/cdogs-sdl) (Cong Xu) | Windows | GPL-2.0, data CC-BY/CC0/CC-BY-SA | runs with Wine 11, but its campaigns include tributes named after other brands ("Doom", "Wolfenstein"), and some old sounds were sampled from films (doc/README_DATA.md) |
+| [Teeworlds 0.7.5](https://github.com/teeworlds/teeworlds) | Windows | zlib, data CC-BY-SA | not tried: OpenGL 1.x with quads and 3D textures, unknown in Boxedwine's WebGL |
 | [Space Rescue Squad](https://github.com/undisbeliever/space-rescue-squad) (undisbeliever) | Super Nintendo | code zlib, **graphics only for this game** | no permission to share the graphics |
 | [BomberWorld](https://github.com/1r3n33/bomberworld) (1r3n33) | Super Nintendo | no licence | no licence |
 | SNES games of [retrobrews/snes-games](https://github.com/retrobrews/snes-games) | Super Nintendo | various | approved for distribution in that collection only |

@@ -86,7 +86,9 @@ versions, licence texts and the games that were checked but not included: [demos
 |---|---|---|---|
 | SkiFree 1.04 | Chris Pirih | no explicit licence; offered for free by the author | example in the Boxedwine web release 26R1.0 |
 | OpenTTD 15.3 with OpenGFX 8.0 | OpenTTD team | GPL-2.0 | openttd.org |
+| Blobby Volley 2 1.1.1 | Blobby Volley team | GPL-2.0 | sourceforge.net/projects/blobby |
 | Castle of the Winds 1.1A | Rick Saada (SaadaSoft) | no explicit licence; released as freeware by the author | classicdosgames.com |
+| Code Breaker | Brian Raiter | GPL-2.0 or later (source in the ZIP) | muppetlabs.com/~breadbox |
 | Tiny Core Linux 17.1 | Tiny Core team | GPL-2.0 | tinycorelinux.net |
 | KolibriOS 0.7.7.0+8930 | KolibriOS team | GPL-2.0 | kolibrios.org (file in the repository, see demos/local/README.md) |
 | Keen Dreams 1.13 | id Software / Softdisk | shareware, free to share | classicdosgames.com |
@@ -119,6 +121,8 @@ versions of the GPL demos:
 |---|---|---|
 | OpenTTD 15.3 | GPL-2.0 | https://cdn.openttd.org/openttd-releases/15.3/openttd-15.3-source.tar.xz |
 | OpenGFX 8.0 (in the OpenTTD demo) | GPL-2.0 | https://github.com/OpenTTD/OpenGFX/archive/refs/tags/8.0.tar.gz |
+| Blobby Volley 2 1.1.1 | GPL-2.0 | https://github.com/danielknobe/blobbyvolley2/archive/refs/tags/v1.1.1.tar.gz |
+| Code Breaker | GPL-2.0 | inside the published ZIP (`demos/win16/code.zip`) |
 | Tiny Core Linux 17.1 | GPL-2.0 | http://tinycorelinux.net/17.x/x86/release/src/ (the server has no https) |
 | KolibriOS 0.7.7.0+8930 | GPL-2.0 | https://git.kolibrios.org/KolibriOS/kolibrios, commit `d50642c` |
 | ReactOS 0.4.15 | GPL-2.0 | https://github.com/reactos/reactos/archive/refs/tags/0.4.15-release.tar.gz |

@@ -102,6 +102,22 @@
     "wine": "wine6"
   },
   {
+    "id": "blobby",
+    "title": "Blobby Volley 2",
+    "platform": "Windows (32 bit)",
+    "emulator": "Boxedwine (Wine 11)",
+    "description": "Beach volleyball for two blobs: easy to learn, hard to stop. Two players on one keyboard, or against the computer.",
+    "author": "Blobby Volley team",
+    "homepage": "https://github.com/danielknobe/blobbyvolley2",
+    "license": "GPL-2.0",
+    "url": "https://downloads.sourceforge.net/project/blobby/Blobby%20Volley%202%20%28Win32%29/1.1.1/blobby2-win32-1.1.1.zip",
+    "sha256": "157b8d340bf89d1a6583d689dbb716099762211944c3ca7b588947b6cd7187ff",
+    "strip": "blobby-1.1.1/",
+    "file": "windows/blobby-1.1.1.zip",
+    "start": "blobby.exe",
+    "wine": "wine11"
+  },
+  {
     "id": "cotw",
     "title": "Castle of the Winds 1",
     "platform": "Windows 3.x (16 bit)",
@@ -128,6 +144,20 @@
     "sha256": "331a8f1a4eee32f7166be58fd973f335fc9a51ca13a7b9d171ec19771bbf7e0f",
     "file": "win16/castl11a.zip",
     "start": "CASTLE2.EXE"
+  },
+  {
+    "id": "codebreaker",
+    "title": "Code Breaker",
+    "platform": "Windows 3.x (16 bit)",
+    "emulator": "Boxedwine (Wine 6)",
+    "description": "Guess the secret code of coloured pegs: after each try the game tells how many are right. With the source code.",
+    "author": "Brian Raiter",
+    "homepage": "https://www.muppetlabs.com/~breadbox/software/windows.html",
+    "license": "GPL-2.0",
+    "url": "https://www.muppetlabs.com/~breadbox/pub/software/code.zip",
+    "sha256": "13e805d07f9cf9dd1e7427202ecd599a01df9ba02dc56655a1b268504e7b81a0",
+    "file": "win16/code.zip",
+    "start": "CODE.EXE"
   },
   {
     "id": "keendreams",
