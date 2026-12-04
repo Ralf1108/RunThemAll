@@ -13,17 +13,22 @@ One test per demo (`<id>.test.mjs`).
 They check quickly that the demos still work after a change.
 
 ```sh
-npm run test:e2e                         # all demos, at most 10 players at a time, about 6 minutes
+npm run test:e2e                         # one game per platform (CORE), at most 5 players at a time
+node tests/browser/e2e/all.mjs --all     # every demo
 node tests/browser/e2e/all.mjs doom nova # only these
 node tests/browser/e2e/all.mjs --serial  # one after the other
 node tests/browser/e2e/doom.test.mjs     # one demo
 ```
 
 `all.mjs` runs the `*.test.mjs` of this folder, each in its own browser (each line of output starts
-with the name of the demo), and starts the web server once for all of them. At most 10 players run at
-the same time (a browser with a demo needs about 200–300 MB, so about 3 GB in all); a multiplayer test
-counts as two. On a slow computer the games may run too slowly for the waiting times of the tests;
-then use `--serial`.
+with the name of the demo), and starts the web server once for all of them. Without names it runs
+only `CORE` (in `all.mjs`): per platform the hardest game for one player and, where the platform has
+one, a multiplayer game. That is enough to check a change; `--all` runs the test of every demo. At
+most 5 players run at the same time (a browser with a demo needs about 200–300 MB); a multiplayer test
+counts as two. With that many browsers the computer is busy and a game can be too slow for the
+waiting times of its test: the failed tests get a second try at the end, and the summary says
+"(on the second try)" (`--no-retry`: none). A test that runs longer than 10 minutes is stopped with its
+browser. On a slow computer use `--serial`.
 
 They need the relay (`cd ../Blindswitch && go run ./cmd/blindswitch -config config.dev.json`) and
 `npm run fetch`; the web server on port 8080 starts by itself. Screenshots of the end are saved; the

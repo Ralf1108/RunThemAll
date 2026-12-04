@@ -3,7 +3,7 @@
 | Command | What | Needs |
 |---|---|---|
 | `npm run test:netplay` | encryption of multiplayer rooms, without a browser | relay |
-| `npm run test:e2e` | every demo end to end, the multiplayer games (Doom, Heretic, Duke Nukem 3D, Nova, OpenTTD) with two players; at most 10 players at a time, about 6 minutes ([e2e/README.md](browser/e2e/README.md)) | relay, `npm run fetch` done |
+| `npm run test:e2e` | end to end, one game per platform for one player and one in multiplayer (`--all`: every demo); at most 5 players at a time ([e2e/README.md](browser/e2e/README.md)) | relay, `npm run fetch` done |
 | `npm run test:browser` | the site in a headless Edge or Chrome, about 20 minutes | relay, `npm run fetch` done |
 
 The relay: `cd ../Blindswitch && go run ./cmd/blindswitch -config config.dev.json` (`ws://localhost:8090`, change it with

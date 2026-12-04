@@ -26,8 +26,10 @@ await run({
     await sleep(5000);
     const [s0, t0] = [await still(a, STATUS, SCREEN), await still(b, STATUS, SCREEN)];
     await chord(b, ['Z', 'X']); // A+B: Ben joins
-    await sleep(1500);
-    const [s1, t1] = [await still(a, STATUS, SCREEN), await still(b, STATUS, SCREEN)];
+    // Up to 15 s: slower when many tests run at the same time.
+    let s1 = s0;
+    for (let i = 0; i < 15 && s1 === s0; i++) { await sleep(1000); s1 = await still(a, STATUS, SCREEN); }
+    const t1 = await still(b, STATUS, SCREEN);
     check(!!s0 && !!s1 && s0 !== s1, 'Ben joins the level with A+B: Anna sees it');
     check(!!t0 && !!t1 && t0 !== t1, 'and he sees it too');
     await finish('dabg', a, b);

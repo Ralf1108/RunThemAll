@@ -7,8 +7,8 @@ const SCREEN = { width: 320, height: 240 }; // positions as parts of the screen
 await run({
   async 'tinycore'() {
     const t = await solo('tinycore');
-    await sleep(90000);
-    await reacts(t, () => click(t, 160, 231, SCREEN), 'a click on the dock'); // the dock at the bottom
+    await sleep(150000); // boots in about 90 s, slower when many tests run
+    await reacts(t, () => click(t, 160, 231, SCREEN), 'a click on the dock', 5000); // the dock at the bottom
     await finish('tinycore', t);
   },
 });
