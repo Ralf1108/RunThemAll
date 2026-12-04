@@ -231,6 +231,10 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
   Clicking a tile opens the list of its demos below the carousel; clicking it again (or `Esc`) closes it.
   It scrolls with the arrow buttons, an always visible scroll bar, by dragging with the mouse,
   or natively with touch and trackpad; it snaps to whole tiles.
+  Each demo in the list has a small picture on the left: the box cover of an old commercial game, the
+  logo or icon of a program or system, or the title screen (`demos/pictures/`, sources and licences in
+  [demos/pictures/README.md](../demos/pictures/README.md)). The pictures are local files, because the
+  site is cross-origin isolated and cannot show pictures from other servers.
   Clicking a demo shows its info with *Start* and *Options* (per-demo options, saved in `localStorage`)
   and scrolls the page so that the whole info with the Start button is visible.
 - *Start* opens the file like a user file, preselects program and system and starts at once.

@@ -1358,9 +1358,15 @@ function openCategory(tile, platform, demos) {
   }
   tile.setAttribute('aria-expanded', 'true');
   const items = demos.map((demo) => {
+    // Cover, logo or title screen of the demo (demos/pictures, see demos/pictures/README.md), if there is one.
+    const picture = demo.picture
+      ? el('img', { className: 'demo-picture', src: `demos/${demo.picture}`, alt: '', loading: 'lazy', decoding: 'async' })
+      : el('span', { className: 'demo-picture' });
     const button = el('button', { type: 'button', className: 'demo-item', title: demo.description },
-      el('span', { className: 'demo-name', textContent: demo.title }),
-      el('span', { className: 'demo-file', textContent: demo.start }));
+      picture,
+      el('span', { className: 'demo-text' },
+        el('span', { className: 'demo-name', textContent: demo.title }),
+        el('span', { className: 'demo-file', textContent: demo.start })));
     button.addEventListener('click', () => {
       if (demoAnchor === button) hideDemoDetail();
       else {

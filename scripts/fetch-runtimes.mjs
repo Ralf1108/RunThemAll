@@ -649,6 +649,12 @@ async function fetchDemos() {
   const list = JSON.parse(await readFile(join(ROOT, 'demos', 'demos.json'), 'utf8'));
   const published = [];
   for (const demo of list) {
+    // Picture for the demo list (cover, logo or title screen, see demos/pictures/README.md), if there is one.
+    const picture = join(ROOT, 'demos', 'pictures', `${demo.id}.webp`);
+    if (await exists(picture)) {
+      await writeOut(join(SITE, 'demos', 'pictures', `${demo.id}.webp`), await readFile(picture));
+      demo.picture = `pictures/${demo.id}.webp`;
+    }
     if (demo.local) {
       // Built by us from source (see demos/local/README.md), stored in the repository.
       await writeOut(join(SITE, 'demos', demo.file), new Uint8Array(await readFile(join(ROOT, 'demos', demo.local))));

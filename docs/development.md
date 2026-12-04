@@ -176,6 +176,7 @@ site/                  the website (this is what gets published)
   boxedwine/, jsdos/, emulatorjs/, v86/, demos/   created by the fetch script (not in git)
 demos/demos.json       list of demos
 demos/local/           demo files stored in the repository
+demos/pictures/        pictures in the demo list (covers, logos, title screens)
 docs/                  documentation, docs/images/ has the README screenshots
 tests/browser/         tests of the site in a headless browser (npm run test:browser, see tests/README.md)
 tests/netplay/         multiplayer encryption and man-in-the-middle tests (npm run test:netplay)
@@ -185,6 +186,7 @@ scripts/
   update-runtimes.mjs  checks Boxedwine, js-dos and v86 for new versions
   update.ps1           the same for PowerShell
   serve.mjs            local test server with COOP/COEP headers
+  demo-pictures.mjs    records the title screen of a demo for the demo list
 ```
 
 ## Multiplayer relay (BlindSwitch)

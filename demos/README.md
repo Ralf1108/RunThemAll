@@ -8,6 +8,7 @@
 - `scripts/fetch-runtimes.mjs` downloads them from their original releases (cached in `vendor/demos/`)
   into `site/demos/`, so they are published together with the website.
 - Research as of November 2026.
+- The picture of each demo in the list (cover, logo or title screen) is in [pictures/](pictures/README.md).
 
 ## Rules for adding a demo
 

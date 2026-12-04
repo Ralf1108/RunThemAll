@@ -117,6 +117,14 @@ versions of the GPL demos:
 | Nova the Squirrel 1.0.6a | GPL-3.0 | https://github.com/NovaSquirrel/NovaTheSquirrel/archive/refs/tags/v1.0.6a.tar.gz |
 | µCity 1.3 | GPL-3.0 | https://github.com/AntonioND/ucity/archive/refs/tags/v1.3.tar.gz |
 
+## Demo pictures (`demos/pictures/`)
+
+The small pictures in the demo list: box covers of the old commercial games, logos and icons of the
+programs and operating systems, and title screens. Source and licence of each picture:
+[demos/pictures/README.md](demos/pictures/README.md). The covers, the SkiFree icon and the Nova the
+Squirrel picture belong to their publishers or authors; they are shown small, only to name the game.
+RunThemAll is not affiliated with them.
+
 ## Platform logos (`site/img/platforms/`)
 
 The logos on the demo tiles only show which platform a demo belongs to. The trademarks belong to their
