@@ -99,10 +99,10 @@ const EJS_SCRIPTS = ['emulator.js', 'nipplejs.js', 'shaders.js', 'storage.js', '
 // --- v86 ---------------------------------------------------------------------
 // x86 PC emulator (BSD-2-Clause) from npm; the BIOS images (SeaBIOS, LGPL-3.0)
 // come from the bios/ folder of the same v86 commit.
-const V86_VERSION = '0.5.476';
-const V86_COMMIT = '9457e7a2f6890f3133bb6ac0f749e588f63c4c36';
+const V86_VERSION = '0.5.494';
+const V86_COMMIT = '3d290f2fcdde31e41a70374fc87fc6ba19bc6849';
 const V86_TARBALL = `https://registry.npmjs.org/v86/-/v86-${V86_VERSION}.tgz`;
-const V86_SHA256 = '57864b2ba9038adb0f915e6c57136e8868d971c8ab4e88434aeca1dcffed2fc8';
+const V86_SHA256 = 'dca62ce13eed80cb3733251103c3770d3ef6e778bdff73cde429b885efef95d4';
 // Files from the bios/ folder of V86_COMMIT.
 const SEABIOS_BIN_SHA256 = '73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98';
 const VGABIOS_BIN_SHA256 = 'a4bc0d80cc3ca028c73dafa8fee396b8d054ce87ebd8abfbd31b06b437607880';

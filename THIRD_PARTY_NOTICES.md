@@ -68,14 +68,14 @@ site; it is here:
 - Network: EmulatorJS requests `https://cdn.emulatorjs.org/stable/data/version.json` at start to hint at
   new versions (no user data). All emulator files come from this site; netplay is hidden.
 
-## v86 0.5.476 with SeaBIOS 1.16.2
+## v86 0.5.494 with SeaBIOS 1.16.2
 
 - Project: https://github.com/copy/v86, https://copy.sh/v86/
 - Licence: BSD-2-Clause (v86, `v86/LICENSE-BSD-2-Clause.txt`), GNU Lesser General Public License v3.0
   (SeaBIOS, `v86/bios/LICENSE-LGPL-3.0.txt`)
-- Used: unchanged files from the npm package `v86@0.5.476` (`libv86.mjs`, `v86.wasm`) and the BIOS images
-  `seabios.bin` and `vgabios.bin` from the `bios/` folder of the same v86 commit (`9457e7a`)
-- Source code: `v86/source/`: v86 (commit `9457e7a`) and SeaBIOS `rel-1.16.2`
+- Used: unchanged files from the npm package `v86@0.5.494` (`libv86.mjs`, `v86.wasm`) and the BIOS images
+  `seabios.bin` and `vgabios.bin` from the `bios/` folder of the same v86 commit (`3d290f2`)
+- Source code: `v86/source/`: v86 (commit `3d290f2`) and SeaBIOS `rel-1.16.2`
 
 ## Demo programs
 

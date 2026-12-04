@@ -361,7 +361,7 @@ CD tracks next to a `.cue` are not listed; the `.cue` is started with all its tr
 
 ### 5.4 Complete PCs: v86
 
-- Source: npm package `v86@0.5.476` and the SeaBIOS/VGA BIOS images from the same v86 commit.
+- Source: npm package `v86@0.5.494` and the SeaBIOS/VGA BIOS images from the same v86 commit.
 - The disk image is attached as CD-ROM, floppy or hard disk (see 4.3). RAM is set in the options
   (default 128 MB, demos can set their own, e.g. ReactOS 512 MB).
 - Large demo images (field `chunk` in `demos.json`, e.g. ReactOS) are split into zstd-compressed parts
