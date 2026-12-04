@@ -201,7 +201,10 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      `preMainLoop`), and every 300 frames a checksum of the state is compared (different: the host
      sends its state again). State parts are only accepted from the host; a guest that gets no part
      for 8 s asks for the state again, and the host stops waiting for a receiver that left or does
-     not answer for 10 s; inputs are kept for at most 600 frames ahead. The host is player 1, the others 2–4 in join order. Save states,
+     not answer for 10 s; inputs are kept for at most 600 frames ahead. On home computers (C64, Amiga, ZX
+     Spectrum, …) the host takes its first state only 30 s after the start: a state taken while the
+     machine still loads the program (the C64 types LOAD and RUN itself, in warp speed) stops the loading
+     (seen with .prg and .d64 files of the C64; a cartridge is not affected). The host is player 1, the others 2–4 in join order. Save states,
      cheats and restart are hidden in the EmulatorJS menu while in a room.
      Windows programs (Boxedwine, experimental) get a virtual LAN on the level of sockets
      (`js/wine-net.js`, hooked into the patched `boxedwine.js`): address 192.168.78.n, TCP and UDP
@@ -538,6 +541,10 @@ home computers, BIOS files, CD images with `.cue`, muting Boxedwine and v86 with
 ## 8. Open points
 
 State on 3 Dec 2026, for whoever continues (also a new session):
+
+- **C64 keyboard:** only the joystick reaches VICE (EmulatorJS: arrows, X = fire); keys of the C64
+  keyboard like F1 or Space do not (seen 4 Dec 2026 with Snake64 and The Uni Games, which need them).
+  Not looked into yet; until then only C64 programs that work with the joystick alone are demos.
 
 - **Relay.** BlindSwitch is its own repository (https://github.com/Ralf1108/Blindswitch, local
   checkout `../Blindswitch`); RunThemAll contains none of its code and does not change

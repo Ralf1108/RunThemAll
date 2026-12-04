@@ -98,6 +98,7 @@ versions, licence texts and the games that were checked but not included: [demos
 | Duke Nukem 3D 1.3D (shareware) | 3D Realms / Apogee | shareware, free sharing and free download sites allowed (LICENSE.TXT) | classicdosgames.com |
 | ReactOS 0.4.15 (live CD) | ReactOS project | GPL-2.0 | github.com/reactos/reactos |
 | T-Rex 64 1.0.2 | Maciej Małecki | MIT | github.com/maciejmalecki/trex64 |
+| PADD WS 4.7.1 | Schermobianco | GPL-3.0-or-later (source in the linked repository); fonts OFL and CC0 | github.com/Schermobianco/PaddWS |
 | Pink Wall 1.0.1 | Luciano C. Siqueira, BrunoRNS | GPL-3.0 (source in the linked repository) | github.com/LucianoCSiqueira/pinkwall |
 | Horizontal Shooter 1.1 | Marcus Rowe (undisbeliever) | MIT (code), CC0 (graphics) | github.com/undisbeliever/horizontal-shooter |
 | Nova the Squirrel 1.0.6a | NovaSquirrel | GPL-3.0 (source in the linked repository) | github.com/NovaSquirrel/NovaTheSquirrel |
@@ -123,6 +124,7 @@ versions of the GPL demos:
 | Nova the Squirrel 1.0.6a | GPL-3.0 | https://github.com/NovaSquirrel/NovaTheSquirrel/archive/refs/tags/v1.0.6a.tar.gz |
 | µCity 1.3 | GPL-3.0 | https://github.com/AntonioND/ucity/archive/refs/tags/v1.3.tar.gz |
 | Thwaite 0.04 | GPL-3.0 | https://github.com/pinobatch/thwaite-nes/archive/refs/tags/v0.04.tar.gz |
+| PADD WS 4.7.1 | GPL-3.0 | https://github.com/Schermobianco/PaddWS/archive/refs/tags/v4.7.1.tar.gz |
 | Geometrix 1.0.0 | GPL-3.0 | https://github.com/AntonioND/geometrix/archive/refs/tags/v1.0.0.tar.gz |
 | Big2Small 1.0.0 | GPL-3.0 | https://github.com/mdsteele/big2small/archive/refs/tags/v1.0.0.tar.gz |
 

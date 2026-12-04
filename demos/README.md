@@ -164,6 +164,15 @@ All DOS demos run (tested 25 Nov 2026, the multiplayer demos 28 Nov 2026).
 - File: `demos/c64/rex.d64` (174,848 bytes, taken from the ZIP)
 - Licence: MIT, https://github.com/maciejmalecki/trex64/blob/master/LICENSE
 
+**PADD WS 4.7.1**: Commodore 64, EmulatorJS with VICE (`vice_x64sc`), multiplayer
+- Author: Schermobianco, https://github.com/Schermobianco/PaddWS
+- Download: https://github.com/Schermobianco/PaddWS/releases/download/v4.7.1/paddws-4.7.1-c64.zip
+- File: `demos/c64/paddws.crt` (492,544 bytes, `paddws-horizontal-pal.crt` from the ZIP, an EasyFlash cartridge)
+- Licence: GPL-3.0-or-later, https://github.com/Schermobianco/PaddWS/blob/main/LICENSE, source: tag `v4.7.1`;
+  fonts Press Start 2P (OFL) and Pong Score (CC0), listed in THIRD_PARTY.md in the ZIP
+- Two players: joystick port 2 is the left player (the host), port 1 the right one (the guest). Joystick
+  only: X (fire) opens the menu, the arrows move in it.
+
 **Pink Wall 1.0.1**: Super Nintendo, EmulatorJS with Snes9x
 - Authors: Luciano C. Siqueira and BrunoRNS (school capstone project, IFPR Campus Cascavel), https://github.com/LucianoCSiqueira/pinkwall
 - Download: https://github.com/LucianoCSiqueira/pinkwall/releases/download/v1.0.1/PinkWall.sfc
@@ -252,6 +261,9 @@ All DOS demos run (tested 25 Nov 2026, the multiplayer demos 28 Nov 2026).
 | [Unarmed](https://github.com/stuij/unarmed) (stuij) | Super Nintendo | GPL-3.0, assets CC0/CC-BY | 2–4 players at the same time, but the ROM is only on itch.io (no release file on GitHub); the author could be asked to attach it |
 | River City Quest | Super Nintendo | code MIT, **game content "All rights reserved"** | no permission to share the content |
 | Garden Wars, Super Bug Hunters, Sure Instinct | Super Nintendo | no licence or no source | only on itch.io |
+| [Snake64](https://github.com/chrhe1234/snake64) (chrhe) | C64 | MIT | the menu needs F1/F3, and keys of the C64 keyboard do not reach VICE in EmulatorJS (see docs/specification.md, open points) |
+| [The Uni Games](https://github.com/ricardoquesada/c64-the-uni-games) (Ricardo Quesada) | C64 | Apache-2.0 | a race starts with Space (C64 keyboard, see above); not finished |
+| [TinyBubbles](https://github.com/SPixs/TinyBubbles) (SPixs) | C64 | GPL-3.0 | shows wrong characters instead of its graphics in VICE (EmulatorJS) |
 | [Space Rescue Squad](https://github.com/undisbeliever/space-rescue-squad) (undisbeliever) | Super Nintendo | code zlib, **graphics only for this game** | no permission to share the graphics |
 | [BomberWorld](https://github.com/1r3n33/bomberworld) (1r3n33) | Super Nintendo | no licence | no licence |
 | SNES games of [retrobrews/snes-games](https://github.com/retrobrews/snes-games) | Super Nintendo | various | approved for distribution in that collection only |

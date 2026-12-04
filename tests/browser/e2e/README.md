@@ -3,7 +3,7 @@
 One test per demo (`<id>.test.mjs`).
 
 - **Multiplayer games** (Doom, Heretic, Duke Nukem 3D, OpenTTD, Thwaite, Double Action Blaster Guys,
-  RHDE, and Nova in lockstep): two tabs (Anna and Ben) in a headless Edge or Chrome go into one room
+  RHDE, PADD WS, and Nova in lockstep): two tabs (Anna and Ben) in a headless Edge or Chrome go into one room
   on the relay, start the game and play a few seconds: each player acts once and the other one sees it,
   then the tabs are closed.
 - **The other demos:** one tab starts the demo alone (`solo()` in `game.mjs`), goes into the game
@@ -140,3 +140,9 @@ a little in size); instead the tests look at one thing on both screens.
 - **Double Action Blaster Guys** (`dabg.test.mjs`): the main menu answers both controllers, Ben's Down
   moves the arrow on both screens. In level 1 Ben joins with A+B at the same time (`chord()`), the
   status of player 2 replaces "PUSH A+B" on both screens.
+
+## C64 for two
+
+- **PADD WS** (`paddws.test.mjs`): the lockstep starts 30 s after the start (home computers load first,
+  see `ejs-netplay.js`). X (fire) opens the main menu; Ben's joystick (port 1) moves its cursor, on both
+  screens. Only the joystick reaches the C64 (arrows, X = fire), not its keyboard.

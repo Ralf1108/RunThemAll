@@ -29,6 +29,7 @@ const WHEN = {
   rhde: { wait: 5 },
   geometrix: { wait: 4 },
   big2small: { before: 6, keys: ['Enter'], wait: 2 },
+  paddws: { wait: 20 },
 };
 
 // In the page: takes the area, cuts away the black border and makes the picture WIDTH pixels wide.

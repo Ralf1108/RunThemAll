@@ -267,6 +267,23 @@
     "system": "c64"
   },
   {
+    "id": "paddws",
+    "title": "PADD WS",
+    "platform": "Commodore 64",
+    "multiplayer": true,
+    "emulator": "EmulatorJS (VICE)",
+    "description": "Table tennis with paddles, power-ups and special moves: against a ladder of computer players or against a friend. Multiplayer: the guest in the room is the right player.",
+    "author": "Schermobianco",
+    "homepage": "https://github.com/Schermobianco/PaddWS",
+    "license": "GPL-3.0",
+    "url": "https://github.com/Schermobianco/PaddWS/releases/download/v4.7.1/paddws-4.7.1-c64.zip",
+    "sha256": "2c770c9e9af25ed4eca7c480c057627c3820578fbec905e398c12e05599ed545",
+    "entry": "paddws-4.7.1-c64/paddws-horizontal-pal.crt",
+    "file": "c64/paddws.crt",
+    "start": "paddws.crt",
+    "system": "c64"
+  },
+  {
     "id": "pinkwall",
     "title": "Pink Wall",
     "platform": "Super Nintendo",

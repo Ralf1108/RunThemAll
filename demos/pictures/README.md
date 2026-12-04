@@ -32,6 +32,7 @@ programs and operating systems, and the title screen when nothing else exists.
 | libbet | Libbet, from the title picture of the game | [repository](https://github.com/pinobatch/libbet/blob/master/tilesets/Libbet_title.png) | zlib, Damian Yerrick |
 | nova | cover picture of the game's page | [itch.io](https://novasquirrel.itch.io/nova-the-squirrel) | picture of the author (NovaSquirrel), shown for the game |
 | openttd | OpenTTD logo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Openttdlogo.svg) | GPL, OpenTTD project |
+| paddws | title screen | recorded by scripts/demo-pictures.mjs | GPL-3.0, like the game |
 | pinkwall | title screen | recorded by scripts/demo-pictures.mjs | GPL-3.0, like the game |
 | reactos | ReactOS logo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:ReactOS_logo.svg) | GPL, ReactOS project |
 | rhde | title screen | recorded by scripts/demo-pictures.mjs | GNU All-Permissive, like the game |
