@@ -102,6 +102,12 @@ versions, licence texts and the games that were checked but not included: [demos
 | Horizontal Shooter 1.1 | Marcus Rowe (undisbeliever) | MIT (code), CC0 (graphics) | github.com/undisbeliever/horizontal-shooter |
 | Nova the Squirrel 1.0.6a | NovaSquirrel | GPL-3.0 (source in the linked repository) | github.com/NovaSquirrel/NovaTheSquirrel |
 | µCity 1.3 | Antonio Niño Díaz | GPL-3.0 (source in the linked repository) | github.com/AntonioND/ucity |
+| Thwaite 0.04 | Damian Yerrick | GPL-3.0 (source in the linked repository) | github.com/pinobatch/thwaite-nes |
+| Double Action Blaster Guys v2 | NovaSquirrel | zlib | github.com/NovaSquirrel/DABG |
+| RHDE: Furniture Fight 0.07 | Damian Yerrick, NovaSquirrel | GNU All-Permissive | github.com/pinobatch/rhde-nes |
+| Libbet and the Magic Floor 0.08 | Damian Yerrick | zlib | github.com/pinobatch/libbet |
+| Geometrix 1.0.0 | Antonio Niño Díaz | GPL-3.0 (source in the linked repository) | github.com/AntonioND/geometrix |
+| Big2Small 1.0.0 | Matthew D. Steele | GPL-3.0 (source in the linked repository) | github.com/mdsteele/big2small |
 
 The demos are published without a copy of their source code. Source code of the exact published
 versions of the GPL demos:
@@ -116,6 +122,9 @@ versions of the GPL demos:
 | Pink Wall 1.0.1 | GPL-3.0 | https://github.com/LucianoCSiqueira/pinkwall/archive/refs/tags/v1.0.1.tar.gz |
 | Nova the Squirrel 1.0.6a | GPL-3.0 | https://github.com/NovaSquirrel/NovaTheSquirrel/archive/refs/tags/v1.0.6a.tar.gz |
 | µCity 1.3 | GPL-3.0 | https://github.com/AntonioND/ucity/archive/refs/tags/v1.3.tar.gz |
+| Thwaite 0.04 | GPL-3.0 | https://github.com/pinobatch/thwaite-nes/archive/refs/tags/v0.04.tar.gz |
+| Geometrix 1.0.0 | GPL-3.0 | https://github.com/AntonioND/geometrix/archive/refs/tags/v1.0.0.tar.gz |
+| Big2Small 1.0.0 | GPL-3.0 | https://github.com/mdsteele/big2small/archive/refs/tags/v1.0.0.tar.gz |
 
 ## Demo pictures (`demos/pictures/`)
 

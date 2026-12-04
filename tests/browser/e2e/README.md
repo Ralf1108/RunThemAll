@@ -2,9 +2,10 @@
 
 One test per demo (`<id>.test.mjs`).
 
-- **Multiplayer games** (Doom, Heretic, Duke Nukem 3D, Nova, OpenTTD): two tabs (Anna and Ben) in a
-  headless Edge or Chrome go into one room on the relay, start the game and play a few seconds: each
-  player fires once, then the tabs are closed.
+- **Multiplayer games** (Doom, Heretic, Duke Nukem 3D, OpenTTD, Thwaite, Double Action Blaster Guys,
+  RHDE, and Nova in lockstep): two tabs (Anna and Ben) in a headless Edge or Chrome go into one room
+  on the relay, start the game and play a few seconds: each player acts once and the other one sees it,
+  then the tabs are closed.
 - **The other demos:** one tab starts the demo alone (`solo()` in `game.mjs`), goes into the game
   (or to the desktop) with the keys a player would press, and checks that the program answers an
   input: its picture changes (`reacts()`).
@@ -118,8 +119,24 @@ test prints where.
 | pinkwall | the title | Enter (Start) begins the game |
 | horizontalshooter | the first game ends by itself, Enter × 2 starts a new one | Up: the ship moves |
 | ucity | Enter, Down (Random Map), Z | Z types a letter of the city name |
+| libbet | Enter × 2 (title, story) | Up: Libbet rolls |
+| geometrix | Enter, Z (Clear Screen) | Right moves the cursor (only the board is compared, the clock runs) |
+| big2small | Enter × 2, Z, Enter, Z: the first level | A: the next words of the talk |
 
 - The js-dos hint "Click to capture mouse" stays over the picture; it does not matter for the keys.
 - **Weak spot:** a picture that moves by itself (the stars of Horizontal Shooter, a game intro) changes
   without any input too. The final screenshots show whether the test really got into the game; the
   ship of Horizontal Shooter is often already gone again there (nobody dodges).
+
+## NES games for two players
+
+The guest (Ben) is player 2. Pictures of two tabs are not compared byte by byte (the pages can differ
+a little in size); instead the tests look at one thing on both screens.
+
+- **Thwaite** (`thwaite.test.mjs`): title "2 Players". Ben's red crosshair (colour 222, 40, 0) moves
+  left on both screens, Anna's blue one (33, 56, 239) moves right on Ben's (`spot()` in `game.mjs`:
+  the middle of all pixels of a colour).
+- **RHDE** (`rhde.test.mjs`): "Select Race": Ben presses Left, his blue marker "2" moves on both screens.
+- **Double Action Blaster Guys** (`dabg.test.mjs`): the main menu answers both controllers, Ben's Down
+  moves the arrow on both screens. In level 1 Ben joins with A+B at the same time (`chord()`), the
+  status of player 2 replaces "PUSH A+B" on both screens.

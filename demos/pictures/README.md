@@ -14,23 +14,29 @@ programs and operating systems, and the title screen when nothing else exists.
 
 | Picture | Shows | Source | Licence |
 |---|---|---|---|
+| big2small | title screen | recorded by scripts/demo-pictures.mjs | GPL-3.0, like the game |
 | boppin | Amiga box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Boppin%27_Amiga_Cover.jpg) | cover of the publisher (Apogee), fair use |
 | cotw | cover of part 2, changed by us: no "II", subtitle "A Question of Vengeance" (font Metal Mania, OFL) | [Wikipedia](https://en.wikipedia.org/wiki/File:Castle_of_the_Winds_II_Cover.jpg) | cover of the publisher (Epic MegaGames), fair use |
 | cotw2 | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Castle_of_the_Winds_II_Cover.jpg) | cover of the publisher (Epic MegaGames), fair use |
+| dabg | title screen | recorded by scripts/demo-pictures.mjs | zlib, like the game |
 | darkforces | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Dark_Forces_box_cover.jpg) | cover of the publisher (LucasArts), fair use |
 | doom | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Doom_cover_art.jpg) | cover of the publisher (id Software), fair use |
 | dosbox | DOSBox icon | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:DOSBox_icon.png) | GPL, DOSBox developers |
 | duke3d | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Duke_Nukem_3D_Coverart.png) | cover of the publisher (3D Realms / FormGen), fair use |
 | fateofatlantis | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Fate_of_Atlantis_artwork.jpg) | cover of the publisher (LucasArts), fair use |
+| geometrix | title screen | recorded by scripts/demo-pictures.mjs | GPL-3.0, like the game |
 | heretic | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Heretic_game_cover.png) | cover of the publisher (id Software / Raven), fair use |
 | horizontalshooter | the player's ship on the star sky, made by us from the game's graphics | [repository](https://github.com/undisbeliever/horizontal-shooter/tree/master/resources) | CC0 |
 | keendreams | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Keen_Dreams_Cover_art.jpg) | cover of the publisher (Softdisk), fair use |
 | kolibrios | KolibriOS logo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:KolibriOS_logo,_summer_2024.png) | CC BY-SA 3.0, KolibriOS Project Team |
+| libbet | Libbet, from the title picture of the game | [repository](https://github.com/pinobatch/libbet/blob/master/tilesets/Libbet_title.png) | zlib, Damian Yerrick |
 | nova | cover picture of the game's page | [itch.io](https://novasquirrel.itch.io/nova-the-squirrel) | picture of the author (NovaSquirrel), shown for the game |
 | openttd | OpenTTD logo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Openttdlogo.svg) | GPL, OpenTTD project |
 | pinkwall | title screen | recorded by scripts/demo-pictures.mjs | GPL-3.0, like the game |
 | reactos | ReactOS logo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:ReactOS_logo.svg) | GPL, ReactOS project |
+| rhde | title screen | recorded by scripts/demo-pictures.mjs | GNU All-Permissive, like the game |
 | skifree | program icon | [Wikipedia](https://en.wikipedia.org/wiki/File:SkiFree_icon.gif) | icon of the program (Chris Pirih), fair use |
+| thwaite | picture of the game from its manual | [repository](https://github.com/pinobatch/thwaite-nes/blob/master/docs/manual_ingame.png) | GPL-3.0, Damian Yerrick |
 | tinycore | Tiny Core Linux logo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tcl_logo.png) | CC BY-SA 3.0, Nickispeaki |
 | trex64 | the game's icon | [repository](https://github.com/maciejmalecki/trex64/blob/master/docs/icon.png) | MIT, Maciej Małecki |
 | ucity | title screen | recorded by scripts/demo-pictures.mjs | GPL-3.0, like the game |

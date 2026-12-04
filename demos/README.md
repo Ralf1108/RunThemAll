@@ -188,11 +188,52 @@ All DOS demos run (tested 25 Nov 2026, the multiplayer demos 28 Nov 2026).
 - File: `demos/nes/nova.nes` (262,160 bytes, unchanged)
 - Licence: GPL-3.0, https://github.com/NovaSquirrel/NovaTheSquirrel/blob/master/LICENSE.txt, source: tag `v1.0.6a`
 
+**Thwaite 0.04**: NES, EmulatorJS with FCEUmm, multiplayer
+- Author: Damian Yerrick (pinobatch), https://github.com/pinobatch/thwaite-nes
+- Download: https://github.com/pinobatch/thwaite-nes/releases/download/v0.04/thwaite.nes
+- File: `demos/nes/thwaite.nes` (24,592 bytes, unchanged)
+- Licence: GPL-3.0, https://github.com/pinobatch/thwaite-nes/blob/master/LICENSE.txt, source: tag `v0.04`
+- Two players at the same time (each with a crosshair); in a room the guest is player 2. Title: Down to
+  "2 Players", Enter.
+
+**Double Action Blaster Guys v2**: NES, EmulatorJS with FCEUmm, multiplayer
+- Author: NovaSquirrel, https://github.com/NovaSquirrel/DABG
+- Download: https://github.com/NovaSquirrel/DABG/releases/download/v2/dabg.nes
+- File: `demos/nes/dabg.nes` (32,784 bytes, unchanged)
+- Licence: zlib, https://github.com/NovaSquirrel/DABG/blob/master/LICENSE.txt
+- Player 2 joins a running level with A+B (keyboard Z+X); the menus answer both controllers.
+
+**RHDE: Furniture Fight 0.07**: NES, EmulatorJS with FCEUmm, multiplayer
+- Authors: Damian Yerrick and NovaSquirrel, https://github.com/pinobatch/rhde-nes
+- Download: https://github.com/pinobatch/rhde-nes/releases/download/v0.07/rhde.nes
+- File: `demos/nes/rhde.nes` (32,784 bytes, unchanged)
+- Licence: GNU All-Permissive, https://github.com/pinobatch/rhde-nes/blob/master/LICENSE.txt
+- A game for two players; each picks a race, then both build and fight.
+
 **µCity 1.3**: Game Boy Color, EmulatorJS with Gambatte
 - Author: Antonio Niño Díaz, https://github.com/AntonioND/ucity
 - Download: https://github.com/AntonioND/ucity/releases/download/v1.3/ucity.gbc
 - File: `demos/gb/ucity.gbc` (131,072 bytes, unchanged)
 - Licence: GPL-3.0, https://github.com/AntonioND/ucity/blob/master/gpl-3.0.txt, source: tag `v1.3`
+
+**Libbet and the Magic Floor 0.08**: Game Boy, EmulatorJS with Gambatte
+- Author: Damian Yerrick (pinobatch), https://github.com/pinobatch/libbet; a port of Martin Korth's game Magic Floor
+- Download: https://github.com/pinobatch/libbet/releases/download/v0.08/libbet.gb
+- File: `demos/gb/libbet.gb` (32,768 bytes, unchanged)
+- Licence: zlib, https://github.com/pinobatch/libbet/blob/master/LICENSE
+
+**Geometrix 1.0.0**: Game Boy Color, EmulatorJS with Gambatte
+- Author: Antonio Niño Díaz, https://github.com/AntonioND/geometrix
+- Download: https://github.com/AntonioND/geometrix/raw/v1.0.0/geometrix.gbc (the ROM in the repository at tag
+  `v1.0.0`; the project has no release files)
+- File: `demos/gb/geometrix.gbc` (32,768 bytes, unchanged)
+- Licence: GPL-3.0, https://github.com/AntonioND/geometrix/blob/v1.0.0/gpl-3.0.txt, source: tag `v1.0.0`
+
+**Big2Small 1.0.0**: Game Boy, EmulatorJS with Gambatte
+- Author: Matthew D. Steele, https://github.com/mdsteele/big2small
+- Download: https://github.com/mdsteele/big2small/releases/download/v1.0.0/big2small.gb
+- File: `demos/gb/big2small.gb` (65,536 bytes, unchanged)
+- Licence: GPL-3.0, https://github.com/mdsteele/big2small/blob/master/LICENSE, source: tag `v1.0.0`
 
 ## Checked but not included
 
@@ -208,6 +249,9 @@ All DOS demos run (tested 25 Nov 2026, the multiplayer demos 28 Nov 2026).
 | [Jump N Bump, Amiga port](https://earok.itch.io/jump-n-bump) (earok) | Amiga | GPL-3.0 | only on itch.io |
 | [Calculator 2.0 / 1.0](https://github.com/siciliajuan/win31-calc-unified/releases) (Juan Sicilia) | Windows 3.x | MIT | crashes in Boxedwine at start ("Unhandled page fault on read access to FFFFFFFF"), also its `SETUP.EXE`; built with Open Watcom, cause unknown |
 | [Tobu Tobu Girl](https://github.com/SimonLarsen/tobutobugirl) (Simon Larsen) | Game Boy | code MIT, graphics CC-BY | no GitHub release with a ROM |
+| [Unarmed](https://github.com/stuij/unarmed) (stuij) | Super Nintendo | GPL-3.0, assets CC0/CC-BY | 2–4 players at the same time, but the ROM is only on itch.io (no release file on GitHub); the author could be asked to attach it |
+| River City Quest | Super Nintendo | code MIT, **game content "All rights reserved"** | no permission to share the content |
+| Garden Wars, Super Bug Hunters, Sure Instinct | Super Nintendo | no licence or no source | only on itch.io |
 | [Space Rescue Squad](https://github.com/undisbeliever/space-rescue-squad) (undisbeliever) | Super Nintendo | code zlib, **graphics only for this game** | no permission to share the graphics |
 | [BomberWorld](https://github.com/1r3n33/bomberworld) (1r3n33) | Super Nintendo | no licence | no licence |
 | SNES games of [retrobrews/snes-games](https://github.com/retrobrews/snes-games) | Super Nintendo | various | approved for distribution in that collection only |

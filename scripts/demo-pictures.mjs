@@ -2,7 +2,7 @@
 // the local site and its picture is saved as demos/pictures/<id>.webp (about 192 pixels wide).
 // Only for demos without a cover, logo or icon; see demos/pictures/README.md.
 //
-//   node scripts/demo-pictures.mjs pinkwall ucity  these demos
+//   node scripts/demo-pictures.mjs pinkwall ucity  these demos (the ones in WHEN)
 //   SERIES=<folder> node scripts/demo-pictures.mjs ucity
 //       a picture every second into that folder, to find the right waiting time
 //
@@ -25,6 +25,10 @@ const DEFAULT = { wait: 15 };
 const WHEN = {
   pinkwall: { wait: 5 },
   ucity: { wait: 9 },
+  dabg: { wait: 5 },
+  rhde: { wait: 5 },
+  geometrix: { wait: 4 },
+  big2small: { before: 6, keys: ['Enter'], wait: 2 },
 };
 
 // In the page: takes the area, cuts away the black border and makes the picture WIDTH pixels wide.

@@ -52,7 +52,7 @@ All run with [EmulatorJS](https://emulatorjs.org) and one libretro core per syst
 
 ### Tested so far
 
-- With real programs: C64, Amiga, Super Nintendo, NES and Game Boy Color.
+- With real programs: C64, Amiga, Super Nintendo, NES, Game Boy and Game Boy Color.
 - With a tiny handmade program that shows text: VIC-20, Plus/4, PET.
 - The emulator starts and runs, but no real program was tried: C128, ZX Spectrum, ZX81, Amstrad CPC,
   Master System, Game Gear, Mega Drive, 32X, Game Boy Advance, Atari 2600, Atari 7800, Jaguar, PC Engine,
