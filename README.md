@@ -152,10 +152,10 @@ TLS with a pre-shared key: room name and password take the place of the certific
 
 RunThemAll puts one simple page on top of these great open source emulators:
 
+- [v86](https://github.com/copy/v86) with [SeaBIOS](https://www.seabios.org): complete PCs
 - [Boxedwine](https://github.com/danoon2/Boxedwine) with [Wine](https://www.winehq.org): Windows programs
 - [js-dos](https://js-dos.com) with [DOSBox](https://www.dosbox.com): DOS programs
 - [EmulatorJS](https://emulatorjs.org) with [libretro](https://www.libretro.com) cores: consoles, home computers, arcade
-- [v86](https://github.com/copy/v86) with [SeaBIOS](https://www.seabios.org): complete PCs
 
 Thanks to all of them and to the authors of the demos.
 
