@@ -604,7 +604,7 @@ function setPaused(value) {
   button.classList.toggle('state-off', paused);
   button.title = paused ? 'Paused – click to continue' : 'Running – click to pause';
   button.querySelector('svg').innerHTML = paused ? '<path d="M9 5v14M15 5v14"/>' : '<path d="M7 5v14l12-7z"/>';
-  button.querySelector('span').textContent = paused ? 'Pause' : 'Play';
+  button.querySelector('span').textContent = paused ? 'Paused' : 'Running';
 }
 $('btn-pause').addEventListener('click', () => {
   if (!emulator) return;
