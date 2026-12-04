@@ -248,7 +248,8 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
 ### 3.3 Supported platforms and emulators
 
 - A sidebar right of the main column lists every supported platform, grouped
-  (PC, home computers, consoles, handhelds, arcade), with logo or icon.
+  (PC, home computers, consoles, handhelds, arcade), each with the normal logo of the platform on a white
+  box (`site/img/platforms/`, only free logos; sources in THIRD_PARTY_NOTICES.md).
 - It is built from `SUPPORTED_GROUPS` in `js/platforms.js` and the system table in `js/systems.js`,
   so it matches what the detection supports. Systems that need an original BIOS are marked "BIOS".
 - Hovering a platform shows a tooltip with its emulator (e.g. "Runs with EmulatorJS (core snes9x)") and

@@ -313,12 +313,12 @@ select {
 .platform-group ul { list-style: none; margin: 0; padding: 0; }
 .platform-group li { display: flex; align-items: center; gap: .5rem; padding: .12rem 0; font-size: .84rem; line-height: 1.2; }
 .platform-icon {
-  flex: none; width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center;
+  flex: none; width: 32px; height: 24px; border-radius: 6px; display: grid; place-items: center;
   color: var(--muted); background: var(--accent-soft);
 }
 .platform-icon svg { width: 16px; height: 16px; }
 .platform-icon.logo { background: #fff; border: 1px solid var(--border); }
-.platform-icon.logo img { width: 20px; height: 20px; object-fit: contain; }
+.platform-icon.logo img { width: 28px; height: 20px; object-fit: contain; }
 .platform-name { flex: 1; min-width: 0; }
 .bios-tag {
   flex: none; font-size: .62rem; font-weight: 700; letter-spacing: .03em; padding: .05rem .3rem;

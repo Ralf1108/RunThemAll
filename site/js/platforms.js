@@ -67,13 +67,17 @@ export const SUPPORTED_GROUPS = [
     { label: 'Operating systems', note: 'boot a CD, floppy or hard disk image', logo: 'cd.svg', emulator: 'v86', detail: 'SeaBIOS' },
   ] },
   { title: 'Home computers', icon: 'c64', ids: ['c64', 'c128', 'vic20', 'plus4', 'pet', 'amiga', 'zxspectrum', 'zx81', 'cpc'],
-    logos: { c64: 'commodore.svg', c128: 'commodore.svg', vic20: 'commodore.svg', plus4: 'commodore.svg', pet: 'commodore.svg' } },
+    logos: { c64: 'commodore.svg', c128: 'commodore.svg', vic20: 'commodore.svg', plus4: 'commodore.svg', pet: 'commodore.svg',
+      amiga: 'amiga.svg', zxspectrum: 'zxspectrum.svg', zx81: 'zx81.svg', cpc: 'cpc.svg' } },
   { title: 'Consoles', icon: 'nes', ids: ['nes', 'snes', 'n64', 'segaMS', 'segaMD', 'sega32x', 'segaCD', 'segaSaturn', 'psx',
     'atari2600', 'atari5200', 'atari7800', 'jaguar', 'pce', 'pcfx', 'coleco', '3do'],
-    logos: { nes: 'nes.svg', snes: 'snes.svg' } },
+    logos: { nes: 'nes.svg', snes: 'snes.svg', n64: 'n64.svg', segaMS: 'segaMS.svg', segaMD: 'segaMD.svg', sega32x: 'sega32x.svg',
+      segaCD: 'segaCD.svg', segaSaturn: 'segaSaturn.svg', psx: 'psx.svg', atari2600: 'atari.svg', atari5200: 'atari.svg',
+      atari7800: 'atari.svg', jaguar: 'jaguar.svg', pce: 'pce.svg', pcfx: 'pcfx.svg', coleco: 'coleco.svg', '3do': '3do.svg' } },
   { title: 'Handhelds', icon: 'gameboy', ids: ['gb', 'gba', 'nds', 'vb', 'segaGG', 'lynx', 'ngp', 'ws', 'psp'],
-    logos: { gb: 'gameboy.svg', gba: 'gameboy.svg' } },
-  { title: 'Arcade', icon: 'arcade', ids: ['arcade', 'mame'] },
+    logos: { gb: 'gameboy.svg', gba: 'gba.svg', nds: 'nds.svg', vb: 'vb.svg', segaGG: 'segaGG.svg', lynx: 'lynx.svg', ngp: 'ngp.svg',
+      ws: 'ws.svg', psp: 'psp.svg' } },
+  { title: 'Arcade', icon: 'arcade', ids: ['arcade', 'mame'], logos: { arcade: 'arcade.svg', mame: 'mame.svg' } },
 ];
 
 /** The emulators behind RunThemAll (right sidebar), by id. */

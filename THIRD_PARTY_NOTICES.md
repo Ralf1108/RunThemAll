@@ -145,7 +145,9 @@ RunThemAll is not affiliated with them.
 ## Platform logos (`site/img/platforms/`)
 
 The logos on the demo tiles only show which platform a demo belongs to. The trademarks belong to their
-owners (Microsoft, Commodore, Nintendo); RunThemAll is not affiliated with them.
+owners (Microsoft, Commodore, Nintendo, Sega, Sony, Atari, NEC, Bandai, SNK and others); RunThemAll is not
+affiliated with them. Logos without a free licence (marked "fair use" on Wikipedia, or non-commercial icon sets)
+are not used.
 
 | File | Shows | Licence | Source |
 |---|---|---|---|
@@ -153,10 +155,37 @@ owners (Microsoft, Commodore, Nintendo); RunThemAll is not affiliated with them.
 | windows3.svg | Windows logo from 1992 | public domain (simple shapes), trademark of Microsoft | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Windows_logo_-_1992.svg) |
 | dos.svg | MS-DOS logo | MIT, [Devicon](https://github.com/devicons/devicon) (konpa) | via [Iconify](https://icon-sets.iconify.design/devicon/msdos/) |
 | commodore.svg | Commodore emblem, coloured | CC0, shape from [Simple Icons](https://simpleicons.org/?q=commodore) | colours added by us |
-| snes.svg | SNES controller | CC0, DhulKarnain (Open Clip Art Library) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:SNES_controller.svg) |
-| nes.svg | NES controller | CC BY-SA 3.0, Fant0men | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Nes_controller.svg) |
-| gameboy.svg | handheld | CC BY 4.0, [Streamline](https://www.streamlinehq.com/) (Plump color) | via [Iconify](https://icon-sets.iconify.design/streamline-plump-color/gameboy/) |
+| snes.svg | Super Famicom button emblem | public domain (PD-textlogo), trademark of Nintendo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Super_Famicom_logo.svg) |
+| nes.svg | NES logo | public domain (PD-textlogo), trademark of Nintendo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:NES_logo.svg) |
+| gameboy.svg | Game Boy logo | public domain (PD-textlogo), trademark of Nintendo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Nintendo_Game_Boy_Logo.svg) |
 | cd.svg | CD | Apache-2.0, [Noto Emoji](https://github.com/googlefonts/noto-emoji) (Google) | via [Iconify](https://icon-sets.iconify.design/noto/optical-disk/) |
+| amiga.svg | Amiga Boing Ball | ISC, John Gardner ([file-icons](https://github.com/file-icons/icons)) | via [Iconify](https://icon-sets.iconify.design/file-icons/amigaos/) |
+| zxspectrum.svg | Sinclair ZX Spectrum logo | public domain (PD-textlogo) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Sinclair_ZX_Spectrum-01.svg) |
+| zx81.svg | Sinclair logo (for the ZX81) | public domain (PD-textlogo) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Sinclair.svg) |
+| cpc.svg | Amstrad CPC logo | public domain (PD-textlogo) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Amstrad_CPC_logo.svg) |
+| n64.svg | Nintendo 64 cube | ISC, John Gardner ([file-icons](https://github.com/file-icons/icons)) | via [Iconify](https://icon-sets.iconify.design/file-icons/nintendo64/) |
+| segaMS.svg | Master System logo | public domain (PD-textlogo) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Master_System_Logo.svg) |
+| segaMD.svg | Mega Drive emblem | public domain (PD-textlogo) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:MegaDriveJPLogo.svg) |
+| sega32x.svg | 32X logo | public domain (PD-text) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Sega_32X_logo.svg) |
+| segaCD.svg | Sega CD logo | public domain (PD-ineligible), drawn by Stephan Sokolow | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Sega_CD_Logo.svg) |
+| segaSaturn.svg | Sega Saturn logo (Japanese, blue) | public domain (PD-textlogo) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Sega_Saturn_Japanese_logo_with_blue_planet.svg), drawn by JustDanPatrick |
+| psx.svg | PlayStation logo | public domain (PD-textlogo), trademark of Sony | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Playstation_logo_colour.svg) |
+| atari.svg | Atari Fuji (Atari 2600, 5200, 7800) | CC0 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:AtariFuji.svg) |
+| jaguar.svg | Atari Jaguar logo | public domain (PD-textlogo) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Atari_Jaguar_logo.svg) |
+| pce.svg | PC Engine logo | public domain (PD-textlogo), trademark of NEC | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:PC_engine_logo_red.svg) |
+| pcfx.svg | PC-FX logo | public domain (PD-textlogo), trademark of NEC | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:PC-FX_textlogo.svg) |
+| coleco.svg | ColecoVision logo | public domain (PD-textlogo) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:COLECO_VISION_LOGO.svg) |
+| 3do.svg | 3DO logo | public domain (PD-textlogo) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:3DO_Logo.svg) |
+| gba.svg | Game Boy Advance logo | public domain (PD-textlogo), trademark of Nintendo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Game_Boy_Advance_logo.svg) |
+| nds.svg | Nintendo DS logo | public domain (PD-textlogo), trademark of Nintendo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Nintendo_DS_Logo.svg) |
+| vb.svg | Virtual Boy logo | public domain (PD-text), trademark of Nintendo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Virtualboy_logo.svg) |
+| segaGG.svg | Game Gear logo | public domain (PD-textlogo) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Game_gear_us-jp_logo.svg) |
+| lynx.svg | Atari Lynx logo | public domain (PD-textlogo) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Atari_Lynx_logo.svg) |
+| ngp.svg | Neo Geo Pocket logo | CC0, redrawn by Namcokid47 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Neo_Geo_Pocket_logo.svg) |
+| ws.svg | WonderSwan logo | public domain (PD-textlogo), trademark of Bandai | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:WonderSwan_logo.svg) |
+| psp.svg | PSP letters | CC0, [Simple Icons](https://simpleicons.org/) | via [Iconify](https://icon-sets.iconify.design/simple-icons/playstationportable/) |
+| arcade.svg | arcade cabinet (for FBNeo; the FBNeo licence is non-commercial, so no FBNeo logo) | MIT, [Iconaut](https://iconaut.com/) | via [Iconify](https://icon-sets.iconify.design/iconaut/arcade-machine-solid/) |
+| mame.svg | MAME logo | public domain (PD-textlogo), trademark of the MAME team | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:MAMELogo.svg) |
 
 ## coi-serviceworker v0.1.7
 
