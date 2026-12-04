@@ -87,7 +87,9 @@ function buildDosboxConf(dosProgram, opts, ipx = false) {
   const [dir, name] = splitPath(dosProgram);
   const lines = [
     '[sdl]',
-    'autolock=true',
+    // A mouse is locked into the picture (games that turn with it need that). A finger cannot be locked:
+    // there js-dos would only show "Click to capture mouse" over the picture, so a tap goes where it lands.
+    `autolock=${matchMedia('(pointer: fine)').matches}`,
     '',
     '[cpu]',
     'core=auto',
