@@ -315,6 +315,37 @@
     "system": "snes"
   },
   {
+    "id": "rooftoprun",
+    "title": "Kit's Rooftop Run",
+    "platform": "Super Nintendo",
+    "emulator": "EmulatorJS (Snes9x)",
+    "description": "Platformer: Kit the fox runs over the night roofs of a city, collects data shards and jumps on robots, up to the radio beacon. The example game of the OpenSNES library.",
+    "author": "OpenSNES contributors",
+    "homepage": "https://github.com/k0b3n4irb/opensnes",
+    "license": "MIT (graphics and music CC0)",
+    "url": "https://github.com/k0b3n4irb/opensnes/releases/download/v0.56.0/opensnes-examples_v0.56.0.zip",
+    "sha256": "55e80f99564387312703bfa400311bcfcb46bf533a4f00e7aae54c16d2ded5b0",
+    "entry": "opensnes-examples_v0.56.0/examples/bin/rooftop_run.sfc",
+    "file": "snes/rooftop_run.sfc",
+    "start": "rooftop_run.sfc",
+    "system": "snes"
+  },
+  {
+    "id": "botmanager",
+    "title": "BOT MANAGER: A Developer's Life",
+    "platform": "Super Nintendo",
+    "emulator": "EmulatorJS (Snes9x)",
+    "description": "Eleven small games about a life as a developer: type code, hunt bugs, deploy at 3 am, and in the end manage AI bots that take every order very literally.",
+    "author": "waterys419",
+    "homepage": "https://github.com/waterys419/bot-manager",
+    "license": "MIT",
+    "url": "https://github.com/waterys419/bot-manager/releases/download/v1.1/bot-manager.sfc",
+    "sha256": "ccd2939364b9eb9c7498144b439e1ca7d08a5b904f614eeda5af76ae2c4dc637",
+    "file": "snes/bot-manager.sfc",
+    "start": "bot-manager.sfc",
+    "system": "snes"
+  },
+  {
     "id": "nova",
     "title": "Nova the Squirrel",
     "platform": "NES",

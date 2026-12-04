@@ -191,6 +191,21 @@ All DOS demos run (tested 25 Nov 2026, the multiplayer demos 28 Nov 2026).
 - Runs (tested 25 Nov 2026). Controls: D-pad and B, on the keyboard arrow keys and X.
 - **Has no sound**: the ROM never talks to the SNES sound chip (checked), so the title says "no sound".
 
+**Kit's Rooftop Run (OpenSNES 0.56.0)**: Super Nintendo, EmulatorJS with Snes9x
+- Authors: the OpenSNES contributors, https://github.com/k0b3n4irb/opensnes (the example game of the library)
+- Download: https://github.com/k0b3n4irb/opensnes/releases/download/v0.56.0/opensnes-examples_v0.56.0.zip
+- File: `demos/snes/rooftop_run.sfc` (262,144 bytes, `examples/bin/rooftop_run.sfc` from the ZIP)
+- Licence: code MIT (https://github.com/k0b3n4irb/opensnes/blob/main/LICENSE); pictures, music and the jump
+  sound CC0 (ATTRIBUTION.md in the repository; the pictures were made with PixelLab for OpenSNES)
+
+**BOT MANAGER: A Developer's Life 1.1**: Super Nintendo, EmulatorJS with Snes9x
+- Author: waterys419, https://github.com/waterys419/bot-manager
+- Download: https://github.com/waterys419/bot-manager/releases/download/v1.1/bot-manager.sfc
+- File: `demos/snes/bot-manager.sfc` (524,288 bytes, unchanged)
+- Licence: MIT for code, pictures and music, https://github.com/waterys419/bot-manager/blob/main/LICENSE
+- No SNES game for two players at the same time with a free licence and a fixed download was found (see
+  "Checked but not included": Unarmed would be one).
+
 **Nova the Squirrel 1.0.6a**: NES, EmulatorJS with FCEUmm
 - Author: NovaSquirrel, https://github.com/NovaSquirrel/NovaTheSquirrel
 - Download: https://github.com/NovaSquirrel/NovaTheSquirrel/releases/download/v1.0.6a/nova.nes

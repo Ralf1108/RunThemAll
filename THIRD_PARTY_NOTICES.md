@@ -101,6 +101,8 @@ versions, licence texts and the games that were checked but not included: [demos
 | PADD WS 4.7.1 | Schermobianco | GPL-3.0-or-later (source in the linked repository); fonts OFL and CC0 | github.com/Schermobianco/PaddWS |
 | Pink Wall 1.0.1 | Luciano C. Siqueira, BrunoRNS | GPL-3.0 (source in the linked repository) | github.com/LucianoCSiqueira/pinkwall |
 | Horizontal Shooter 1.1 | Marcus Rowe (undisbeliever) | MIT (code), CC0 (graphics) | github.com/undisbeliever/horizontal-shooter |
+| Kit's Rooftop Run (OpenSNES 0.56.0) | OpenSNES contributors | MIT (code), CC0 (pictures, music, sound) | github.com/k0b3n4irb/opensnes |
+| BOT MANAGER: A Developer's Life 1.1 | waterys419 | MIT | github.com/waterys419/bot-manager |
 | Nova the Squirrel 1.0.6a | NovaSquirrel | GPL-3.0 (source in the linked repository) | github.com/NovaSquirrel/NovaTheSquirrel |
 | µCity 1.3 | Antonio Niño Díaz | GPL-3.0 (source in the linked repository) | github.com/AntonioND/ucity |
 | Thwaite 0.04 | Damian Yerrick | GPL-3.0 (source in the linked repository) | github.com/pinobatch/thwaite-nes |

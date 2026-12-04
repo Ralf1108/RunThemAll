@@ -122,6 +122,8 @@ test prints where.
 | libbet | Enter × 2 (title, story) | Up: Libbet rolls |
 | geometrix | Enter, Z (Clear Screen) | Right moves the cursor (only the board is compared, the clock runs) |
 | big2small | Enter × 2, Z, Enter, Z: the first level | A: the next words of the talk |
+| rooftoprun | Enter (Start) | Right: Kit runs |
+| botmanager | Enter × 2: chapter 1 | Right: the next lane (only the bottom of the screen; letters fall above) |
 
 - The js-dos hint "Click to capture mouse" stays over the picture; it does not matter for the keys.
 - **Weak spot:** a picture that moves by itself (the stars of Horizontal Shooter, a game intro) changes

@@ -16,6 +16,7 @@ programs and operating systems, and the title screen when nothing else exists.
 |---|---|---|---|
 | big2small | title screen | recorded by scripts/demo-pictures.mjs | GPL-3.0, like the game |
 | boppin | Amiga box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Boppin%27_Amiga_Cover.jpg) | cover of the publisher (Apogee), fair use |
+| botmanager | title screen | recorded by scripts/demo-pictures.mjs | MIT, like the game |
 | cotw | cover of part 2, changed by us: no "II", subtitle "A Question of Vengeance" (font Metal Mania, OFL) | [Wikipedia](https://en.wikipedia.org/wiki/File:Castle_of_the_Winds_II_Cover.jpg) | cover of the publisher (Epic MegaGames), fair use |
 | cotw2 | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Castle_of_the_Winds_II_Cover.jpg) | cover of the publisher (Epic MegaGames), fair use |
 | dabg | title screen | recorded by scripts/demo-pictures.mjs | zlib, like the game |
@@ -36,6 +37,7 @@ programs and operating systems, and the title screen when nothing else exists.
 | pinkwall | title screen | recorded by scripts/demo-pictures.mjs | GPL-3.0, like the game |
 | reactos | ReactOS logo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:ReactOS_logo.svg) | GPL, ReactOS project |
 | rhde | title screen | recorded by scripts/demo-pictures.mjs | GNU All-Permissive, like the game |
+| rooftoprun | title screen | recorded by scripts/demo-pictures.mjs | CC0, like the pictures of the game |
 | skifree | program icon | [Wikipedia](https://en.wikipedia.org/wiki/File:SkiFree_icon.gif) | icon of the program (Chris Pirih), fair use |
 | thwaite | picture of the game from its manual | [repository](https://github.com/pinobatch/thwaite-nes/blob/master/docs/manual_ingame.png) | GPL-3.0, Damian Yerrick |
 | tinycore | Tiny Core Linux logo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tcl_logo.png) | CC BY-SA 3.0, Nickispeaki |
