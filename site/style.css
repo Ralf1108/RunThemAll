@@ -716,3 +716,12 @@ span.demo-picture { background: color-mix(in srgb, var(--tile) 18%, var(--bg)); 
   .report-field input, .report-field select, .report-field textarea { font-size: 16px; }
   .options summary, .mp-server summary { padding-block: .5rem; }
 }
+
+/* Christmas greeting: one big button in the middle of the page, between "Open a program" and the demos */
+.xmas { margin-top: 1rem; text-align: center; }
+.xmas-btn {
+  font-size: 1.6rem; font-weight: 700; padding: 1rem 2.5rem; border-radius: 999px;
+  background: #c62828; border-color: #c62828; color: #fff;
+}
+.xmas-btn:hover { background: #a61f1f; border-color: #a61f1f; }
+main:has(> #pick[hidden]) .xmas { display: none; } /* not while a program is chosen or runs */

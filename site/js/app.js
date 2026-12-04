@@ -1652,6 +1652,9 @@ takeRestart().then(async (plan) => {
 // ---------------------------------------------------------------------------
 // Footer
 
+// Christmas greeting
+$('btn-xmas').addEventListener('click', () => showDialog('Happy Xmas!', 'Merry Christmas and a lot of fun with the old games.'));
+
 $('btn-clear').addEventListener('click', async () => {
   if (emulator?.running) {
     showDialog('Program still running', 'Please quit the running program first.');
