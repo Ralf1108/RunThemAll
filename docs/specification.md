@@ -250,7 +250,7 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
   so it matches what the detection supports. Systems that need an original BIOS are marked "BIOS".
 - Hovering a platform shows a tooltip with its emulator (e.g. "Runs with EmulatorJS (core snes9x)") and
   highlights that emulator in the sidebar next to it.
-- The sidebar on the far right (*Powered by*) lists the emulators (Boxedwine, js-dos, EmulatorJS, v86) with version (from the
+- The sidebar on the far right (*Powered by*) lists the emulators (v86, Boxedwine, js-dos, EmulatorJS) with version (from the
   `version.json` files), what they run, licence and link.
 - Below 960 px both sidebars move side by side below the demos; below 600 px they stack. While a program runs both are hidden.
 
