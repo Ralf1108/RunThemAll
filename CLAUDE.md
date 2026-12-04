@@ -35,6 +35,19 @@ site in `site/`, published by GitHub Pages.
   - Afterwards run `node tests/browser/boxedwine.test.mjs`.
   - The emulator of the Boxedwine release (used when the own build is missing) has no pause and no clock patch.
 - The owner creates pull requests and issues upstream (other projects) himself.
+- **Long test runs only when the owner asks:** `npm run test:e2e` (about 15 minutes), `--all`,
+  `npm run test:browser` and any batch of several E2E tests. When working on one game, running the
+  test of that game is fine (`node tests/browser/e2e/<id>.test.mjs`).
+- **Pictures of demos:** a cover for old commercial games, the logo or program icon for programs and
+  operating systems, a recorded title screen only when nothing else exists (demos/pictures/README.md).
+
+## Adding a demo
+
+- An entry in `demos/demos.json` (free licence, `sha256` of the download, `multiplayer: true` only when
+  playing together over the relay was tested).
+- A picture `demos/pictures/<id>.webp`, with source and licence in demos/pictures/README.md.
+- An end-to-end test `tests/browser/e2e/<id>.test.mjs` (helpers in `game.mjs`, notes in its README).
+- A line in THIRD_PARTY_NOTICES.md and in demos/README.md (also for games that were tried and rejected).
 
 ## Commands
 
@@ -45,6 +58,7 @@ npm run test:netplay     # multiplayer encryption tests; needs a relay on ws://l
                          #   cd ../Blindswitch && go run ./cmd/blindswitch -config config.dev.json
 npm run test:browser     # the site in a headless browser, about 20 minutes; needs the same relay
 npm run test:e2e         # end to end, one game per platform (--all: every demo), at most 5 players at once; same relay
+npm run update           # shows new versions of Boxedwine, js-dos and v86 (update:apply writes them)
 ```
 
 Go is not necessarily installed globally; earlier sessions used a Go toolchain in the session
