@@ -518,6 +518,7 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
 | Two tabs of one browser window, host or guest starts Doom, the other one presses *Join* (local relay) | both play deathmatch; the host joining a guest starts a round |
 | Join question: own file, demo for one player (Nova), *Not now* and *Join* in the list (Doom), other program running, invitation link | name only; nothing offered; plays with the other one; a line instead of a dialog; no question |
 | End-to-end tests (`npm run test:e2e`, headless Edge, local relay): Doom, Heretic, Duke Nukem 3D, Nova, OpenTTD | both connect over the relay, each player fires once (ammo display changes), NES pictures the same on both, OpenTTD client joins |
+| End-to-end tests of the other 15 demos (one tab each, at most 10 players at a time) | each gets into the game or to the desktop and answers an input (its picture changes) |
 | OpenTTD (Wine 6, multithreaded), two tabs in a room (local relay, Boxedwine build 3) | *Start server* in one, *Search LAN* in the other finds it; the client loads the map (256 x 256) and stays in the game (45 s seen) |
 | Duke Nukem 3D (shareware), two browsers | COMMIT connects; the "master" picks *New Game*, both in E1L1 |
 | Tiny Core in two browsers, encrypted room | DHCP 192.168.77.10 / .11, ping ~1.9 ms |

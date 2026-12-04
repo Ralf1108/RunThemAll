@@ -44,7 +44,7 @@ npm run serve            # http://localhost:8080 with the headers the emulators 
 npm run test:netplay     # multiplayer encryption tests; needs a relay on ws://localhost:8090:
                          #   cd ../Blindswitch && go run ./cmd/blindswitch -config config.dev.json
 npm run test:browser     # the site in a headless browser, about 20 minutes; needs the same relay
-npm run test:e2e         # multiplayer games end to end (tests/browser/e2e), all at once, about 3 minutes; same relay
+npm run test:e2e         # every demo end to end (tests/browser/e2e), at most 10 players at once, about 6 minutes; same relay
 ```
 
 Go is not necessarily installed globally; earlier sessions used a Go toolchain in the session

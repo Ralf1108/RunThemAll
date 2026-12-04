@@ -1,18 +1,28 @@
-# End-to-end tests: multiplayer games over the relay
+# End-to-end tests: every demo, multiplayer games over the relay
 
-Each test opens two tabs (Anna and Ben) in a headless Edge or Chrome, puts both into one room on the
-relay, starts a game for both and plays a few seconds: each player fires once, then the tabs are
-closed. They check quickly that multiplayer still works after a change.
+One test per demo (`<id>.test.mjs`).
+
+- **Multiplayer games** (Doom, Heretic, Duke Nukem 3D, Nova, OpenTTD): two tabs (Anna and Ben) in a
+  headless Edge or Chrome go into one room on the relay, start the game and play a few seconds: each
+  player fires once, then the tabs are closed.
+- **The other demos:** one tab starts the demo alone (`solo()` in `game.mjs`), goes into the game
+  (or to the desktop) with the keys a player would press, and checks that the program answers an
+  input: its picture changes (`reacts()`).
+
+They check quickly that the demos still work after a change.
 
 ```sh
-npm run test:e2e                         # all games at the same time, about 3 minutes
-node tests/browser/e2e/all.mjs --serial  # one after the other, about 8 minutes
-node tests/browser/e2e/doom.test.mjs     # one game
+npm run test:e2e                         # all demos, at most 10 players at a time, about 6 minutes
+node tests/browser/e2e/all.mjs doom nova # only these
+node tests/browser/e2e/all.mjs --serial  # one after the other
+node tests/browser/e2e/doom.test.mjs     # one demo
 ```
 
-`all.mjs` runs every `*.test.mjs` of this folder in its own browser at the same time (each line of
-output starts with the name of the game) and starts the web server once for all of them. On a slow
-computer the games may run too slowly for the waiting times of the tests; then use `--serial`.
+`all.mjs` runs the `*.test.mjs` of this folder, each in its own browser (each line of output starts
+with the name of the demo), and starts the web server once for all of them. At most 10 players run at
+the same time (a browser with a demo needs about 200–300 MB, so about 3 GB in all); a multiplayer test
+counts as two. On a slow computer the games may run too slowly for the waiting times of the tests;
+then use `--serial`.
 
 They need the relay (`cd ../Blindswitch && go run ./cmd/blindswitch -config config.dev.json`) and
 `npm run fetch`; the web server on port 8080 starts by itself. Screenshots of the end are saved; the
@@ -89,3 +99,27 @@ test prints where.
 - The positions (`AT` in the test) come from screenshots of OpenTTD 15.3. With another version or
   window size they have to be measured again.
 - There is no shot: proof is that the server sends its game steps and the client answers.
+
+## The demos for one player
+
+| Test | Way into the program | The answer that is checked |
+|---|---|---|
+| dosbox | the DOS prompt | `VER` + Enter prints the version |
+| tinycore | boots (90 s) | a click on the dock |
+| kolibrios | boots (40 s) | a right click opens the desktop menu |
+| reactos | boots (150 s); the first Enter only brings the dialog to the front | Enter: the desktop (25 s) |
+| skifree | starts | Down: the skier skis |
+| cotw, cotw2 | the title; the first Enter only brings the window to the front | Enter: character creation |
+| keendreams | 5 (play) in the start menu, Space × 3, Enter × 2 | Right: Keen walks on the map |
+| darkforces | Space × 2, Enter × 3 past the intro | Up: the player walks |
+| fateofatlantis | Space × 2, Enter, Escape × 2 (intro skipped) | a click in the scene |
+| boppin | Space × 2, Enter × 3 past the logos | Enter in the main menu |
+| trex64 | loads (35 s) | Space starts the game |
+| pinkwall | the title | Enter (Start) begins the game |
+| horizontalshooter | the first game ends by itself, Enter × 2 starts a new one | Up: the ship moves |
+| ucity | Enter, Down (Random Map), Z | Z types a letter of the city name |
+
+- The js-dos hint "Click to capture mouse" stays over the picture; it does not matter for the keys.
+- **Weak spot:** a picture that moves by itself (the stars of Horizontal Shooter, a game intro) changes
+  without any input too. The final screenshots show whether the test really got into the game; the
+  ship of Horizontal Shooter is often already gone again there (nobody dodges).

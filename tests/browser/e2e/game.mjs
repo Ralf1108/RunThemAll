@@ -24,10 +24,13 @@ export async function keys(t, names, hold = 150) {
   }
 }
 
-/** Where the picture of the program is on the page: the largest visible canvas, without black borders. */
+/**
+ * Where the picture of the program is on the page: the largest visible canvas (or v86's text screen
+ * while a PC is in text mode), without black borders.
+ */
 async function frame(t, width, height) {
   const r = await t.ev(`(() => {
-    const all = [...document.querySelectorAll('#run canvas')].filter((c) => c.offsetParent).map((c) => c.getBoundingClientRect());
+    const all = [...document.querySelectorAll('#run canvas, #run .v86-text')].filter((c) => c.offsetParent).map((c) => c.getBoundingClientRect());
     const r = all.sort((a, b) => b.width * b.height - a.width * a.height)[0];
     return { x: r.x, y: r.y, w: r.width, h: r.height, sx: scrollX, sy: scrollY };
   })()`);
@@ -35,12 +38,12 @@ async function frame(t, width, height) {
   return { x: r.x + (r.w - width * scale) / 2, y: r.y + (r.h - height * scale) / 2, scale, sx: r.sx, sy: r.sy };
 }
 
-/** Clicks at a position in the program's own pixels (its screen is width x height). */
-export async function click(t, x, y, { width = 800, height = 600 } = {}) {
+/** Clicks at a position in the program's own pixels (its screen is width x height); button 'right' too. */
+export async function click(t, x, y, { width = 800, height = 600, button = 'left' } = {}) {
   await t.show();
   const f = await frame(t, width, height);
   for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
-    await t.cmd('Input.dispatchMouseEvent', { type, x: f.x + x * f.scale, y: f.y + y * f.scale, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 });
+    await t.cmd('Input.dispatchMouseEvent', { type, x: f.x + x * f.scale, y: f.y + y * f.scale, button: type === 'mouseMoved' ? 'none' : button, clickCount: 1 });
     await sleep(200);
   }
   await sleep(1200);
@@ -143,6 +146,32 @@ export async function players(demo) {
     }
   }
   return [a, b];
+}
+
+/** One player starts a demo alone (no room): for the games for one player. */
+export async function solo(demo) {
+  const t = await tab();
+  await t.show();
+  await startDemo(t, demo);
+  await t.until(RUNNING, 180000);
+  await t.ev(`document.querySelector('#run canvas:not([hidden]), #run .ejs_canvas')?.scrollIntoView({ block: 'center' })`);
+  return t;
+}
+
+/** The whole picture of the program once it stands still (see still). */
+export const screen = (t, ms) => still(t, [0, 0, 320, 240], undefined, ms);
+
+/**
+ * Does something and checks that the program's picture changes: the program reacts to the input.
+ * Compares still pictures where the program stands still, else two plain pictures. wait: time the
+ * program needs for its answer (e.g. a new window).
+ */
+export async function reacts(t, action, what, wait = 1500) {
+  const now = async () => (await screen(t, 6000)) ?? picture(t, [0, 0, 320, 240]);
+  const before = await now();
+  await action();
+  await sleep(wait);
+  check(before !== await now(), what);
 }
 
 /** Both tabs get packets from the other one. */
