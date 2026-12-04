@@ -7,6 +7,9 @@ import { Runner, loadScript, prefetch, splitPath } from './runner.js';
 import { SYSTEM_BY_ID, extOf } from './systems.js';
 import { createZip } from './zip.js';
 
+/** Systems that load a program after the start (autostart of a disk or tape). */
+const HOME_COMPUTERS = new Set(['c64', 'c128', 'vic20', 'plus4', 'pet', 'amiga', 'zxspectrum', 'zx81', 'cpc']);
+
 /**
  * @typedef {object} EjsOptions
  * @property {string} system   system id from systems.js
@@ -129,7 +132,9 @@ export class EmulatorJsRunner extends Runner {
 
     log(`EmulatorJS: ${system.label}, core ${system.core}, game ${game.name}`, false);
     // Netplay: inputs in lockstep; save states, cheats and restart would make the games differ.
-    const lockstep = this.netplay ? new ConsoleNetplay(this.netplay.client, { name, size: entry.size }) : null;
+    // Home computers load their program for a while after the start: the lockstep starts after it.
+    const settle = HOME_COMPUTERS.has(system.id) ? 30000 : 0; // ms after the start
+    const lockstep = this.netplay ? new ConsoleNetplay(this.netplay.client, { name, size: entry.size, settle }) : null;
     lockstep?.addEventListener('status', (e) => {
       if (e.detail) log(e.detail, false);
       this.ui.hint?.(e.detail);

@@ -70,12 +70,14 @@ async function gzip(bytes, direction = 'compress') {
 export class ConsoleNetplay extends EventTarget {
   /**
    * @param {import('./netplay.js').NetplayClient} client
-   * @param {{name:string, size:number}} game to check that everybody runs the same game
+   * @param {{name:string, size:number, settle?:number}} game to check that everybody runs the same
+   *   game; settle: milliseconds after the start before the host takes its first state (see sync)
    */
   constructor(client, game) {
     super();
     this.client = client;
     this.game = game;
+    this.created = performance.now();
     this.ejs = null;
     this.gm = null;
     this.epoch = 0;
@@ -250,6 +252,14 @@ export class ConsoleNetplay extends EventTarget {
     }
     this.syncing = true;
     try {
+      // Home computers load the program after the start (e.g. the C64 types LOAD and RUN itself, in
+      // warp speed). A state taken while it loads stops the loading: wait until the program runs.
+      // In real time, not in frames: warp makes many frames in a short time.
+      const left = () => this.created + (this.game.settle ?? 0) - performance.now();
+      if (left() > 0) {
+        this.status('Netplay: waiting until the program has loaded …');
+        while (left() > 0) await new Promise((r) => setTimeout(r, 500));
+      }
       do {
         this.syncAgain = false;
         const members = new Set(this.client.members.map((m) => m.peer));
