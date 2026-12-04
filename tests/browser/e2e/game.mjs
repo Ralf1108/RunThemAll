@@ -10,12 +10,27 @@ const KEYS = {
   Up: ['ArrowUp', 38, 'ArrowUp'], Down: ['ArrowDown', 40, 'ArrowDown'], Left: ['ArrowLeft', 37, 'ArrowLeft'], Right: ['ArrowRight', 39, 'ArrowRight'],
 };
 
+/** The key event of a name from KEYS, or of a single letter or digit. */
+function keyEvent(name) {
+  const [code, number, key = name] = KEYS[name] ?? [/\d/.test(name) ? `Digit${name}` : `Key${name.toUpperCase()}`, name.toUpperCase().charCodeAt(0)];
+  return { key, code, windowsVirtualKeyCode: number };
+}
+
+/** Holds several keys down at the same time (e.g. A+B on a game pad), then lets them go. */
+export async function chord(t, names, hold = 300) {
+  await t.show();
+  for (const name of names) await t.cmd('Input.dispatchKeyEvent', { type: 'keyDown', ...keyEvent(name) });
+  await sleep(hold);
+  for (const name of names) await t.cmd('Input.dispatchKeyEvent', { type: 'keyUp', ...keyEvent(name) });
+  await sleep(150);
+}
+
 /** Presses keys one after the other: names from KEYS, or single letters and digits. */
 export async function keys(t, names, hold = 150) {
   await t.show();
   for (const name of names) {
-    const [code, number, key = name] = KEYS[name] ?? [/\d/.test(name) ? `Digit${name}` : `Key${name.toUpperCase()}`, name.toUpperCase().charCodeAt(0)];
-    const event = { key, code, windowsVirtualKeyCode: number };
+    const event = keyEvent(name);
+    const { key } = event;
     const text = key.length === 1 ? { text: key } : {};
     await t.cmd('Input.dispatchKeyEvent', { type: 'keyDown', ...event, ...text });
     await sleep(hold);
@@ -164,14 +179,39 @@ export const screen = (t, ms) => still(t, [0, 0, 320, 240], undefined, ms);
 /**
  * Does something and checks that the program's picture changes: the program reacts to the input.
  * Compares still pictures where the program stands still, else two plain pictures. wait: time the
- * program needs for its answer (e.g. a new window).
+ * program needs for its answer (e.g. a new window). area and opts: only a part of the screen, as in
+ * picture() (e.g. without a clock that runs by itself).
  */
-export async function reacts(t, action, what, wait = 1500) {
-  const now = async () => (await screen(t, 6000)) ?? picture(t, [0, 0, 320, 240]);
+export async function reacts(t, action, what, wait = 1500, area = [0, 0, 320, 240], opts = undefined) {
+  const now = async () => (await still(t, area, opts, 6000)) ?? picture(t, area, opts);
   const before = await now();
   await action();
   await sleep(wait);
   check(before !== await now(), what);
+}
+
+/**
+ * Where a colour is in an area of the program's screen (e.g. the crosshair of player 2): the middle
+ * of all pixels of that colour (rgb, each part +-12) in the area's own pixels, or null if there is none.
+ */
+export async function spot(t, area, opts, rgb) {
+  const png = await picture(t, area, opts);
+  const [w, h] = [area[2], area[3]];
+  return t.ev(`(async () => {
+    const img = new Image();
+    img.src = 'data:image/png;base64,${png}';
+    await img.decode();
+    const c = new OffscreenCanvas(img.width, img.height), g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, img.width, img.height).data, rgb = ${JSON.stringify(rgb)};
+    let n = 0, sx = 0, sy = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (Math.abs(d[i] - rgb[0]) > 12 || Math.abs(d[i + 1] - rgb[1]) > 12 || Math.abs(d[i + 2] - rgb[2]) > 12) continue;
+      const p = i / 4;
+      n++; sx += p % img.width; sy += Math.floor(p / img.width);
+    }
+    return n ? { n, x: sx / n * ${w} / img.width, y: sy / n * ${h} / img.height } : null;
+  })()`);
 }
 
 /** Both tabs get packets from the other one. */
