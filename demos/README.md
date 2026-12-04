@@ -222,7 +222,8 @@ Open questions:
 | Field | Meaning |
 |---|---|
 | `id` | unique name |
-| `title`, `platform`, `emulator`, `description` | shown on the start page (one tile per `platform`, in file order) |
+| `title`, `platform`, `emulator`, `description` | shown on the start page (one tile per `platform`, in file order; the demos of a tile by `title`) |
+| `multiplayer` | optional: `true` for a game several players can play together in a room: badge *Multiplayer*, the others in the room are asked to join |
 | `author`, `homepage`, `license` | credits shown in the demo info |
 | `url` | download from the original release |
 | `sha256` | SHA-256 of the file at `url` (also in each `add` entry); the fetch script stops if it differs |

@@ -15,9 +15,15 @@ async function pair(proxyA, proxyB, demo) {
   if (demo) {
     await a.show();
     await startDemo(a, demo);
-    await b.until(DIALOG);
     await b.show();
-    await b.ev(pressDialog('Join'));
+    if (demo === 'nova') {
+      // A game for one player: nobody is asked to join (demos.json: multiplayer), Ben starts it himself.
+      await a.until(RUNNING);
+      await startDemo(b, demo);
+    } else {
+      await b.until(DIALOG);
+      await b.ev(pressDialog('Join'));
+    }
     await b.until(RUNNING);
     await a.until(RUNNING);
   }

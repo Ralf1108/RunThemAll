@@ -67,6 +67,8 @@ test prints where.
 - Nova is a game for **one player**: only player 1 (Anna) moves Nova; Ben's keys go through the
   lockstep but do nothing in the game. Proof of the lockstep: after Anna acted both screens show the
   same picture.
+- As a game for one player Nova has no `multiplayer` in demos.json: nobody is asked to join, Ben
+  starts it himself after Anna (`players` in game.mjs).
 - Keys of EmulatorJS: Enter = Start, Z = A, X = B, arrows. Way into the game: Enter (title), Enter
   ("Start the game!"), Z (level 1 in the level select), Down + Z ("Start!" in the level menu). X in
   that menu would go back to the level select.

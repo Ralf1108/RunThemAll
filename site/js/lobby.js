@@ -78,15 +78,15 @@ let ownDemo = '';
 let hooks = { startDemo: () => {}, restartDemo: () => {}, memberStarted: () => {}, joinDemo: () => {} };
 
 /**
- * The invitation link: room and relay as parameters, the running demo too; the password after
- * the # (browsers never send that part to a server). Opening it enters the room by itself and
- * starts the same demo.
+ * The invitation link: room and relay as parameters, the running demo too when it is a game for
+ * several players; the password after the # (browsers never send that part to a server). Opening it
+ * enters the room by itself and starts the same demo.
  */
 export function inviteLink() {
   const url = new URL(location.pathname, location.origin);
   url.searchParams.set('room', client.room);
   url.searchParams.set('relay', client.relay);
-  if (ownDemo) url.searchParams.set('demo', ownDemo);
+  if (ownDemo && ownActivity?.multiplayer) url.searchParams.set('demo', ownDemo);
   if (roomPassword) url.hash = new URLSearchParams({ pw: roomPassword }).toString();
   return url.href;
 }
@@ -111,7 +111,7 @@ export function parseInvite(text) {
 /** Shares the invitation link (share sheet on phones) or copies it; shows "Link copied" on the button. */
 export async function shareInvite(button) {
   const href = inviteLink();
-  const text = ownDemo ? `Play ${ownActivity?.title ?? 'a game'} with me on RunThemAll (room ${client.room})` : `Join my room ${client.room} on RunThemAll`;
+  const text = ownDemo && ownActivity?.multiplayer ? `Play ${ownActivity?.title ?? 'a game'} with me on RunThemAll (room ${client.room})` : `Join my room ${client.room} on RunThemAll`;
   try {
     if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'RunThemAll', text, url: href });
     else {
@@ -192,11 +192,12 @@ export function netplayStatus() {
 
 /**
  * Tells the room what this page runs now (null: nothing).
- * @param {{title:string, system:string, kind:'dos'|'pc'|'windows'|'console', demo?:string, round?:string}|null} what
+ * @param {{title:string, system:string, kind:'dos'|'pc'|'windows'|'console', demo?:string, multiplayer?:boolean,
+ *   round?:string}|null} what  multiplayer: a demo for several players, the others are offered to join
  */
 export function setActivity(what) {
   ownActivity = what && { title: what.title, system: what.system, net: networkText(what.kind), round: what.round ?? '',
-    demo: what.demo ?? '', start: Math.random().toString(36).slice(2, 10), running: false };
+    demo: what.demo ?? '', multiplayer: Boolean(what.multiplayer), start: Math.random().toString(36).slice(2, 10), running: false };
   ownDemo = what?.demo ?? '';
   sendActivity(0);
   render();
@@ -391,6 +392,7 @@ export function initLobby($, appHooks) {
         net: String(data.activity.net ?? '').slice(0, 40),
         round: String(data.activity.round ?? '').slice(0, 16),
         demo: String(data.activity.demo ?? '').slice(0, 80),
+        multiplayer: data.activity.multiplayer === true,
         start: String(data.activity.start ?? '').slice(0, 16),
         running: data.activity.running === true,
       });
@@ -608,7 +610,8 @@ function memberItem(m, activity) {
   } else state.textContent = 'in the room, no game started';
   text.append(line, state);
   li.append(avatar, text);
-  if (activity?.demo && activity.running && m.peer !== client.peer && activity.demo !== ownDemo) {
+  // Join only for games for several players (demos.json: multiplayer).
+  if (activity?.demo && activity.multiplayer && activity.running && m.peer !== client.peer && activity.demo !== ownDemo) {
     const join = Object.assign(document.createElement('button'), { type: 'button', className: 'wx-btn wx-small', textContent: 'Join' });
     join.title = `Start ${activity.title} as well`;
     join.addEventListener('click', () => hooks.joinDemo(activity.demo));

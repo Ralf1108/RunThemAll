@@ -471,7 +471,8 @@ async function start(overrides = {}) {
   if (emulator.netplay) {
     log(`Netplay: ${netplayStatus()}`, false);
     const kind = emulator instanceof DosRunner ? 'dos' : emulator instanceof V86Runner ? 'pc' : emulator instanceof WindowsRunner ? 'windows' : 'console';
-    setActivity({ title: currentDemo?.title ?? program.path.split('/').pop(), system: what, kind, demo: currentDemo?.id, round: currentRound });
+    setActivity({ title: currentDemo?.title ?? program.path.split('/').pop(), system: what, kind, demo: currentDemo?.id,
+      multiplayer: Boolean(currentDemo?.multiplayer), round: currentRound });
   }
   // Touch gamepad: DOS games for now; shown at once on touch screens.
   const padFits = runningKind(program, opts) === 'dos';
@@ -1161,6 +1162,14 @@ function demoOptionsForm(demo) {
     el('p', { className: 'hint' }, 'Only for this demo, remembered in your browser. ', reset));
 }
 
+/** The "Multiplayer" badge of a demo that can be played together in a room (demos.json: multiplayer). */
+function multiplayerBadge() {
+  const badge = el('span', { className: 'mp-badge', title: 'Can be played together: open Multiplayer, enter a room, then start it' });
+  badge.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.2 14.6c2.6.1 4.3 1.7 4.8 4.4"/></svg>';
+  badge.append('Multiplayer');
+  return badge;
+}
+
 /** Shows description, credits and the start button of a demo below the carousel. */
 function showDemoDetail(demo, anchor, optionsOpen = false) {
   const start = el('button', { type: 'button', className: 'wx-btn wx-go wx-small', textContent: 'Start' });
@@ -1183,7 +1192,7 @@ function showDemoDetail(demo, anchor, optionsOpen = false) {
     close,
     el('div', { className: 'demo-info' },
       el('h3', { textContent: demo.title }),
-      el('p', { className: 'demo-meta', textContent: `${demo.platform} · ${demo.emulator} · ${demo.start}` }),
+      el('p', { className: 'demo-meta' }, `${demo.platform} · ${demo.emulator} · ${demo.start}`, ...(demo.multiplayer ? [' ', multiplayerBadge()] : [])),
       el('p', { textContent: demo.description }),
       el('p', { className: 'demo-meta' }, 'by ', link, ` · ${demo.license}`)),
     el('div', { className: 'demo-actions' }, start, optionsButton),
@@ -1366,7 +1375,7 @@ function openCategory(tile, platform, demos) {
       picture,
       el('span', { className: 'demo-text' },
         el('span', { className: 'demo-name', textContent: demo.title }),
-        el('span', { className: 'demo-file', textContent: demo.start })));
+        el('span', { className: 'demo-file' }, demo.start, ...(demo.multiplayer ? [multiplayerBadge()] : []))));
     button.addEventListener('click', () => {
       if (demoAnchor === button) hideDemoDetail();
       else {
@@ -1394,6 +1403,8 @@ function renderDemoTree(list) {
     if (!groups.has(demo.platform)) groups.set(demo.platform, []);
     groups.get(demo.platform).push(demo);
   }
+  // The platforms in the order of demos.json, the demos of each platform by name.
+  for (const demos of groups.values()) demos.sort((x, y) => x.title.localeCompare(y.title, 'en'));
   $('demo-list').hidden = true;
   hideDemoDetail();
   carousel.replaceChildren(...[...groups].map(([platform, demos]) => {
@@ -1510,6 +1521,8 @@ function confirmSwitch(demo, makeRound) {
  */
 async function memberStarted(peer, activity) {
   const demo = (await demoList).find((d) => d.id === activity.demo);
+  // Only games for several players are offered; a demo for one player is nothing to join.
+  if (demo && !demo.multiplayer) return;
   await lobbyReady;
   // An invitation or a restart may be about to start something on this page.
   await new Promise((t) => setTimeout(t, 800));

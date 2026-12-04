@@ -154,8 +154,10 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      (e.g. "SkiFree · IP 192.168.78.2"). The button turns green and shows room and number of members.
      **Join question**: once the program of a member runs (`running`, sent when the emulator is loaded, so that
      the others do not start before it), everybody else is told once per start (`start`, a random ID,
-     remembered in sessionStorage). For a demo the page asks *Join …?* and starts the same demo; for own
-     files it only tells the file name. A page that runs another program gets a line below the picture
+     remembered in sessionStorage). For a demo for several players (`multiplayer` in demos.json: Doom,
+     Heretic, Duke Nukem 3D, OpenTTD; marked *Multiplayer* in the demo list) the page asks *Join …?* and
+     starts the same demo; a demo for one player is not offered (no question, no *Join*, the invitation
+     link has no demo); for own files it only tells the file name. A page that runs another program gets a line below the picture
      instead of a dialog. *Join* next to a member in the list does the same later. The network game of
      demos with `netplay` needs the host of the room to start first: when the host joins a guest, the demo
      starts again for the whole room (a round as with *Restart for N players*, below; it also starts
@@ -172,7 +174,7 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      A new tab or a later visit shows name and password of the last room in the form, ready to
      enter (localStorage of this browser).
      **Invitation link** (*Share link* in the room; Web Share API on touch devices, else clipboard): `?room=NAME&relay=URL[&demo=ID]#pw=PASSWORD`
-     (`js/lobby.js` `inviteLink`). The demo is the one running; the password sits in the fragment,
+     (`js/lobby.js` `inviteLink`). The demo is the one running, if it is a demo for several players; the password sits in the fragment,
      which browsers never send to a server. Opening the link is the click that enters the room: the
      page removes the parameters from the address bar (no repeat after a reload), enters the room
      with the stored name and starts the demo. **Restart for N players**: multiplayer demos count the
@@ -231,7 +233,7 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
   Clicking a tile opens the list of its demos below the carousel; clicking it again (or `Esc`) closes it.
   It scrolls with the arrow buttons, an always visible scroll bar, by dragging with the mouse,
   or natively with touch and trackpad; it snaps to whole tiles.
-  Each demo in the list has a small picture on the left: the box cover of an old commercial game, the
+  The demos of a platform are listed by name. Each demo in the list has a small picture on the left: the box cover of an old commercial game, the
   logo or icon of a program or system, or the title screen (`demos/pictures/`, sources and licences in
   [demos/pictures/README.md](../demos/pictures/README.md)). The pictures are local files, because the
   site is cross-origin isolated and cannot show pictures from other servers.
@@ -514,7 +516,7 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
 | Boxedwine with sound (a tiny EXE that loops a tone, Wine 6, both builds) | sound without a click into the picture; silent while paused or hidden, comes back, also after 15 quick pauses |
 | Boxedwine's clock (a tiny EXE that writes `GetTickCount` and the system time, both builds) | alone: a pause or hidden tab does not count; in a room the time goes on; the date and time stay right |
 | Two tabs of one browser window, host or guest starts Doom, the other one presses *Join* (local relay) | both play deathmatch; the host joining a guest starts a round |
-| Join question: own file, *Not now* and *Join* in the list (NES), other program running, invitation link | name only; lockstep runs with a hidden tab; a line instead of a dialog; no question |
+| Join question: own file, demo for one player (Nova), *Not now* and *Join* in the list (Doom), other program running, invitation link | name only; nothing offered; plays with the other one; a line instead of a dialog; no question |
 | End-to-end tests (`npm run test:e2e`, headless Edge, local relay): Doom, Heretic, Duke Nukem 3D, Nova, OpenTTD | both connect over the relay, each player fires once (ammo display changes), NES pictures the same on both, OpenTTD client joins |
 | OpenTTD (Wine 6, multithreaded), two tabs in a room (local relay, Boxedwine build 3) | *Start server* in one, *Search LAN* in the other finds it; the client loads the map (256 x 256) and stays in the game (45 s seen) |
 | Duke Nukem 3D (shareware), two browsers | COMMIT connects; the "master" picks *New Game*, both in E1L1 |

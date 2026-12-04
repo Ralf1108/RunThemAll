@@ -1,4 +1,5 @@
-// A member of the room starts a program: the others are asked whether they join. Needs a relay (see README).
+// A member of the room starts a program: the others are asked whether they join, but only for games
+// for several players (demos.json: multiplayer). Needs a relay (see README).
 import { DIALOG, RELAY, RUNNING, SITE, check, enterRoom, pressDialog, randomRoom, run, sleep, startDemo, tab } from './lib.mjs';
 
 const pair = async () => {
@@ -52,9 +53,22 @@ await run({
     check((await b.ev(`document.querySelectorAll('#msg-actions button').length`)) === 1, 'no Join button');
     await finish(a, b);
   },
+  async 'a demo for one player: no question, no Join, no demo in the invitation'() {
+    const [a, b] = await pair();
+    await a.show();
+    await startDemo(a, 'nova');
+    await a.until(RUNNING);
+    await sleep(4000);
+    check(await b.ev(DIALOG) === '', 'not asked');
+    check(!(await b.ev(`[...document.querySelectorAll('#np-members button')].some((x) => x.textContent === 'Join')`)), 'no Join in the list');
+    check(await b.ev(`document.getElementById('run-message').textContent`) === '', 'no line either');
+    const link = await a.ev(`import('./js/lobby.js').then((m) => m.inviteLink())`);
+    check(!new URL(link).searchParams.has('demo'), 'the invitation has no demo', link);
+    await finish(a, b);
+  },
   async 'Not now, no second question after a reload, Join in the list'() {
     const [a, b] = await pair();
-    await startDemo(a, 'nova');
+    await startDemo(a, 'doom');
     await b.until(DIALOG);
     await b.ev(pressDialog('Not now'));
     await b.cmd('Page.reload');
@@ -65,13 +79,12 @@ await run({
     await b.show();
     await b.ev(joinInList);
     await b.until(RUNNING);
-    await b.until(`document.getElementById('run-message').textContent.includes('2 players')`);
-    check(true, 'plays with the other one');
+    check((await title(b)) === (await title(a)), 'plays with the other one', await title(b));
     await finish(a, b);
   },
   async 'another program runs: a line, no dialog'() {
     const [a, b] = await pair();
-    await startDemo(b, 'nova');
+    await startDemo(b, 'heretic');
     await a.until(DIALOG);
     await a.ev(pressDialog('Not now'));
     await startDemo(a, 'doom');

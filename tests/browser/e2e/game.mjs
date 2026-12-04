@@ -110,7 +110,10 @@ export async function shot(t, name) {
   writeFileSync(join(tmp, `${name}.png`), Buffer.from((await t.cmd('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 }
 
-/** Two players enter a room; with a demo the first one starts it and the second one presses "Join". */
+/**
+ * Two players enter a room; with a demo the first one starts it and the second one presses "Join".
+ * A game for one player (no `multiplayer` in demos.json) is not offered: the second one starts it himself.
+ */
 export async function players(demo) {
   const room = randomRoom(), a = await tab(), b = await tab();
   await enterRoom(a, 'Anna', room);
@@ -123,9 +126,15 @@ export async function players(demo) {
   if (demo) {
     await a.show();
     await startDemo(a, demo);
-    await b.until(DIALOG);
     await b.show();
-    await b.ev(pressDialog('Join'));
+    const multiplayer = await b.ev(`fetch('demos/demos.json').then((r) => r.json()).then((l) => Boolean(l.find((d) => d.id === ${JSON.stringify(demo)})?.multiplayer))`);
+    if (multiplayer) {
+      await b.until(DIALOG);
+      await b.ev(pressDialog('Join'));
+    } else {
+      await a.until(RUNNING, 120000);
+      await startDemo(b, demo);
+    }
     await b.until(RUNNING, 120000);
     await a.until(RUNNING, 120000);
     for (const t of [a, b]) {
