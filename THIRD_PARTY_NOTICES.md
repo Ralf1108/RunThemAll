@@ -18,7 +18,7 @@ by `scripts/fetch-runtimes.mjs` and published together with the website.
   `scripts/build-boxedwine.mjs`, also in `boxedwine/source/RunThemAll-changes.txt`). `boxedwine.js` is changed
   in a few places (screen size, pause of the threads, clock, see `boxedwine/README-boxedwine.txt`).
 - Used unchanged: the file system with Wine 6.0 from the official release `Boxedwine26R1Web.zip`,
-  and the web file system with Wine 11.0 (version 48) from https://boxedwine.org/v2/48/TinyCore15Wine11.0-web.zip
+  and the web file system with Wine 11.0 (version 50) from https://boxedwine.org/v2/50/TinyCore15Wine11.0-web.zip
 - Added: `boxedwine/wine6/win16-extras.zip` with Wine 6.0 modules missing from the web file system
   (16-bit modules such as WinG, toolhelp, ole2, plus `winhttp` and `jsproxy` for OpenTTD).
   Taken unchanged from the full Boxedwine file system https://boxedwine.org/v2/2/TinyCore15Wine6.0.zip
@@ -33,7 +33,7 @@ site; it is here:
 
 - Wine 6.0 (file system in `Boxedwine26R1Web.zip` and `win16-extras.zip`):
   https://dl.winehq.org/wine/source/6.0/wine-6.0.tar.xz
-- Wine 11.0 (web file system v48): https://dl.winehq.org/wine/source/11.0/wine-11.0.tar.xz
+- Wine 11.0 (web file system v50): https://dl.winehq.org/wine/source/11.0/wine-11.0.tar.xz
 - How Boxedwine builds these file systems from Wine: `tools/buildWine` in the Boxedwine source
   archives above (https://github.com/danoon2/Boxedwine/tree/0fa70a84992fb5bf638f05eaf889e0b465282d90/tools/buildWine)
 - Tiny Core Linux 15: http://tinycorelinux.net/15.x/x86/release/src/ (the server has no https)

@@ -50,9 +50,9 @@ const BOXEDWINE_FILES = {
 // The Wine 11 file system for the web that belongs to the built commit (Boxedwine publishes the
 // file systems separately on boxedwine.org; tools/buildWine/webgl_filesystems.json, profile web-v48).
 const WINE11_FS = {
-  url: 'https://boxedwine.org/v2/48/TinyCore15Wine11.0-web.zip',
-  version: 48,
-  sha256: 'be55b078d6937d4ad5d0fb45d152307121b193a6e51c43d7cab3ae26e001d64e',
+  url: 'https://boxedwine.org/v2/50/TinyCore15Wine11.0-web.zip',
+  version: 50,
+  sha256: 'eb290f5210f46682eda1805085528bc6871939fcaf99480f200858192e88f837',
 };
 // The Wine 6 file system in the web release is stripped down and lacks most
 // 16-bit Windows modules (e.g. WinG, toolhelp, lzexpand, ole2). They are taken

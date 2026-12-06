@@ -314,12 +314,12 @@ CD tracks next to a `.cue` are not listed; the `.cue` is started with all its tr
 - Emulator: own build of a fixed commit of Boxedwine's master branch (`scripts/build-boxedwine.mjs`,
   Emscripten 5.0.7, Boxedwine's makefile), because netplay needs its browser networking.
   File systems: Wine 6 from GitHub release `26R1.0` of danoon2/Boxedwine (`Boxedwine26R1Web.zip`),
-  Wine 11 the web file system v48 from boxedwine.org (`TinyCore15Wine11.0-web.zip`, SHA-256 checked),
+  Wine 11 the web file system v50 from boxedwine.org (`TinyCore15Wine11.0-web.zip`, SHA-256 checked),
   which belongs to the built commit.
 - Boxedwine's own page is not used; `js/emulator.js` sets up `Module` (arguments, file system,
   the functions that show frames on a second canvas `boxedwine-webgl-canvas-0`, networking).
 - Single- and multithreaded builds. "Automatic" uses multithreaded when the page is *cross-origin isolated*.
-- File systems: Wine 6.0 (37 MB) and Wine 11.0 (v48, 97 MB, no 16-bit support).
+- File systems: Wine 6.0 (37 MB) and Wine 11.0 (v50, 97 MB, no 16-bit support).
 - **OpenGL / 3D:** Boxedwine passes OpenGL on to WebGL 2 and reports itself as OpenGL 3.0
   ("BoxedWine WebGL"); shaders go to WebGL unchanged. Direct3D works through Wine's WineD3D, which
   Boxedwine sets up to write WebGL shaders (`WINE_D3D_CONFIG=webgl=1,webgl_glsl_es=1` and the DLLs in
