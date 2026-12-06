@@ -1110,7 +1110,8 @@ function demoOptions(demo) {
 /**
  * What a demo starts. In a multiplayer room with at least two players, demos with `netplay`
  * (demos.json) start the game's network setup instead, e.g. Doom's IPXSETUP.EXE; "{players}" in
- * its arguments and DOS commands becomes the number of players in the room.
+ * its arguments and DOS commands becomes the number of players in the room. A game with one server
+ * (Quake) gives the others their own arguments (`guestArgs`): the host of the room is the server.
  */
 function demoStart(demo) {
   const options = demoOptions(demo);
@@ -1121,7 +1122,7 @@ function demoStart(demo) {
   const fill = (s) => s.replaceAll('{players}', String(players));
   return {
     program: np.start ?? demo.start,
-    options: { ...options, args: fill(np.args ?? ''), prelude: (np.prelude ?? []).map(fill) },
+    options: { ...options, args: fill((netplayClient.isHost ? null : np.guestArgs) ?? np.args ?? ''), prelude: (np.prelude ?? []).map(fill) },
   };
 }
 

@@ -2,7 +2,7 @@
 
 One test per demo (`<id>.test.mjs`).
 
-- **Multiplayer games** (Doom, Heretic, Duke Nukem 3D, OpenTTD, Thwaite, Double Action Blaster Guys,
+- **Multiplayer games** (Doom, Heretic, Duke Nukem 3D, Quake, OpenTTD, Thwaite, Double Action Blaster Guys,
   RHDE, PADD WS, and Nova in lockstep): two tabs (Anna and Ben) in a headless Edge or Chrome go into one room
   on the relay, start the game and play a few seconds: each player acts once and the other one sees it,
   then the tabs are closed.
@@ -75,6 +75,15 @@ test prints where.
   and *Quit* are compared: the chosen item (*New game*) pulses and would look like a change.
 - Up from *Game type* goes to *Start game*, Enter starts a DukeMatch in E1L1.
 - Fire: Ctrl. Ammo number: right of the weapon list (`[194, 214, 26, 20]`).
+
+### Quake (`quake.test.mjs`)
+
+- Quake has one server: in a room the host starts `QUAKE.EXE -listen 2 +deathmatch 1 +map e1m1`, the
+  guest `QUAKE.EXE +connect` (`guestArgs` in demos.json). `connect` without a name looks for servers on
+  the IPX network and goes into the only one it finds. About 20 s until both are in E1M1.
+- A guest that found no server would show the title demo and send only a few search packets: the test
+  wants more than 100 packets from the guest.
+- Fire: Ctrl (shotgun, 25 shells). Ammo number: bottom right (`[250, 214, 68, 24]`).
 
 ### Nova the Squirrel (`nova.test.mjs`, NES)
 

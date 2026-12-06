@@ -37,6 +37,7 @@ programs and operating systems, and the title screen when nothing else exists.
 | openttd | OpenTTD logo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Openttdlogo.svg) | GPL, OpenTTD project |
 | paddws | title screen | recorded by scripts/demo-pictures.mjs | GPL-3.0, like the game |
 | pinkwall | title screen | recorded by scripts/demo-pictures.mjs | GPL-3.0, like the game |
+| quake | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Quake1cover.jpg) | cover of the publisher (id Software / GT Interactive), fair use |
 | reactos | ReactOS logo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:ReactOS_logo.svg) | GPL, ReactOS project |
 | rhde | title screen | recorded by scripts/demo-pictures.mjs | GNU All-Permissive, like the game |
 | rooftoprun | title screen | recorded by scripts/demo-pictures.mjs | CC0, like the pictures of the game |

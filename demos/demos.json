@@ -281,6 +281,26 @@
     }
   },
   {
+    "id": "quake",
+    "title": "Quake (Shareware)",
+    "platform": "DOS",
+    "emulator": "js-dos (DOSBox)",
+    "multiplayer": true,
+    "description": "Shooter by id Software (1996), episode 1 \"Dimension of the Doomed\". The first of the big shooters with a true 3D world. Needs a fast computer.",
+    "author": "id Software",
+    "homepage": "https://classicdosgames.com/game/Quake.html",
+    "license": "shareware, free to share (SLICNSE.TXT in the ZIP)",
+    "url": "https://classicdosgames.com/online/zip/quake106.zip",
+    "sha256": "7e683e772509ca16622f890290b47a16d461b9b1a541b2b77595d0e44bde5ac3",
+    "file": "dos/quake106.zip",
+    "start": "QUAKE.EXE",
+    "args": "-nocdaudio",
+    "netplay": {
+      "args": "-nocdaudio -listen {players} +deathmatch 1 +map e1m1",
+      "guestArgs": "-nocdaudio +connect"
+    }
+  },
+  {
     "id": "trex64",
     "title": "T-Rex 64",
     "platform": "Commodore 64",

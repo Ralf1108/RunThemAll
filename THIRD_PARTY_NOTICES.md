@@ -98,6 +98,7 @@ versions, licence texts and the games that were checked but not included: [demos
 | Doom 1.9 (shareware) | id Software | shareware, free to share | classicdosgames.com |
 | Heretic 1.2 (shareware) | Raven Software / id Software | shareware, electronic distribution allowed (LICENSE.DOC) | classicdosgames.com |
 | Duke Nukem 3D 1.3D (shareware) | 3D Realms / Apogee | shareware, free sharing and free download sites allowed (LICENSE.TXT) | classicdosgames.com |
+| Quake 1.06 (shareware) | id Software | shareware, free sharing by electronic means allowed, no money (SLICNSE.TXT) | classicdosgames.com |
 | ReactOS 0.4.15 (live CD) | ReactOS project | GPL-2.0 | github.com/reactos/reactos |
 | T-Rex 64 1.0.2 | Maciej Małecki | MIT | github.com/maciejmalecki/trex64 |
 | PADD WS 4.7.1 | Schermobianco | GPL-3.0-or-later (source in the linked repository); fonts OFL and CC0 | github.com/Schermobianco/PaddWS |

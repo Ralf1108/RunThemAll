@@ -163,12 +163,24 @@
 - Licence: `LICENSE.TXT`: individuals may give copies away without charge, and free WWW and FTP sites may offer the
   game for download, with all files unchanged and no copyright notices removed.
 
+**Quake 1.06 (shareware)**: js-dos, multiplayer
+- Author: id Software (1996), https://classicdosgames.com/game/Quake.html
+- Download: https://classicdosgames.com/online/zip/quake106.zip (installed shareware, episode 1)
+- File: `demos/dos/quake106.zip` (8,677,561 bytes), starts `QUAKE.EXE -nocdaudio`
+- Licence: `SLICNSE.TXT`: providers may "distribute, free of charge, except normal access fees, and by electronic
+  means only, the Software ... only in a compressed format", and end users may give away "the Software as a whole"
+  free of charge, as long as the agreement comes with it. No money.
+- Needs much more computing power than the other DOS games (a Pentium in 1996).
+
 **Multiplayer** (field `netplay`): in a room of the Multiplayer panel with two or more players, these demos start
 the network setup of the game instead of the game, with the number of players in the room: Doom and Heretic
 `IPXSETUP.EXE -nodes <n> -deathmatch`, Duke Nukem 3D `COMMIT.EXE` with a `COMMIT.DAT` written before
 (`COMMTYPE = 3` = IPX network, `NUMPLAYERS = <n>`). The host starts first, the others follow. In Duke Nukem 3D one
 player (COMMIT picks the "master", not always the room's host) chooses New Game → Start Game, the others see
-"Waiting for master". Tested 28 Nov 2026 with two browsers in one room (local relay): Doom and Heretic deathmatch
+"Waiting for master". Quake has one server: the host of the room starts
+`QUAKE.EXE -listen <n> +deathmatch 1 +map e1m1`, the others `QUAKE.EXE +connect` (`guestArgs`), which looks for
+a server on the IPX network and goes in (tested 6 Dec 2026, two browsers; a guest that finds no server gets the
+normal title and can use Multiplayer → Join a Game → IPX). Tested 28 Nov 2026 with two browsers in one room (local relay): Doom and Heretic deathmatch
 and Duke Nukem 3D reach the first level together. Two windows of one browser work too; two tabs do not (the hidden
 tab is throttled and IPXSETUP never finds the other player).
 
@@ -324,7 +336,7 @@ Open questions:
 | `add` | optional: more files from other downloads to put into the ZIP (`url`, `sha256`, `entry`, `path`) |
 | `wine` | optional: Wine version the demo needs (`wine6` or `wine11`) |
 | `args` | optional: command line arguments for the program, e.g. the sound card of a DOS game |
-| `netplay` | optional, DOS: in a multiplayer room with 2+ players start `start` with `args` instead, after the DOS commands in `prelude`; `{players}` becomes the number of players |
+| `netplay` | optional, DOS: in a multiplayer room with 2+ players start `start` with `args` instead, after the DOS commands in `prelude`; `{players}` becomes the number of players; `guestArgs`: other arguments for everybody but the host of the room (a game with one server) |
 | `cycles` | optional: fixed DOSBox speed (cycles) |
 | `memory` | optional: RAM in MB for v86 |
 | `chunk` | optional: split a large disk image into zstd-compressed parts of this size, loaded on demand by v86 |
