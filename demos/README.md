@@ -172,6 +172,89 @@
   free of charge, as long as the agreement comes with it. No money.
 - Needs much more computing power than the other DOS games (a Pentium in 1996).
 
+**Commander Keen 4: Secret of the Oracle 1.4 (shareware)**: js-dos
+- Author: id Software, published by Apogee (1991), https://classicdosgames.com/game/Commander_Keen_in_Goodbye,_Galaxy!.html
+- Download: https://classicdosgames.com/online/zip/4keen.zip
+- File: `demos/dos/4keen.zip` (589,715 bytes), starts `KEEN4E.EXE`
+- Licence: `VENDOR.DOC`: "Everyone can -- and is encouraged! -- to copy, upload and generally pass around this Program without
+  charging for it"; only the shareware episode.
+
+**Duke Nukem II 1.0 (shareware)**: js-dos
+- Author: Apogee Software (1993), https://classicdosgames.com/game/Duke_Nukem_II.html
+- Download: https://classicdosgames.com/online/zip/4duke.zip
+- File: `demos/dos/4duke.zip` (1,017,810 bytes), starts `NUKEM2.EXE`
+- Licence: `VENDOR.DOC`: "Everyone can -- and is encouraged! -- to copy, upload and generally pass around this Program without
+  charging for it"; only the shareware episode.
+
+**Lemmings (demo)**: js-dos
+- Author: DMA Design, published by Psygnosis (1991), https://classicdosgames.com/game/Lemmings.html
+- Download: https://classicdosgames.com/online/zip/lemmings.zip
+- File: `demos/dos/lemmings.zip` (230,489 bytes), starts `VGALEMMI.EXE -v -o`
+- Licence: none in the files. It is the demo that Psygnosis gave out before the game ("a demonstration version of the
+  forthcoming game"); taken on the owner's decision, like SkiFree.
+- Four levels, played with the mouse. F1 starts the game.
+
+**Descent 1.4 (shareware)**: js-dos, multiplayer
+- Author: Parallax Software, published by Interplay (1995), https://classicdosgames.com/game/Descent.html
+- Download: https://classicdosgames.com/online/zip/desc14sw.zip
+- File: `demos/dos/desc14sw.zip` (2,931,797 bytes), starts `DCNTSHR.EXE`
+- Licence: `README.TXT`: "GIVE SHAREWARE DESCENT TO EVERYONE YOU KNOW! THIS GAME MAY BE FREELY DISTRIBUTED".
+- At the first start it asks for a pilot name and the input device.
+- Multiplayer (anarchy, up to 8): the game has no start option for it. Everybody opens *Multiplayer*; one picks
+  *Start a network game* and accepts the setup, the others pick *Join a network game* and the game in the list;
+  the first one presses Enter when all are in the list. Tested 7 Dec 2026 with two tabs over the local relay.
+
+**Warcraft: Orcs & Humans (demo 1.12)**: js-dos
+- Author: Blizzard Entertainment (1994), https://classicdosgames.com/game/Warcraft%3A_Orcs_%26_Humans.html
+- Download: https://classicdosgames.com/online/zip/war1demo.zip
+- File: `demos/dos/war1demo.zip` (1,425,877 bytes), starts `WAR.EXE`
+- Licence: none in the files (the README is the one of the full game); taken on the owner's decision, like SkiFree.
+- Played with the mouse; the menus also take the highlighted letters.
+- Its *Network Game* (two players, IPX) connects over the relay, but is **not** marked as multiplayer: in 7 Dec 2026
+  tests about every second start ended in "ERROR: demo failure 32" (or 37) and the DOS prompt on both sides. The demo
+  picks map and races itself ("Purchase the retail version to set a custom map"), so players cannot avoid it.
+
+**Warcraft II: Tides of Darkness 1.20 (shareware)**: js-dos, multiplayer
+- Author: Blizzard Entertainment (1995), https://classicdosgames.com/game/Warcraft_II:_Tides_of_Darkness.html
+- Download: https://classicdosgames.com/online/zip/war2demo.zip
+- File: `demos/dos/war2demo.zip` (10,684,253 bytes), starts `WAR2.EXE`
+- Licence: `VENDOR.TXT`: "Everyone can -- and is encouraged! -- to copy, upload and generally pass around this Program
+  electronically WITHOUT CHARGING FOR IT"; only the shareware with its six scenarios.
+- The menus only work with the mouse.
+- Multiplayer (up to 8): the game has no start option for it. Everybody clicks *Multi Player Game*, *Ok*, *IPX network*,
+  *Connect*; one clicks *Create Game*, the others pick it in the list, click *Join Game* and tick *Ready*; the
+  first one clicks *Start Game*. Tested 7 Dec 2026 with two tabs over the local relay.
+
+**Grand Theft Auto (demo, 8-bit colour)**: js-dos
+- Author: DMA Design (1997), https://classicdosgames.com/game/Grand_Theft_Auto.html
+- Download: https://classicdosgames.com/online/zip/gta8.zip
+- File: `demos/dos/gta8.zip` (5,511,706 bytes), starts `GTADOS/DEMO8.EXE`
+- Licence: none in the files. The README says the demo comes from "a magazine cover disk" or was "downloaded ... from the
+  Internet"; taken on the owner's decision, like SkiFree.
+- Liberty City, limited to about six minutes of play.
+
+**Raptor: Call of the Shadows 1.2 (shareware)**: js-dos
+- Author: Cygnus Studios, published by Apogee (1994), https://classicdosgames.com/game/Raptor:_Call_of_the_Shadows.html
+- Download: https://classicdosgames.com/online/zip/1rap12.zip
+- File: `demos/dos/1rap12.zip` (1,880,207 bytes), starts `RAP.EXE`
+- Licence: `VENDOR.DOC`: "Everyone can -- and is encouraged! -- to copy, upload and generally pass around this Program without
+  charging for it"; only the shareware episode.
+
+**Tomb Raider (demo)**: js-dos
+- Author: Core Design (1996), https://classicdosgames.com/game/Tomb_Raider.html
+- Download: https://classicdosgames.com/online/zip/tombdemo.zip
+- File: `demos/dos/tombdemo.zip` (2,090,926 bytes), starts `TOMB.EXE`
+- Licence: `README.TXT`: "This demo is for distribution on the internet, and may be posted on the web, ftp sites,
+  newsgroups, etc. Every file must be included and remain unaltered."
+- A part of level 2, the City of Vilcabamba.
+
+**The Incredible Machine (demo)**: js-dos
+- Author: Dynamix, published by Sierra (1992), https://classicdosgames.com/game/The_Incredible_Machine.html
+- Download: https://classicdosgames.com/online/zip/timdemo.zip
+- File: `demos/dos/timdemo.zip` (328,596 bytes), starts `TIM.EXE`
+- Licence: `TIM.TXT`: "Please pass this version along to your friends"; the title says "Please copy and give to your friends!".
+- Played with the mouse.
+
 **Multiplayer** (field `netplay`): in a room of the Multiplayer panel with two or more players, these demos start
 the network setup of the game instead of the game, with the number of players in the room: Doom and Heretic
 `IPXSETUP.EXE -nodes <n> -deathmatch`, Duke Nukem 3D `COMMIT.EXE` with a `COMMIT.DAT` written before
@@ -180,11 +263,13 @@ player (COMMIT picks the "master", not always the room's host) chooses New Game 
 "Waiting for master". Quake has one server: the host of the room starts
 `QUAKE.EXE -listen <n> +deathmatch 1 +map e1m1`, the others `QUAKE.EXE +connect` (`guestArgs`), which looks for
 a server on the IPX network and goes in (tested 6 Dec 2026, two browsers; a guest that finds no server gets the
-normal title and can use Multiplayer → Join a Game → IPX). Tested 28 Nov 2026 with two browsers in one room (local relay): Doom and Heretic deathmatch
+normal title and can use Multiplayer → Join a Game → IPX). Descent and Warcraft II have no start option for a
+network game: they are marked `multiplayer` without `netplay`, start normally with IPX, and the players set the game
+up in its menus (see above). Tested 28 Nov 2026 with two browsers in one room (local relay): Doom and Heretic deathmatch
 and Duke Nukem 3D reach the first level together. Two windows of one browser work too; two tabs do not (the hidden
 tab is throttled and IPXSETUP never finds the other player).
 
-All DOS demos run (tested 25 Nov 2026, the multiplayer demos 28 Nov 2026).
+All DOS demos run (tested 25 Nov 2026, the multiplayer demos 28 Nov 2026, the ten of 7 Dec 2026 on that day).
 
 ### Consoles and home computers
 

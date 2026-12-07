@@ -2,7 +2,7 @@
 
 One test per demo (`<id>.test.mjs`).
 
-- **Multiplayer games** (Doom, Heretic, Duke Nukem 3D, Quake, OpenTTD, Thwaite, Double Action Blaster Guys,
+- **Multiplayer games** (Doom, Heretic, Duke Nukem 3D, Quake, Descent, Warcraft II, OpenTTD, Thwaite, Double Action Blaster Guys,
   RHDE, PADD WS, and Nova in lockstep): two tabs (Anna and Ben) in a headless Edge or Chrome go into one room
   on the relay, start the game and play a few seconds: each player acts once and the other one sees it,
   then the tabs are closed.
@@ -84,6 +84,28 @@ test prints where.
 - A guest that found no server would show the title demo and send only a few search packets: the test
   wants more than 100 packets from the guest.
 - Fire: Ctrl (shotgun, 25 shells). Ammo number: bottom right (`[250, 214, 68, 24]`).
+
+### Descent (`descent.test.mjs`)
+
+- No start option for a network game: the test goes through the menus. Pilot name (typed) and input
+  device at the first start, then *Multiplayer*. Anna: *Start a network game*, Enter on the setup
+  (anarchy, level 1). Ben: *Join a network game*, Enter on "Anna's game". Anna: Enter to begin.
+- Fire: Ctrl (laser). It costs energy: the number in the middle of the cockpit (`[152, 154, 24, 12]`).
+
+### Warcraft II (`warcraft2.test.mjs`)
+
+- The menus only work with the mouse, and with a real mouse js-dos locks the pointer and passes on
+  only how far it moved: a click of a test would always land in the middle. `players(demo, { touch: true })`
+  makes the tabs touch devices, then the click goes where it is on the picture (`solo()` has it too).
+- The game reads the mouse late: `move()`, wait a second, then `click()` (`tap()` in the test).
+- Anna: *Create Game*. Ben: the game in the list, *Join Game*, *Ready*. Anna: *Start Game*.
+- Positions are in a 320 x 240 picture (the game's 640 x 480, halved).
+
+### Warcraft: Orcs & Humans (`warcraft.test.mjs`)
+
+- One player: the menus take the highlighted letters (S, S, O: new game, single player, orc campaign).
+- Its network game (S, N, O on both sides; then Start by the one in control, then by the other one) is
+  not tested: about every second start ends in "demo failure 32" or "37" at the DOS prompt, on both sides.
 
 ### Nova the Squirrel (`nova.test.mjs`, NES)
 

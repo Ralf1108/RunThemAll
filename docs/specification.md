@@ -155,7 +155,7 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      **Join question**: once the program of a member runs (`running`, sent when the emulator is loaded, so that
      the others do not start before it), everybody else is told once per start (`start`, a random ID,
      remembered in sessionStorage). For a demo for several players (`multiplayer` in demos.json: Doom,
-     Heretic, Duke Nukem 3D, Quake, OpenTTD; marked *Multiplayer* in the demo list) the page asks *Join …?* and
+     Heretic, Duke Nukem 3D, Quake, Descent, Warcraft II, OpenTTD; marked *Multiplayer* in the demo list) the page asks *Join …?* and
      starts the same demo; a demo for one player is not offered (no question, no *Join*, the invitation
      link has no demo); for own files it only tells the file name. A page that runs another program gets a line below the picture
      instead of a dialog. *Join* next to a member in the list does the same later. The network game of
@@ -528,6 +528,8 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
 | OpenTTD (Wine 6, multithreaded), two tabs in a room (local relay, Boxedwine build 3) | *Start server* in one, *Search LAN* in the other finds it; the client loads the map (256 x 256) and stays in the game (45 s seen) |
 | Duke Nukem 3D (shareware), two browsers | COMMIT connects; the "master" picks *New Game*, both in E1L1 |
 | Quake (shareware), two browsers (end-to-end test, 6 Dec 2026) | the host is a server in E1M1, the guest finds it over IPX and comes in; both fire |
+| Descent and Warcraft II (shareware), two tabs (end-to-end tests, 7 Dec 2026) | set up in the menus of the game: one starts a network game over IPX, the other one finds and joins it; both are in the game and packets flow |
+| Warcraft: Orcs & Humans (demo), two tabs, *Network Game* (7 Dec 2026) | both connect, but about every second start ends in "demo failure 32/37" on both sides: not marked as multiplayer |
 | Tiny Core in two browsers, encrypted room | DHCP 192.168.77.10 / .11, ping ~1.9 ms |
 | NES game, two browsers, encrypted room | lockstep runs, frames advance on both |
 | `npm run test:netplay` (encryption, malicious relay) | all ok; a malicious relay that knows the password reads along but the safety codes differ, without the password it reads nothing |
