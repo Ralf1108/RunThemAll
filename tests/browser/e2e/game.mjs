@@ -7,7 +7,7 @@ export { check, run, sleep, tmp } from '../lib.mjs';
 
 const KEYS = {
   Enter: ['Enter', 13], Escape: ['Escape', 27], Space: ['Space', 32, ' '], Control: ['ControlLeft', 17], Tab: ['Tab', 9],
-  F1: ['F1', 112, 'F1'], F3: ['F3', 114, 'F3'], F5: ['F5', 116, 'F5'],
+  F1: ['F1', 112, 'F1'], F2: ['F2', 113, 'F2'], F3: ['F3', 114, 'F3'], F5: ['F5', 116, 'F5'],
   Up: ['ArrowUp', 38, 'ArrowUp'], Down: ['ArrowDown', 40, 'ArrowDown'], Left: ['ArrowLeft', 37, 'ArrowLeft'], Right: ['ArrowRight', 39, 'ArrowRight'],
 };
 

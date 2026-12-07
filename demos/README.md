@@ -102,6 +102,42 @@
 - Licence: GPL-2.0 or later (`README.TXT` and `COPYING` in the ZIP)
 - A Win16 program built with Microsoft C; it runs (unlike the Open Watcom programs below).
 
+**Windows 3.x games from classicdosgames.com** (December 2026): Boxedwine with Wine 6. That site runs them in
+Boxedwine too. Where the download is an installer or a ZIP in an old format (methods "implode" or "shrink",
+which our ZIP reader does not know), we take the site's own package for its online player
+(`online/win16/<name>.zip`): the same files, already unpacked.
+
+- **Lode Runner: The Legend Returns, demo 1.00** (Presage Software, Sierra On-Line, 1994), https://classicdosgames.com/game/Lode_Runner%3A_The_Legend_Returns.html
+  - Download: https://classicdosgames.com/files/games/presage/lodedemo.zip, file `demos/win16/lodedemo.zip` (2,117,485 bytes, unchanged)
+  - Licence: demo, no licence text in the files. The menu comes after about 50 seconds.
+- **Hugo's Horrific Adventure 1.5, shareware** (David P. Gray, 1997), https://classicdosgames.com/game/Hugo's_Horrific_Adventure.html
+  - Download: https://classicdosgames.com/online/win16/hugow15.zip, file `demos/win16/hugow15.zip` (572,626 bytes): the game as its installer
+    `HWINUNR.EXE` unpacks it.
+  - Licence: `LICENSE.TXT` of the original ZIP allows distribution when nothing is sold and "all files remain
+    present and unaltered". The unpacked package is not the original ZIP: strictly read this is not covered.
+- **Kye 2.0, shareware** (Colin Garbutt, 1992), https://classicdosgames.com/game/Kye.html
+  - Download: https://classicdosgames.com/online/win16/kye2.zip, file `demos/win16/kye2.zip` (34,421 bytes)
+  - Licence: shareware, the fee goes to the charity Save the Children; no licence text in the files.
+- **Bang! Bang! 1.00, shareware** (David B. Lutton II, 1990), https://classicdosgames.com/game/Bang!_Bang!.html
+  - Download: https://classicdosgames.com/online/win16/bangbang.zip, file `demos/win16/bangbang.zip` (32,999 bytes)
+  - Licence: "This program is distributed as shareware. It may be copied and distributed freely" (About box).
+  - A game starts with *Game*, *New*; only then *Aim!* can be chosen.
+- **Dare to Dream, shareware episode** (Cliff Bleszinski, Epic MegaGames, 1993), https://classicdosgames.com/game/Dare_to_Dream.html
+  - Download: https://classicdosgames.com/online/win16/dare2drm.zip, file `demos/win16/dare2drm.zip` (684,106 bytes)
+  - Licence: `LICENSE.DOC` in the ZIP allows the distribution of the shareware episode.
+- **Hyperoid 1.1** (Edward Hutchins, 1991), https://classicdosgames.com/game/Hyperoid.html
+  - Download: https://classicdosgames.com/online/win16/hyperoid.zip, file `demos/win16/hyperoid.zip` (59,339 bytes, with the source code)
+  - Licence: GPL-1.0 or later (`READ.ME` and `COPYING.TXT` in the ZIP)
+- **Microsoft Return of Arcade, trial version** (Microsoft, 1996; Pac-Man by Namco), https://classicdosgames.com/game/Microsoft_Return_of_Arcade.html
+  - Download: https://classicdosgames.com/online/win16/roatrial.zip, file `demos/win16/roatrial.zip` (646,166 bytes): the first two levels of Pac-Man.
+  - Licence: trial version, no licence text in the files.
+- **3D Ultra Pinball, demo** (Dynamix, Sierra On-Line, 1995): a 32-bit program, listed under Windows (32 bit),
+  https://classicdosgames.com/game/3D_Ultra_Pinball.html
+  - Download: https://classicdosgames.com/files/games/sierra/pbdemo.exe (a self-unpacking ZIP), file `demos/windows/pbdemo.zip` (2,171,673 bytes, unchanged)
+  - Licence: demo, no licence text about passing it on. The demo ends after five minutes.
+- Lode Runner, Return of Arcade and 3D Ultra Pinball have no explicit licence, like Lemmings, Warcraft and
+  Grand Theft Auto under DOS.
+
 ### DOS
 
 **Keen Dreams 1.13 (shareware)**: js-dos
@@ -395,6 +431,9 @@ All DOS demos run (tested 25 Nov 2026, the multiplayer demos 28 Nov 2026, the te
 | [Plouf! 1.1](https://agateau.com/projects/plouf/) (Aurélien Gâteau) | Amiga | GPL-3.0 | does not start with the free AROS Kickstart (AMOS program needs the real one) |
 | [Lupengo](https://lupengo.sourceforge.net/lupamiga.php.html) (Carlo Borreo) | Amiga | GPL | does not start with AROS (blue screen) |
 | [Blocky Skies 0.73](http://alpine9000.github.io/blockyskies/) (alpine9000) | Amiga | code BSD-2, music CC-BY 4.0, **graphics "All rights reserved"**, one sound CC-BY-NC 3.0 ([LEGAL](http://alpine9000.github.io/blockyskies/LEGAL.html)) | runs fine with AROS, but sharing the graphics is not allowed; only with the author's permission |
+| [Indiana Jones and his Desktop Adventures, preview](https://classicdosgames.com/game/Indiana_Jones_and_his_Desktop_Adventures.html) (LucasArts) | Windows 3.x | demo, no explicit licence | stays at "Loading Game Data" in Boxedwine with Wine 6 (waited three minutes) |
+| [Full Tilt! 2 Pinball, Windows 3.1 demo](https://classicdosgames.com/game/Full_Tilt!_2_Pinball.html) (Maxis) | Windows 3.x | demo, no explicit licence | stays at its loading picture in Boxedwine with Wine 6; like Indiana Jones it uses `WAVEMIX.DLL` |
+| Civilization II demo (MicroProse) | Windows 3.x | demo | no fixed download found (December 2026) |
 | [Famidash](https://github.com/tfdsoft/famidash) (tfdsoft) | NES | MIT | fan game of another brand (Geometry Dash) |
 | [8 bit island](https://gpowerf.itch.io/8-bit-island) (gpowerf) | C64 | MIT (per itch.io) | only on itch.io, no fixed download link |
 | [Galactor](https://drludos.itch.io/galactor) (Dr. Ludos) | NES | code MIT, graphics/sound CC-BY | only on itch.io |

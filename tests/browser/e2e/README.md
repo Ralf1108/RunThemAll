@@ -161,6 +161,14 @@ test prints where.
 | rooftoprun | Enter (Start) | Right: Kit runs |
 | blobby | loads (40 s), a click on "Start" | A: the left blob moves |
 | codebreaker | the board | a click on the red peg, then on the first hole |
+| lode | waits 55 s for the menu | a click on the one-player button: the first level |
+| hugo | the About box | Enter closes it: the house |
+| kye | Enter closes the charity note | arrow keys: Kye moves |
+| bangbang | clicks on *Game*, *New* | a click on *Aim!* opens the fire control, a click on *Fire!* shoots |
+| dare | the note about the screen size | Enter closes it: "Choose Your Fate" |
+| hyperoid | the licence box | Enter closes it; the picture does not stand still (the rocks fly) |
+| arcade | Enter closes the Quick Help | F2: the maze of Pac-Man |
+| pinball3d | waits 60 s | Enter closes the welcome box |
 | botmanager | Enter × 2: chapter 1 | Right: the next lane (only the bottom of the screen; letters fall above) |
 
 - The js-dos hint "Click to capture mouse" stays over the picture; it does not matter for the keys.

@@ -46,7 +46,8 @@ The page lists all 41 platforms on the right. Details and file types: [docs/syst
 Free games, programs and operating systems, ready to try:
 
 - **Operating systems**: Tiny Core Linux, KolibriOS, ReactOS, a DOS prompt
-- **Windows**: SkiFree, OpenTTD, Blobby Volley 2, Castle of the Winds 1 and 2, Code Breaker
+- **Windows**: SkiFree, OpenTTD, Blobby Volley 2, 3D Ultra Pinball, Castle of the Winds 1 and 2, Code Breaker, Lode Runner: The Legend Returns,
+  Hugo's Horrific Adventure, Kye, Bang! Bang!, Dare to Dream, Hyperoid, Return of Arcade (Pac-Man)
 - **DOS**: Keen Dreams, Commander Keen 4, Duke Nukem II, Lemmings, Raptor, The Incredible Machine, Warcraft, Grand Theft Auto, Tomb Raider,
   Dark Forces, Indiana Jones and the Fate of Atlantis, Boppin', and for multiplayer Doom, Heretic, Duke Nukem 3D, Quake, Descent and
   Warcraft II (shareware and demos)

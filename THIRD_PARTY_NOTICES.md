@@ -89,6 +89,14 @@ versions, licence texts and the games that were checked but not included: [demos
 | Blobby Volley 2 1.1.1 | Blobby Volley team | GPL-2.0 | sourceforge.net/projects/blobby |
 | Castle of the Winds 1.1A | Rick Saada (SaadaSoft) | no explicit licence; released as freeware by the author | classicdosgames.com |
 | Code Breaker | Brian Raiter | GPL-2.0 or later (source in the ZIP) | muppetlabs.com/~breadbox |
+| 3D Ultra Pinball, demo | Dynamix / Sierra On-Line | demo, no explicit licence; made to be passed on | classicdosgames.com |
+| Lode Runner: The Legend Returns, demo 1.00 | Presage Software / Sierra On-Line | demo, no explicit licence; made to be passed on | classicdosgames.com |
+| Hugo's Horrific Adventure 1.5, shareware | David P. Gray | shareware; distribution allowed when nothing is sold (`LICENSE.TXT`) | classicdosgames.com |
+| Kye 2.0, shareware | Colin Garbutt | shareware for the charity Save the Children, no explicit licence | classicdosgames.com |
+| Bang! Bang! 1.00, shareware | David B. Lutton II | shareware; "may be copied and distributed freely" (text in the program) | classicdosgames.com |
+| Dare to Dream, shareware episode | Cliff Bleszinski / Epic MegaGames | shareware; distribution allowed (`LICENSE.DOC`) | classicdosgames.com |
+| Hyperoid 1.1 | Edward Hutchins | GPL-1.0 or later (source in the ZIP) | classicdosgames.com |
+| Microsoft Return of Arcade, trial version | Microsoft, Pac-Man by Namco | trial version, no explicit licence; made to be passed on | classicdosgames.com |
 | Tiny Core Linux 17.1 | Tiny Core team | GPL-2.0 | tinycorelinux.net |
 | KolibriOS 0.7.7.0+8930 | KolibriOS team | GPL-2.0 | kolibrios.org (file in the repository, see demos/local/README.md) |
 | Keen Dreams 1.13 | id Software / Softdisk | shareware, free to share | classicdosgames.com |
@@ -136,6 +144,7 @@ versions of the GPL demos:
 | OpenGFX 8.0 (in the OpenTTD demo) | GPL-2.0 | https://github.com/OpenTTD/OpenGFX/archive/refs/tags/8.0.tar.gz |
 | Blobby Volley 2 1.1.1 | GPL-2.0 | https://github.com/danielknobe/blobbyvolley2/archive/refs/tags/v1.1.1.tar.gz |
 | Code Breaker | GPL-2.0 | inside the published ZIP (`demos/win16/code.zip`) |
+| Hyperoid 1.1 | GPL-1.0 or later | inside the published ZIP (`demos/win16/hyperoid.zip`) |
 | Tiny Core Linux 17.1 | GPL-2.0 | http://tinycorelinux.net/17.x/x86/release/src/ (the server has no https) |
 | KolibriOS 0.7.7.0+8930 | GPL-2.0 | https://git.kolibrios.org/KolibriOS/kolibrios, commit `d50642c` |
 | ReactOS 0.4.15 | GPL-2.0 | https://github.com/reactos/reactos/archive/refs/tags/0.4.15-release.tar.gz |
