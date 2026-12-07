@@ -477,8 +477,10 @@ async function start(overrides = {}) {
   // Touch gamepad: DOS games for now; shown at once on touch screens.
   const padFits = runningKind(program, opts) === 'dos';
   $('btn-pad').hidden = !padFits;
-  gamepad.setMapping(loadMapping(padProgramKey()));
+  gamepad.setMapping(padMapping());
   setPad(padFits && matchMedia('(pointer: coarse)').matches);
+  gamepad.setReal(padFits);
+  if (padFits && [...(navigator.getGamepads?.() ?? [])].some(Boolean)) log(REAL_PAD_HINT, false);
   $('btn-changes').hidden = !emulator.supportsFileSync;
   $('btn-pause').hidden = !emulator.supportsPause;
   setPaused(false);
@@ -944,10 +946,16 @@ const gamepad = createGamepad($('screen'), {
 function padProgramKey() {
   return currentDemo ? `demo:${currentDemo.id}` : `file:${runInfo?.program.path ?? ''}`;
 }
+/** The mapping of the running program: saved by the user, else from the demo list, else the defaults. */
+const padMapping = () => loadMapping(padProgramKey(), currentDemo?.pad);
+const REAL_PAD_HINT = 'Gamepad found: its buttons press keys of the program. Which ones: "Pad", then the gear.';
+window.addEventListener('gamepadconnected', () => {
+  if (runInfo && !$('btn-pad').hidden) log(REAL_PAD_HINT, false);
+});
 function setPad(on) {
   gamepad.setVisible(on);
   $('btn-pad').setAttribute('aria-pressed', String(on));
-  $('btn-pad').title = on ? 'Hide the touch gamepad' : 'Touch gamepad over the picture (for phones and tablets)';
+  $('btn-pad').title = on ? 'Hide the touch gamepad' : 'Touch gamepad over the picture (for phones and tablets); a real gamepad presses the same keys';
 }
 $('btn-pad').addEventListener('click', () => setPad(!gamepad.visible));
 window.addEventListener('blur', () => gamepad.releaseAll()); // no key may stay pressed
@@ -957,7 +965,7 @@ const keyChoiceName = (key) => (key.label === key.id || /^(Key|Digit)/.test(key.
 
 function showPadMapping() {
   if (!runInfo) return;
-  const mapping = loadMapping(padProgramKey());
+  const mapping = padMapping();
   const selects = {};
   const rows = PAD_BUTTONS.map(([id, name]) => {
     const select = el('select', {});
@@ -970,11 +978,12 @@ function showPadMapping() {
   const body = el('div', { className: 'demo-options run-options pad-map' }, ...rows);
   const apply = (next) => {
     saveMapping(padProgramKey(), next);
-    gamepad.setMapping(loadMapping(padProgramKey()));
+    gamepad.setMapping(padMapping());
   };
   showDialog('Gamepad keys',
     `Which key each gamepad button sends to ${currentDemo ? currentDemo.title : runInfo.program.path}. `
-      + 'Remembered in your browser for this program. Look into the help or the setup of the game for its keys.',
+      + 'For the buttons on the screen and for a real gamepad (Bluetooth or USB). Remembered in your browser for this program. '
+      + 'Look into the help or the setup of the game for its keys.',
     [], false, [
       { label: 'Cancel' },
       { label: 'Reset to defaults', run: () => apply(null) },

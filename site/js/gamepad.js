@@ -1,5 +1,7 @@
 // Touch gamepad over the emulator picture: a D-pad and a few buttons that hold keys while
 // a finger (or the mouse) is on them. Which key each button sends can be set per program.
+// A real gamepad (Bluetooth, USB) presses the same buttons: the program only sees keys, so
+// it needs no driver.
 
 import { KEY_BY_ID } from './keys.js';
 
@@ -21,9 +23,12 @@ function savedMappings() {
   try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); } catch { return {}; }
 }
 
-/** The mapping for a program ('' = button does nothing); defaults where nothing was set. */
-export function loadMapping(programKey) {
-  return { ...DEFAULT_MAPPING, ...(savedMappings()[programKey] ?? {}) };
+/**
+ * The mapping for a program ('' = button does nothing): what the user saved, else what the demo
+ * list says for the demo (`pad`), else the defaults.
+ */
+export function loadMapping(programKey, demoMapping = {}) {
+  return { ...DEFAULT_MAPPING, ...demoMapping, ...(savedMappings()[programKey] ?? {}) };
 }
 
 /** Remembers a mapping for a program; null forgets it (back to the defaults). */
@@ -45,6 +50,22 @@ function directions(dx, dy, radius) {
   }[sector];
 }
 
+/** Buttons of a real gamepad with the "standard" layout of the browsers: index -> our button. */
+const REAL_BUTTONS = { 0: 'a', 1: 'b', 2: 'x', 3: 'y', 8: 'select', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+
+/** Our buttons that are held on the real gamepads right now (the left stick counts as the D-pad). */
+function realButtons() {
+  const held = new Set();
+  for (const real of navigator.getGamepads?.() ?? []) {
+    if (!real?.connected) continue;
+    for (const [index, button] of Object.entries(REAL_BUTTONS)) if (real.buttons[index]?.pressed) held.add(button);
+    const [x = 0, y = 0] = real.axes;
+    if (x < -0.5) held.add('left'); else if (x > 0.5) held.add('right');
+    if (y < -0.5) held.add('up'); else if (y > 0.5) held.add('down');
+  }
+  return held;
+}
+
 /**
  * Builds the pad inside `container` (the emulator area, so it also shows in fullscreen).
  * @param {HTMLElement} container
@@ -53,11 +74,12 @@ function directions(dx, dy, radius) {
 export function createGamepad(container, { send, onSettings }) {
   let mapping = { ...DEFAULT_MAPPING };
   const holds = new Map(); // key id -> number of pad buttons holding it
-  const pressedButtons = new Set();
+  const pressedButtons = new Set(); // "button" for a finger, "real:button" for a real gamepad
 
-  function press(button) {
-    if (pressedButtons.has(button)) return;
-    pressedButtons.add(button);
+  function press(button, real = false) {
+    const held = real ? `real:${button}` : button;
+    if (pressedButtons.has(held)) return;
+    pressedButtons.add(held);
     pad.querySelector(`[data-pad="${button}"]`)?.classList.add('down');
     const id = mapping[button];
     if (!id || !KEY_BY_ID.has(id)) return;
@@ -65,9 +87,11 @@ export function createGamepad(container, { send, onSettings }) {
     holds.set(id, n + 1);
     if (n === 0) send(KEY_BY_ID.get(id), true);
   }
-  function release(button) {
-    if (!pressedButtons.delete(button)) return;
-    pad.querySelector(`[data-pad="${button}"]`)?.classList.remove('down');
+  function release(button, real = false) {
+    if (!pressedButtons.delete(real ? `real:${button}` : button)) return;
+    if (!pressedButtons.has(button) && !pressedButtons.has(`real:${button}`)) {
+      pad.querySelector(`[data-pad="${button}"]`)?.classList.remove('down');
+    }
     const id = mapping[button];
     if (!id || !holds.has(id)) return;
     const n = holds.get(id) - 1;
@@ -75,7 +99,19 @@ export function createGamepad(container, { send, onSettings }) {
     else { holds.delete(id); send(KEY_BY_ID.get(id), false); }
   }
   function releaseAll() {
-    for (const button of [...pressedButtons]) release(button);
+    for (const held of [...pressedButtons]) release(held.replace('real:', ''), held.startsWith('real:'));
+  }
+
+  // Real gamepads have no events for their buttons: look at them before every picture.
+  let realOn = false, realTimer = 0;
+  function pollReal() {
+    realTimer = 0;
+    if (!realOn) return;
+    const held = realButtons();
+    for (const [id] of PAD_BUTTONS) {
+      if (held.has(id)) press(id, true); else release(id, true);
+    }
+    realTimer = requestAnimationFrame(pollReal);
   }
 
   const el = (tag, className, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -177,6 +213,12 @@ export function createGamepad(container, { send, onSettings }) {
       releaseAll();
       mapping = { ...next };
       label();
+    },
+    /** Real gamepads press the buttons too (on while a program runs that the pad fits). */
+    setReal(on) {
+      realOn = on;
+      if (!on) for (const [id] of PAD_BUTTONS) release(id, true);
+      else if (!realTimer) realTimer = requestAnimationFrame(pollReal);
     },
     releaseAll,
   };

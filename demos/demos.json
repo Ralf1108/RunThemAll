@@ -379,6 +379,7 @@
     "sha256": "9a51031970e674f93183375fe7a7c5387e7ba6954e6aaca43480dddb9a87dd9b",
     "file": "dos/3dduke13.zip",
     "start": "DUKE3D.EXE",
+    "pad": { "b": "KeyA" },
     "netplay": {
       "start": "COMMIT.EXE",
       "args": "",
