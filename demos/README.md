@@ -477,7 +477,7 @@ Open questions:
 | `args` | optional: command line arguments for the program, e.g. the sound card of a DOS game |
 | `netplay` | optional, DOS: in a multiplayer room with 2+ players start `start` with `args` instead, after the DOS commands in `prelude`; `{players}` becomes the number of players; `guestArgs`: other arguments for everybody but the host of the room (a game with one server) |
 | `cycles` | optional: fixed DOSBox speed (cycles) |
-| `pad` | optional, DOS: keys of gamepad buttons that differ from the defaults, e.g. `{ "b": "KeyA" }` (buttons `up`, `down`, `left`, `right`, `a`, `b`, `x`, `y`, `select`, `start`; key ids of `site/js/keys.js`) |
+| `pad` | optional, DOS and Windows: keys of gamepad buttons that differ from the defaults, e.g. `{ "b": "KeyA" }` (buttons `up`, `down`, `left`, `right`, `a`, `b`, `x`, `y`, `select`, `start`; key ids of `site/js/keys.js`) |
 | `memory` | optional: RAM in MB for v86 |
 | `chunk` | optional: split a large disk image into zstd-compressed parts of this size, loaded on demand by v86 |
 | `note` | optional: note on the origin |

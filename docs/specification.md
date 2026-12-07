@@ -65,17 +65,17 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      js-dos gets `ci.sendKeyEvent` (GLFW codes), v86 scancodes, Boxedwine and EmulatorJS a keyboard event
      on the picture with `keyCode` set. Tested with all four (DOS prompt F3, KolibriOS Ctrl+Alt+Del,
      SkiFree arrows, EmulatorJS Start/arrow input).
-   - *Pad* (DOS programs, js-dos): a touch gamepad over the picture (`js/gamepad.js`), inside the emulator
+   - *Pad* (DOS and Windows programs): a touch gamepad over the picture (`js/gamepad.js`), inside the emulator
      area so it also shows in fullscreen. D-pad with 8 directions (the finger may slide), A/B/X/Y, Select,
-     Start; keys stay pressed while touched, several fingers at once. Shown by itself when the device has a
+     Start; keys stay pressed while touched, several fingers at once. In DOS programs shown by itself when the device has a
      coarse pointer (touch screen), otherwise switched on with *Pad*. Defaults: arrows, A = Ctrl, B = Alt,
      X = Space, Y = Shift, Select = Esc, Start = Enter. The ⚙ button opens a dialog to choose the key of every
      button (keys of `js/keys.js`, also letters and digits); saved in localStorage `runthemall-gamepad` per
      demo id or file path; a demo can bring its own defaults (`pad` in demos.json). A real gamepad presses
-     the same buttons while a DOS program runs: `navigator.getGamepads()` is read before every picture
+     the same buttons while a DOS or Windows program runs: `navigator.getGamepads()` is read before every picture
      ("standard" layout: buttons 0 to 3 = A, B, X, Y, 8 = Select, 9 = Start, 12 to 15 and the left stick =
-     D-pad). The program only gets keys, so DOS needs no joystick driver. EmulatorJS reads gamepads itself;
-     Boxedwine and v86 get none. All keys are released when the pad is hidden, the mapping changes or the window
+     D-pad). The program only gets keys, so DOS and Windows need no joystick driver. EmulatorJS reads gamepads itself;
+     v86 gets none. All keys are released when the pad is hidden, the mapping changes or the window
      loses the focus.
    - *Fullscreen* in Chrome/Edge also locks the Esc key (Keyboard Lock API): Esc goes to the program,
      holding Esc leaves fullscreen.

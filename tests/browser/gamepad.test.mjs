@@ -1,4 +1,4 @@
-// A real gamepad in a DOS game: its buttons press the keys of the touch gamepad. The gamepad is
+// A real gamepad in a DOS and in a Windows game: its buttons press the keys of the touch gamepad. The gamepad is
 // made up here (navigator.getGamepads is replaced); a real one must be tried by hand.
 import { check, run } from './lib.mjs';
 import { finish, keys, reacts, sleep, solo } from './e2e/game.mjs';
@@ -31,5 +31,13 @@ await run({
     await sleep(200);
     check(!(await shown(t, 'a')), 'and not marked any more when let go');
     await finish('gamepad', t);
+  },
+  async 'gamepad: Kye (Windows)'() {
+    const t = await solo('kye');
+    await sleep(35000);
+    const tap = async (button) => { await hold(t, [button]); await sleep(200); await hold(t); };
+    await reacts(t, () => tap(9), 'Start is Enter: the charity note closes', 5000);
+    await reacts(t, async () => { await tap(15); await sleep(400); await tap(13); }, 'D-pad: Kye moves', 2000);
+    await finish('gamepad-windows', t);
   },
 });

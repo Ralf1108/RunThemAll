@@ -474,11 +474,12 @@ async function start(overrides = {}) {
     setActivity({ title: currentDemo?.title ?? program.path.split('/').pop(), system: what, kind, demo: currentDemo?.id,
       multiplayer: Boolean(currentDemo?.multiplayer), round: currentRound });
   }
-  // Touch gamepad: DOS games for now; shown at once on touch screens.
-  const padFits = runningKind(program, opts) === 'dos';
+  // Touch gamepad and real gamepads: DOS and Windows programs (EmulatorJS has its own); shown at once on touch screens.
+  const padFits = ['dos', 'windows'].includes(runningKind(program, opts));
   $('btn-pad').hidden = !padFits;
   gamepad.setMapping(padMapping());
-  setPad(padFits && matchMedia('(pointer: coarse)').matches);
+  // Many Windows programs are used with the mouse: there the touch gamepad only comes with "Pad".
+  setPad(runningKind(program, opts) === 'dos' && matchMedia('(pointer: coarse)').matches);
   gamepad.setReal(padFits);
   if (padFits && [...(navigator.getGamepads?.() ?? [])].some(Boolean)) log(REAL_PAD_HINT, false);
   $('btn-changes').hidden = !emulator.supportsFileSync;

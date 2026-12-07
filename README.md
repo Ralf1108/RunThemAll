@@ -64,9 +64,10 @@ Where they come from: [demos/README.md](demos/README.md)
   Green means sound on or running, red means sound off or paused.
 - **Mouse in operating systems**: click into the picture to use the mouse, `Esc` releases it. Programs
   that need `Esc` get it from *Keys*, or in fullscreen (Chrome, Edge) from the real key.
-- **Phone or tablet**: DOS games get a touch gamepad over the picture (*Pad*, on by itself on touch screens).
-- **Gamepad** (Bluetooth or USB, also on a phone): console and home computer games use it by themselves. In DOS games
-  its buttons press the same keys as the touch gamepad; choose them with *Pad*, then the gear. No driver is needed.
+- **Phone or tablet**: DOS and Windows programs get a touch gamepad over the picture (*Pad*; in DOS games on by itself on
+  touch screens).
+- **Gamepad** (Bluetooth or USB, also on a phone): console and home computer games use it by themselves. In DOS and Windows
+  programs its buttons press the same keys as the touch gamepad; choose them with *Pad*, then the gear. No driver is needed.
   The ⚙ on the pad sets which key each button sends; it is remembered per game.
 - **Hidden tab**: a program pauses when you switch to another tab and goes on when you come back.
   In a multiplayer room it keeps running, as the others wait for it; there only *Play/Pause* pauses it.
