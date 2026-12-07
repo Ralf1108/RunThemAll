@@ -503,10 +503,22 @@ export function initLobby($, appHooks) {
       // No answer after a few seconds: the relay is probably waking up (a cold start takes up to 90 s).
       relayAnswered = false;
       waking = setTimeout(() => {
-        if (!relayAnswered && !client.connected) $('np-enter').textContent = 'Waking up the relay, up to 90 seconds …';
+        if (!relayAnswered && !client.connected) $('np-enter').textContent = 'Waking up the relay, up to 2 minutes …';
       }, 4000);
-      await client.open(relayUrl, { type: 'enter', room: roomId, name: 'Player' },
-        { cipher, pairSalt, room: cleanRoomName(room), name: who || 'Player', again });
+      // A sleeping relay (cold start of a cloud container) can refuse the connection for a while
+      // instead of keeping it waiting: try again every few seconds for up to 2.5 minutes. Not on the
+      // way back into a room: reconnect() has its own tries.
+      for (const until = Date.now() + 150000; ;) {
+        try {
+          await client.open(relayUrl, { type: 'enter', room: roomId, name: 'Player' },
+            { cipher, pairSalt, room: cleanRoomName(room), name: who || 'Player', again });
+          break;
+        } catch (err) {
+          if (again || !err.message.startsWith('Cannot reach the relay') || Date.now() > until) throw err;
+          $('np-enter').textContent = 'Waking up the relay, up to 2 minutes …';
+          await new Promise((r) => { setTimeout(r, 4000); });
+        }
+      }
       if (again && !reconnecting) { // stopped meanwhile
         client.close();
         return false;
