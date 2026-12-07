@@ -2,6 +2,7 @@
 
 | Command | What | Needs |
 |---|---|---|
+| `npm run test:zip` | the old ZIP packing methods "shrink" and "implode" (`site/js/zip-old.js`) on four demo ZIPs | `npm run fetch` |
 | `npm run test:netplay` | encryption of multiplayer rooms, without a browser | relay |
 | `npm run test:e2e` | end to end, one game per platform for one player and one in multiplayer (`--all`: every demo); at most 5 players at a time ([e2e/README.md](browser/e2e/README.md)) | relay, `npm run fetch` done |
 | `npm run test:browser` | the site in a headless Edge or Chrome, about 20 minutes | relay, `npm run fetch` done |

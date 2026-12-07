@@ -164,7 +164,7 @@ test prints where.
 | lode | waits 55 s for the menu | a click on the one-player button: the first level |
 | hugo | the About box | Enter closes it: the house |
 | kye | Enter closes the charity note | arrow keys: Kye moves |
-| bangbang | clicks on *Game*, *New* | a click on *Aim!* opens the fire control, a click on *Fire!* shoots |
+| bangbang | clicks on *Game*, *New* | a click on *Aim!* opens the fire control, Enter shoots (the fire control is on the side of the player whose turn it is) |
 | dare | the note about the screen size | Enter closes it: "Choose Your Fate" |
 | hyperoid | the licence box | Enter closes it; the picture does not stand still (the rocks fly) |
 | arcade | Enter closes the Quick Help | F2: the maze of Pac-Man |

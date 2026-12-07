@@ -210,8 +210,8 @@
     "author": "Colin Garbutt",
     "homepage": "https://classicdosgames.com/game/Kye.html",
     "license": "shareware for charity, made to be passed on (no explicit licence)",
-    "url": "https://classicdosgames.com/online/win16/kye2.zip",
-    "sha256": "273561d5fb426d8cd3baa03313c178038bdc9a431ebf0182b694dbc407ae9328",
+    "url": "https://classicdosgames.com/files/games/colingarbutt/kye2.zip",
+    "sha256": "81a9c30dfedfe097bf962462a5b9874f020d379671c9424d821657629f50591f",
     "file": "win16/kye2.zip",
     "start": "KYE.EXE"
   },
@@ -224,8 +224,8 @@
     "author": "David B. Lutton II",
     "homepage": "https://classicdosgames.com/game/Bang!_Bang!.html",
     "license": "shareware, may be copied and distributed freely (text in the program)",
-    "url": "https://classicdosgames.com/online/win16/bangbang.zip",
-    "sha256": "704c83c07606338e312f5238dba7392b5da29c05628a1450cb97c5eb701832d4",
+    "url": "https://classicdosgames.com/files/games/davidbluttonii/bangbang.zip",
+    "sha256": "4ab656855853ec53cbff43d865596c370e80a0155709496d765e3f5125e34abb",
     "file": "win16/bangbang.zip",
     "start": "BANGBANG.EXE"
   },
@@ -238,8 +238,8 @@
     "author": "Cliff Bleszinski, published by Epic MegaGames",
     "homepage": "https://classicdosgames.com/game/Dare_to_Dream.html",
     "license": "shareware, free distribution allowed (LICENSE.DOC)",
-    "url": "https://classicdosgames.com/online/win16/dare2drm.zip",
-    "sha256": "c9fbd3c1e6e6383918de7b39b0164924ac5acd629419c2a5b06eedcbcbcad29d",
+    "url": "https://classicdosgames.com/files/games/epic/dare2drm.zip",
+    "sha256": "caf700db43dd1a558f8eec88d8423f13c5f03086ac6a13577976f3fef10acbdf",
     "file": "win16/dare2drm.zip",
     "start": "DARE2DRM.EXE"
   },
@@ -252,8 +252,8 @@
     "author": "Edward Hutchins",
     "homepage": "https://classicdosgames.com/game/Hyperoid.html",
     "license": "GPL-1.0-or-later",
-    "url": "https://classicdosgames.com/online/win16/hyperoid.zip",
-    "sha256": "0312592b97ea52993844445a528c277942116f52271b5364e4ddde06d263c347",
+    "url": "https://classicdosgames.com/files/games/hutchins/hyperoid.zip",
+    "sha256": "03fa06f2f842e873da70a612a646bc465638516c988265237de7716e47979c14",
     "file": "win16/hyperoid.zip",
     "start": "HYPEROID.EXE"
   },

@@ -1,7 +1,10 @@
 // Minimal ZIP reader/writer without dependencies.
-// Reading supports "stored" and "deflate" entries (via DecompressionStream),
-// writing produces "stored" entries. ZIP64 and encryption are not supported.
+// Reading supports "stored" and "deflate" entries (via DecompressionStream) and the old
+// "shrink" and "implode" of PKZIP 1.x (zip-old.js); writing produces "stored" entries.
+// ZIP64 and encryption are not supported.
 // Works in browsers and in Node.js (>= 22).
+
+import { explode, unshrink } from './zip-old.js';
 
 const SIG_EOCD = 0x06054b50;
 const SIG_CENTRAL = 0x02014b50;
@@ -70,6 +73,11 @@ export function listZip(data) {
   return entries;
 }
 
+function checked(bytes, entry) {
+  if (crc32(bytes) !== entry.crc) throw new Error(`Damaged file in the ZIP (wrong checksum): ${entry.name}`);
+  return bytes;
+}
+
 async function inflateRaw(bytes) {
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
   return new Uint8Array(await new Response(stream).arrayBuffer());
@@ -89,6 +97,13 @@ export async function readZipEntry(data, entry) {
   const raw = data.subarray(start, start + entry.compressedSize);
   if (entry.method === 0) return raw.slice();
   if (entry.method === 8) return inflateRaw(raw);
+  if (entry.method === 1) return checked(unshrink(raw, entry.size), entry);
+  if (entry.method === 6) {
+    // PKZIP 1.01 and 1.02 packed a little differently; the checksum tells which form it is.
+    for (const old of [false, true]) {
+      try { return checked(explode(raw, entry.size, entry.flags, old), entry); } catch (err) { if (old) throw err; }
+    }
+  }
   throw new Error(`Compression method ${entry.method} not supported: ${entry.name}`);
 }
 

@@ -1,6 +1,6 @@
 // Bang! Bang! (Windows 3.x, Boxedwine): a new game, the fire control, one shot.
 // Notes: README.md in this folder.
-import { click, finish, reacts, run, sleep, solo } from './game.mjs';
+import { click, finish, keys, reacts, run, sleep, solo } from './game.mjs';
 
 await run({
   async 'bangbang'() {
@@ -12,7 +12,8 @@ await run({
     await click(t, 82, 25, small); // New: only now "Aim!" can be chosen
     await sleep(5000);
     await reacts(t, () => click(t, 92, 17, small), 'Aim!: the fire control opens', 3000);
-    await reacts(t, () => click(t, 218, 58, small), 'Fire!: the shot', 1500);
+    // The fire control is on the side of the player whose turn it is, so no click: Enter is "Fire!".
+    await reacts(t, () => keys(t, ['Enter']), 'Fire!: the shot', 1500);
     await finish('bangbang', t);
   },
 });

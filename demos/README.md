@@ -103,9 +103,9 @@
 - A Win16 program built with Microsoft C; it runs (unlike the Open Watcom programs below).
 
 **Windows 3.x games from classicdosgames.com** (December 2026): Boxedwine with Wine 6. That site runs them in
-Boxedwine too. Where the download is an installer or a ZIP in an old format (methods "implode" or "shrink",
-which our ZIP reader does not know), we take the site's own package for its online player
-(`online/win16/<name>.zip`): the same files, already unpacked.
+Boxedwine too. Where the download is an installer, we take the site's own package for its online player
+(`online/win16/<name>.zip`): the same files, already unpacked. Four of the original ZIP files are packed with
+the old methods "implode" and "shrink" of PKZIP 1.x; our ZIP reader knows them (`site/js/zip-old.js`).
 
 - **Lode Runner: The Legend Returns, demo 1.00** (Presage Software, Sierra On-Line, 1994), https://classicdosgames.com/game/Lode_Runner%3A_The_Legend_Returns.html
   - Download: https://classicdosgames.com/files/games/presage/lodedemo.zip, file `demos/win16/lodedemo.zip` (2,117,485 bytes, unchanged)
@@ -116,17 +116,17 @@ which our ZIP reader does not know), we take the site's own package for its onli
   - Licence: `LICENSE.TXT` of the original ZIP allows distribution when nothing is sold and "all files remain
     present and unaltered". The unpacked package is not the original ZIP: strictly read this is not covered.
 - **Kye 2.0, shareware** (Colin Garbutt, 1992), https://classicdosgames.com/game/Kye.html
-  - Download: https://classicdosgames.com/online/win16/kye2.zip, file `demos/win16/kye2.zip` (34,421 bytes)
+  - Download: https://classicdosgames.com/files/games/colingarbutt/kye2.zip, file `demos/win16/kye2.zip` (36,904 bytes, unchanged)
   - Licence: shareware, the fee goes to the charity Save the Children; no licence text in the files.
 - **Bang! Bang! 1.00, shareware** (David B. Lutton II, 1990), https://classicdosgames.com/game/Bang!_Bang!.html
-  - Download: https://classicdosgames.com/online/win16/bangbang.zip, file `demos/win16/bangbang.zip` (32,999 bytes)
+  - Download: https://classicdosgames.com/files/games/davidbluttonii/bangbang.zip, file `demos/win16/bangbang.zip` (35,495 bytes, unchanged)
   - Licence: "This program is distributed as shareware. It may be copied and distributed freely" (About box).
   - A game starts with *Game*, *New*; only then *Aim!* can be chosen.
 - **Dare to Dream, shareware episode** (Cliff Bleszinski, Epic MegaGames, 1993), https://classicdosgames.com/game/Dare_to_Dream.html
-  - Download: https://classicdosgames.com/online/win16/dare2drm.zip, file `demos/win16/dare2drm.zip` (684,106 bytes)
+  - Download: https://classicdosgames.com/files/games/epic/dare2drm.zip, file `demos/win16/dare2drm.zip` (760,703 bytes, unchanged)
   - Licence: `LICENSE.DOC` in the ZIP allows the distribution of the shareware episode.
 - **Hyperoid 1.1** (Edward Hutchins, 1991), https://classicdosgames.com/game/Hyperoid.html
-  - Download: https://classicdosgames.com/online/win16/hyperoid.zip, file `demos/win16/hyperoid.zip` (59,339 bytes, with the source code)
+  - Download: https://classicdosgames.com/files/games/hutchins/hyperoid.zip, file `demos/win16/hyperoid.zip` (63,512 bytes, unchanged, with the source code)
   - Licence: GPL-1.0 or later (`READ.ME` and `COPYING.TXT` in the ZIP)
 - **Microsoft Return of Arcade, trial version** (Microsoft, 1996; Pac-Man by Namco), https://classicdosgames.com/game/Microsoft_Return_of_Arcade.html
   - Download: https://classicdosgames.com/online/win16/roatrial.zip, file `demos/win16/roatrial.zip` (646,166 bytes): the first two levels of Pac-Man.

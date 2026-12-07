@@ -17,6 +17,7 @@ npm run serve   # http://localhost:8080
 | `npm run fetch:force` | downloads everything again, also what is already there |
 | `node scripts/fetch-runtimes.mjs --require-build` | stops with an error if the own Boxedwine build is missing, instead of using the release's emulator without netplay (the Pages workflow does this) |
 | `npm run serve:no-coi` | server without the COOP/COEP headers, like GitHub Pages |
+| `npm run test:zip` | the old ZIP packing methods "shrink" and "implode" on four demo ZIPs; needs `npm run fetch`, no relay |
 | `npm run test:netplay` | multiplayer encryption and man-in-the-middle tests; needs a relay on `ws://localhost:8090` (BlindSwitch: `go run ./cmd/blindswitch -config config.dev.json` in its checkout, see below; or `RELAY=…`) |
 
 ## Update the emulators
@@ -172,6 +173,7 @@ site/                  the website (this is what gets published)
   js/ejs-netplay.js    netplay for console games: shared inputs in lockstep (EmulatorJS)
   js/wine-net.js       netplay for Windows programs: virtual LAN for Boxedwine's sockets
   js/zip.js            reads and writes ZIP files (no dependencies)
+  js/zip-old.js        the old packing methods "shrink" and "implode" of PKZIP 1.x
   js/goatcounter-count.js  GoatCounter's script for counting page visits (ISC licence)
   boxedwine/, jsdos/, emulatorjs/, v86/, demos/   created by the fetch script (not in git)
 demos/demos.json       list of demos
@@ -179,6 +181,7 @@ demos/local/           demo files stored in the repository
 demos/pictures/        pictures in the demo list (covers, logos, title screens)
 docs/                  documentation, docs/images/ has the README screenshots
 tests/browser/         tests of the site in a headless browser (npm run test:browser, see tests/README.md)
+tests/zip.test.mjs     old ZIP packing methods (npm run test:zip)
 tests/netplay/         multiplayer encryption and man-in-the-middle tests (npm run test:netplay)
 scripts/
   fetch-runtimes.mjs   downloads emulators, licences and source code
