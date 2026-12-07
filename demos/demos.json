@@ -602,6 +602,36 @@
     "system": "nes"
   },
   {
+    "id": "witchnwiz",
+    "title": "Witch n' Wiz",
+    "platform": "NES",
+    "emulator": "EmulatorJS (FCEUmm)",
+    "description": "Homebrew puzzle platformer: a witch frees her wizard by clearing every monster of a room. 2nd place in the NESdev competition 2020/21.",
+    "author": "Matt Hughson",
+    "homepage": "https://github.com/mhughson/mbh-A53-witchnwiz",
+    "license": "MIT",
+    "url": "https://github.com/mhughson/mbh-A53-witchnwiz/releases/download/v1.0.0-nesdevcompo/witchnwiz_2021_02_22_nes_dev_v_1_0_0.nes",
+    "sha256": "5ff6c6c633683e43966c24205747a7526bbaa11f5bb0174ef7f33abc20411e16",
+    "file": "nes/witchnwiz.nes",
+    "start": "witchnwiz.nes",
+    "system": "nes"
+  },
+  {
+    "id": "twindragons",
+    "title": "Twin Dragons (alpha)",
+    "platform": "NES",
+    "emulator": "EmulatorJS (FCEUmm)",
+    "description": "Homebrew platformer with a small dragon that spits fire. Early version from 2019.",
+    "author": "Garydos",
+    "homepage": "https://github.com/Garydos/twin-dragons-nes",
+    "license": "Zlib",
+    "url": "https://github.com/Garydos/twin-dragons-nes/releases/download/alpha-v1.0/twin_dragons.nes",
+    "sha256": "dc03a714636b0fd0cf2246475073baba1fcc82ba9d4ac7e55cac5ea8804f0598",
+    "file": "nes/twin_dragons.nes",
+    "start": "twin_dragons.nes",
+    "system": "nes"
+  },
+  {
     "id": "ucity",
     "title": "µCity",
     "platform": "Game Boy / Color",

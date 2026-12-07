@@ -53,9 +53,11 @@ programs and operating systems, and the title screen when nothing else exists.
 | tinycore | Tiny Core Linux logo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tcl_logo.png) | CC BY-SA 3.0, Nickispeaki |
 | tombraider | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Tomb_Raider_(1996).png) | cover of the publisher (Eidos), fair use |
 | trex64 | the game's icon | [repository](https://github.com/maciejmalecki/trex64/blob/master/docs/icon.png) | MIT, Maciej Małecki |
+| twindragons | first level (the title is only text) | recorded by scripts/demo-pictures.mjs | zlib, like the game |
 | ucity | title screen | recorded by scripts/demo-pictures.mjs | GPL-3.0, like the game |
 | warcraft | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Warcraft_-_Orcs_%26_Humans_Coverart.png) | cover of the publisher (Blizzard), fair use |
 | warcraft2 | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Warcraft-2-Tides-Of-Darkness-Pc.jpg) | cover of the publisher (Blizzard), fair use |
+| witchnwiz | title screen | recorded by scripts/demo-pictures.mjs | MIT, like the game |
 
 ## Adding a picture
 

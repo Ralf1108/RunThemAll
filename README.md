@@ -50,8 +50,8 @@ Free games, programs and operating systems, ready to try:
 - **DOS**: Keen Dreams, Commander Keen 4, Duke Nukem II, Lemmings, Raptor, The Incredible Machine, Warcraft, Grand Theft Auto, Tomb Raider,
   Dark Forces, Indiana Jones and the Fate of Atlantis, Boppin', and for multiplayer Doom, Heretic, Duke Nukem 3D, Quake, Descent and
   Warcraft II (shareware and demos)
-- **Retro**: T-Rex 64 and PADD WS (C64), Pink Wall, Horizontal Shooter, Kit's Rooftop Run and BOT MANAGER (SNES), Nova the Squirrel, Thwaite, Double Action
-  Blaster Guys and RHDE (NES, the last three for two players), µCity, Libbet, Geometrix and Big2Small (Game Boy)
+- **Retro**: T-Rex 64 and PADD WS (C64), Pink Wall, Horizontal Shooter, Kit's Rooftop Run and BOT MANAGER (SNES), Nova the Squirrel, Witch n' Wiz, Twin Dragons, Thwaite,
+  Double Action Blaster Guys and RHDE (NES, the last three for two players), µCity, Libbet, Geometrix and Big2Small (Game Boy)
 
 Where they come from: [demos/README.md](demos/README.md)
 

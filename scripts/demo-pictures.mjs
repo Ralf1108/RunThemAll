@@ -32,6 +32,8 @@ const WHEN = {
   paddws: { wait: 20 },
   rooftoprun: { wait: 5 },
   botmanager: { wait: 5 },
+  witchnwiz: { before: 14, keys: ['Enter'], wait: 3 },
+  twindragons: { before: 6, keys: ['Enter'], wait: 5 }, // the title is only text: the first level
 };
 
 // In the page: takes the area, cuts away the black border and makes the picture WIDTH pixels wide.

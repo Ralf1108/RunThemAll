@@ -349,6 +349,20 @@ All DOS demos run (tested 25 Nov 2026, the multiplayer demos 28 Nov 2026, the te
 - Licence: GNU All-Permissive, https://github.com/pinobatch/rhde-nes/blob/master/LICENSE.txt
 - A game for two players; each picks a race, then both build and fight.
 
+**Witch n' Wiz 1.0.0 (NESdev competition version)**: NES, EmulatorJS with FCEUmm
+- Author: Matt Hughson, https://github.com/mhughson/mbh-A53-witchnwiz
+- Download: https://github.com/mhughson/mbh-A53-witchnwiz/releases/download/v1.0.0-nesdevcompo/witchnwiz_2021_02_22_nes_dev_v_1_0_0.nes
+- File: `demos/nes/witchnwiz.nes` (65,552 bytes, unchanged)
+- Licence: MIT, https://github.com/mhughson/mbh-A53-witchnwiz/blob/master/LICENSE
+- Puzzle platformer, 2nd place in the NESdev competition 2020/21. Start on the title opens the menu; the cursor is on *Continue*, *New Game* is above it.
+
+**Twin Dragons alpha 1.0**: NES, EmulatorJS with FCEUmm
+- Author: Garydos, https://github.com/Garydos/twin-dragons-nes
+- Download: https://github.com/Garydos/twin-dragons-nes/releases/download/alpha-v1.0/twin_dragons.nes
+- File: `demos/nes/twin_dragons.nes` (40,976 bytes, unchanged)
+- Licence: zlib, https://github.com/Garydos/twin-dragons-nes/blob/master/LICENSE
+- An early version from 2019 with a few levels.
+
 **µCity 1.3**: Game Boy Color, EmulatorJS with Gambatte
 - Author: Antonio Niño Díaz, https://github.com/AntonioND/ucity
 - Download: https://github.com/AntonioND/ucity/releases/download/v1.3/ucity.gbc
@@ -395,6 +409,7 @@ All DOS demos run (tested 25 Nov 2026, the multiplayer demos 28 Nov 2026, the te
 | [The Uni Games](https://github.com/ricardoquesada/c64-the-uni-games) (Ricardo Quesada) | C64 | Apache-2.0 | a race starts with Space (C64 keyboard, see above); not finished |
 | [TinyBubbles](https://github.com/SPixs/TinyBubbles) (SPixs) | C64 | GPL-3.0 | shows wrong characters instead of its graphics in VICE (EmulatorJS) |
 | [C-Dogs SDL 2.5](https://github.com/cxong/cdogs-sdl) (Cong Xu) | Windows | GPL-2.0, data CC-BY/CC0/CC-BY-SA | runs with Wine 11, but its campaigns include tributes named after other brands ("Doom", "Wolfenstein"), and some old sounds were sampled from films (doc/README_DATA.md) |
+| [Super Tilt Bro](https://github.com/sgadrat/super-tilt-bro) (sgadrat) | NES | WTFPL | a fighting game for two; the ROM is only on itch.io (no release file on GitHub), and the full version needs the "Rainbow" mapper that FCEUmm does not have |
 | [Teeworlds 0.7.5](https://github.com/teeworlds/teeworlds) | Windows | zlib, data CC-BY-SA | not tried: OpenGL 1.x with quads and 3D textures, unknown in Boxedwine's WebGL |
 | [Space Rescue Squad](https://github.com/undisbeliever/space-rescue-squad) (undisbeliever) | Super Nintendo | code zlib, **graphics only for this game** | no permission to share the graphics |
 | [BomberWorld](https://github.com/1r3n33/bomberworld) (1r3n33) | Super Nintendo | no licence | no licence |

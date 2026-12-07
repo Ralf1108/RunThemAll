@@ -121,6 +121,8 @@ versions, licence texts and the games that were checked but not included: [demos
 | Thwaite 0.04 | Damian Yerrick | GPL-3.0 (source in the linked repository) | github.com/pinobatch/thwaite-nes |
 | Double Action Blaster Guys v2 | NovaSquirrel | zlib | github.com/NovaSquirrel/DABG |
 | RHDE: Furniture Fight 0.07 | Damian Yerrick, NovaSquirrel | GNU All-Permissive | github.com/pinobatch/rhde-nes |
+| Witch n' Wiz 1.0.0 (NESdev competition version) | Matt Hughson | MIT | github.com/mhughson/mbh-A53-witchnwiz |
+| Twin Dragons alpha 1.0 | Garydos | zlib | github.com/Garydos/twin-dragons-nes |
 | Libbet and the Magic Floor 0.08 | Damian Yerrick | zlib | github.com/pinobatch/libbet |
 | Geometrix 1.0.0 | Antonio Niño Díaz | GPL-3.0 (source in the linked repository) | github.com/AntonioND/geometrix |
 | Big2Small 1.0.0 | Matthew D. Steele | GPL-3.0 (source in the linked repository) | github.com/mdsteele/big2small |
