@@ -378,6 +378,10 @@ CD tracks next to a `.cue` are not listed; the `.cue` is started with all its tr
 - Remembers size and CRC32 of every user file at start.
 - `changedFiles()` compares the current state in the emulator with it.
 - `downloadChanges()` creates a ZIP (`zip.js`), `writeBack()` writes into the original folder.
+- ZIP files (`zip.js`): the page unpacks them itself and gives the files to the emulator. It reads
+  "stored", "deflate" (the browser's `DecompressionStream`) and the old "shrink" and "implode" of
+  PKZIP 1.x (`zip-old.js`, own code; the CRC-32 of every such file is checked). "Implode" of PKZIP 1.01
+  and 1.02 differs in the shortest copy: the reader tries the usual form first, the checksum decides.
 - `supportsFileSync` tells whether saving/writing back is possible.
 
 ### 5.6 Multiplayer: relay and encryption
@@ -420,7 +424,10 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
 - **Connecting.** The page waits up to 2 minutes for the relay's first answer: the public relay
   runs in a cloud container that sleeps when nobody uses it and needs up to 90 s to wake up
   (cold start). After 4 s without an answer the button says "Waking up the relay, up to 90
-  seconds …". A new room costs a proof of work after that (`proof` message, about a second).
+  seconds …". A relay that refuses the connection while it starts (seen on Azure) is tried again
+  every 4 s for up to 2.5 minutes (`enter()` in `lobby.js`, button text "Waking up the relay, up to 2
+  minutes …"); only then the error shows. A wrong relay address therefore also takes that long to fail.
+  A new room costs a proof of work after that (`proof` message, about a second).
 - **Replay protection.** Data counts only from a session that proved to be live (its hello lists
   the receiver's own fresh session) and only with a higher sequence number than before.
 - **PCs (v86).** The frames go through `pc-net.js`: MAC addresses, the sender's session and the
@@ -527,11 +534,14 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
 | Two tabs of one browser window, host or guest starts Doom, the other one presses *Join* (local relay) | both play deathmatch; the host joining a guest starts a round |
 | Join question: own file, demo for one player (Nova), *Not now* and *Join* in the list (Doom), other program running, invitation link | name only; nothing offered; plays with the other one; a line instead of a dialog; no question |
 | End-to-end tests (`npm run test:e2e`, headless Edge, local relay): Doom, Heretic, Duke Nukem 3D, Nova, OpenTTD | both connect over the relay, each player fires once (ammo display changes), NES pictures the same on both, OpenTTD client joins |
-| End-to-end tests of the other 15 demos (one tab each; `npm run test:e2e` runs one game per platform, `--all` every demo) | each gets into the game or to the desktop and answers an input (its picture changes) |
+| End-to-end tests of the other demos for one player (one tab each; `npm run test:e2e` runs one game per platform, `--all` every demo) | each gets into the game or to the desktop and answers an input (its picture changes) |
 | End-to-end tests of the NES games for two (Thwaite, Double Action Blaster Guys, RHDE) and the Game Boy games (Libbet, Geometrix, Big2Small) | the input of player 2 (the guest) shows on both screens; the Game Boy games answer an input |
 | OpenTTD (Wine 6, multithreaded), two tabs in a room (local relay, Boxedwine build 3) | *Start server* in one, *Search LAN* in the other finds it; the client loads the map (256 x 256) and stays in the game (45 s seen) |
 | Duke Nukem 3D (shareware), two browsers | COMMIT connects; the "master" picks *New Game*, both in E1L1 |
 | Quake (shareware), two browsers (end-to-end test, 6 Dec 2026) | the host is a server in E1M1, the guest finds it over IPX and comes in; both fire |
+| Windows 3.x games (7 Dec 2026, Wine 6, one end-to-end test each): Lode Runner: The Legend Returns, Hugo's Horrific Adventure, Kye, Bang! Bang!, Dare to Dream, Hyperoid, Return of Arcade; 32 bit: 3D Ultra Pinball | each starts and answers an input; Lode Runner shows its menu after about 50 s |
+| ZIP files packed with "shrink" and "implode" (`npm run test:zip`: the original ZIPs of Kye, Bang! Bang!, Dare to Dream, Hyperoid) | 17 and 59 files unpack with the right size and checksum; the four games start from them |
+| Gamepad made up in the browser (`tests/browser/gamepad.test.mjs`): Keen Dreams (DOS), Kye (Windows) | D-pad, left stick and Start press the keys of the mapping; a held button is marked on the touch gamepad |
 | Descent and Warcraft II (shareware), two tabs (end-to-end tests, 7 Dec 2026) | set up in the menus of the game: one starts a network game over IPX, the other one finds and joins it; both are in the game and packets flow |
 | Warcraft: Orcs & Humans (demo), two tabs, *Network Game* (7 Dec 2026) | both connect, but about every second start ends in "demo failure 32/37" on both sides: not marked as multiplayer |
 | Tiny Core in two browsers, encrypted room | DHCP 192.168.77.10 / .11, ping ~1.9 ms |
@@ -549,7 +559,7 @@ home computers, BIOS files, CD images with `.cue`, muting Boxedwine and v86 with
 
 ## 8. Open points
 
-State on 3 Dec 2026, for whoever continues (also a new session):
+State on 7 Dec 2026, for whoever continues (also a new session):
 
 - **C64 keyboard:** only the joystick reaches VICE (EmulatorJS: arrows, X = fire); keys of the C64
   keyboard like F1 or Space do not (seen 4 Dec 2026 with Snake64 and The Uni Games, which need them).
@@ -575,8 +585,8 @@ State on 3 Dec 2026, for whoever continues (also a new session):
   proxy. `npm run test:netplay` covers the encryption without a browser.
 - **Not seen yet on the public relay:** a full Doom round with *Restart for 2 players* (one test
   by the owner dropped out of the room once; the relay had been redeployed at that time, cause
-  not confirmed), and whether Azure keeps a WebSocket open through a 90 s cold start (if it
-  refuses at once, the page should retry by itself).
+  not confirmed). Azure refuses a WebSocket during a cold start; the page now tries again by itself
+  (5.6, *Connecting*). That retry was written on 7 Dec 2026 and not tested against the real relay.
 - **Boxedwine build:** a rebuild raises `BUILD_NUMBER` in `scripts/build-boxedwine.mjs`; after the
   first deploy of a new build its SHA-256 (printed by the publish job) goes into `BUILD_SHA256`
   (see [development.md](development.md)).
@@ -587,7 +597,15 @@ State on 3 Dec 2026, for whoever continues (also a new session):
 - EmulatorJS save games are stored in the browser (IndexedDB), not in the opened folder.
 - No Amiga demo yet: the free games tested do not run with AROS or have unclear rights to their graphics.
 - Win16 programs built with Open Watcom crash in Boxedwine at start; cause unknown.
-- ZIP files packed with the old PKZIP method "Implode" cannot be opened.
+- ZIP files packed with the PKZIP 0.9 methods "reduce" (2 to 5) cannot be opened; none was seen so far.
+- **Gamepads** in DOS and Windows programs were only tested with a made-up gamepad
+  (`tests/browser/gamepad.test.mjs`), never with a real one. A gamepad that the browser does not report in
+  the "standard" layout may have wrong buttons. The gamepad presses keys only, it moves no mouse.
+- **Win16 programs with `WAVEMIX.DLL`** (Indiana Jones and his Desktop Adventures, Full Tilt! 2 Pinball) stay at
+  their loading screen in Boxedwine with Wine 6; the cause was not looked into (demos/README.md).
+- **Demos without an explicit licence** (old demos and trial versions made to be passed on, e.g. Lemmings, Grand
+  Theft Auto, Lode Runner, Return of Arcade) are in the list by the owner's decision. Hugo's Horrific Adventure is
+  the unpacked package of classicdosgames.com, while its licence asks for the unchanged original ZIP.
 - Multiplayer:
   - **PAKE, once the libraries are mature.** A password-authenticated key exchange (CPace, an IETF
     draft; or SPAKE2) between every pair of players, with room name and password as the secret,

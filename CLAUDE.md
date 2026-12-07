@@ -48,6 +48,12 @@ site in `site/`, published by GitHub Pages.
 - A picture `demos/pictures/<id>.webp`, with source and licence in demos/pictures/README.md.
 - An end-to-end test `tests/browser/e2e/<id>.test.mjs` (helpers in `game.mjs`, notes in its README).
 - A line in THIRD_PARTY_NOTICES.md and in demos/README.md (also for games that were tried and rejected).
+- Old DOS and Windows 3.x shareware: classicdosgames.com has fixed downloads (`files/games/…`) and, where the
+  original is an installer, the unpacked game of its online player (`online/zip/` for DOS, `online/win16/` for
+  Windows 3.x). Prefer the original ZIP when it holds the game itself; the ZIP reader also knows the old methods
+  "shrink" and "implode" (`site/js/zip-old.js`).
+- Optional for DOS and Windows games: `pad` with the keys of gamepad buttons that differ from the defaults.
+- Run `npm run fetch` after every change of `demos/demos.json`: the page reads `site/demos/demos.json`.
 
 ## Commands
 
@@ -58,6 +64,7 @@ npm run test:zip         # the old ZIP methods "shrink" and "implode", a second;
 npm run test:netplay     # multiplayer encryption tests; needs a relay on ws://localhost:8090:
                          #   cd ../Blindswitch && go run ./cmd/blindswitch -config config.dev.json
 npm run test:browser     # the site in a headless browser, about 20 minutes; needs the same relay
+                         #   (one file alone is quick, e.g. node tests/browser/gamepad.test.mjs)
 npm run test:e2e         # end to end, one game per platform (--all: every demo), at most 5 players at once; same relay
 npm run update           # shows new versions of Boxedwine, js-dos and v86 (update:apply writes them)
 ```
