@@ -143,6 +143,16 @@ export async function startDemo(t, id) {
       const item = [...document.querySelectorAll('.demo-item')].find((b) => b.querySelector('.demo-name').textContent === title);
       if (item) { item.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); return true; }
     }
+    // In a room the list shows only the multiplayer demos: show all and look again.
+    const all = document.getElementById('demos-room-toggle');
+    if (all?.offsetParent && all.textContent === 'Show all demos') {
+      all.click();
+      for (const tile of document.querySelectorAll('.demo-tile')) {
+        if (tile.getAttribute('aria-expanded') !== 'true') tile.click();
+        const item = [...document.querySelectorAll('.demo-item')].find((b) => b.querySelector('.demo-name').textContent === title);
+        if (item) { item.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); return true; }
+      }
+    }
     return false;
   })()`);
   if (!found) throw new Error(`Demo ${id} not found on the page`);

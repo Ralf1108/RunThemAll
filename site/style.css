@@ -335,6 +335,8 @@ select {
 .demos-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: .9rem; }
 .demos-head h2 { margin: 0 0 .2rem; }
 .demos-head .muted { margin: 0; font-size: .9rem; }
+.demos-room { margin: 0 0 .8rem; font-size: .9rem; color: var(--muted); }
+.demos-room[hidden] { display: none; }
 .carousel-nav { display: flex; gap: .4rem; flex: none; }
 .carousel-btn { width: 2.25rem; height: 2.25rem; padding: 0; display: inline-grid; place-items: center; }
 .carousel-btn:disabled { opacity: .35; cursor: default; }

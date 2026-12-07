@@ -155,7 +155,7 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      **Join question**: once the program of a member runs (`running`, sent when the emulator is loaded, so that
      the others do not start before it), everybody else is told once per start (`start`, a random ID,
      remembered in sessionStorage). For a demo for several players (`multiplayer` in demos.json: Doom,
-     Heretic, Duke Nukem 3D, Quake, Descent, Warcraft II, OpenTTD; marked *Multiplayer* in the demo list) the page asks *Join …?* and
+     Heretic, Duke Nukem 3D, Quake, Descent, Warcraft II, OpenTTD; marked *Multiplayer* in the demo list; in a room the demo list shows only these, with a link *Show all demos*) the page asks *Join …?* and
      starts the same demo; a demo for one player is not offered (no question, no *Join*, the invitation
      link has no demo); for own files it only tells the file name. A page that runs another program gets a line below the picture
      instead of a dialog. *Join* next to a member in the list does the same later. The network game of

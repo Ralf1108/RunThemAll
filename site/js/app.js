@@ -1454,11 +1454,41 @@ $('input-own-os').addEventListener('change', (e) => {
   if (file) exclusively(() => openWorkspace(() => fromFileList([file]), { program: file.name, system: 'pc' }));
 });
 
+// In a multiplayer room the list shows only the demos to play together (`multiplayer` in demos.json);
+// a link below the heading shows all of them again (a PC or a Windows program also has a network there).
+let allDemos = [];
+let roomShowsAll = false;
+let shownDemos = ''; // what the carousel shows now: 'all' or 'multiplayer'
+function updateDemoFilter() {
+  if (!allDemos.length) return;
+  const room = inRoom();
+  if (!room) roomShowsAll = false;
+  const only = room && !roomShowsAll;
+  $('demos-room').hidden = !room;
+  $('demos-room-text').textContent = only
+    ? 'You are in a room: only the demos to play together are shown.'
+    : 'You are in a room: all demos are shown.';
+  $('demos-room-toggle').textContent = only ? 'Show all demos' : 'Only multiplayer demos';
+  const want = only ? 'multiplayer' : 'all';
+  if (want === shownDemos) return; // do not close an open list when only the members change
+  shownDemos = want;
+  renderDemoTree(only ? allDemos.filter((d) => d.multiplayer) : allDemos);
+}
+$('demos-room-toggle').addEventListener('click', () => {
+  roomShowsAll = !roomShowsAll;
+  updateDemoFilter();
+});
+netplayClient.addEventListener('members', updateDemoFilter);
+netplayClient.addEventListener('close', updateDemoFilter);
+// Leaving with the button sends no event; lobby.js closes the room in its own click handler.
+$('np-leave').addEventListener('click', () => setTimeout(updateDemoFilter));
+
 const demoList = fetch('demos/demos.json')
   .then((r) => (r.ok ? r.json() : null))
   .then((list) => {
     if (!list?.length) return [];
-    renderDemoTree(list);
+    allDemos = list;
+    updateDemoFilter();
     $('demos').hidden = !$('run').hidden || !$('choose').hidden;
     return list;
   })
