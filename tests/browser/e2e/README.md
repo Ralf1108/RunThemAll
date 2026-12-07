@@ -169,6 +169,8 @@ test prints where.
 | hyperoid | the licence box | Enter closes it; the picture does not stand still (the rocks fly) |
 | arcade | Enter closes the Quick Help | F2: the maze of Pac-Man |
 | pinball3d | waits 60 s | Enter closes the welcome box |
+| fulltilt | the table | F2: a new game ("Player 1" on the display) |
+| yoda | Enter × 6 through the notes of WavMix32, then the first map | Down: Luke walks |
 | botmanager | Enter × 2: chapter 1 | Right: the next lane (only the bottom of the screen; letters fall above) |
 
 - The js-dos hint "Click to capture mouse" stays over the picture; it does not matter for the keys.

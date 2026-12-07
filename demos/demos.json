@@ -132,6 +132,35 @@
     "start": "PINBALL.EXE"
   },
   {
+    "id": "yoda",
+    "title": "Yoda Stories (Demo)",
+    "platform": "Windows (32 bit)",
+    "emulator": "Boxedwine (Wine 6)",
+    "description": "Small adventures with Luke Skywalker from 1997: Yoda sends you on a mission, every game builds a new world. At the start press Enter a few times: the sound library tells what it found. Walk with the arrow keys or the mouse.",
+    "author": "LucasArts",
+    "homepage": "https://classicdosgames.com/game/Yoda_Stories.html",
+    "license": "demo, made to be passed on (no explicit licence)",
+    "url": "https://classicdosgames.com/files/games/lucasarts/yodademo.exe",
+    "sha256": "4e29f4d1009ea2f2cca1c003b40539a4f79adea67fa4fc6829bdd89dff91f3c6",
+    "file": "windows/yodademo.zip",
+    "start": "YodaDemo.exe"
+  },
+  {
+    "id": "fulltilt",
+    "title": "Full Tilt! Pinball (Demo)",
+    "platform": "Windows (32 bit)",
+    "emulator": "Boxedwine (Wine 6)",
+    "description": "The pinball table \"Space Cadet\" from 1995, which later came with Windows as 3D Pinball. F2: new game, Space: plunger, Z and /: flippers.",
+    "author": "Cinematronics, published by Maxis",
+    "homepage": "https://classicdosgames.com/game/Full_Tilt!_Pinball.html",
+    "license": "demo, made to be passed on (no explicit licence)",
+    "url": "https://classicdosgames.com/files/games/cinematronics/tilt95.zip",
+    "sha256": "9fd1a4c00ba21b05b48d3249b8ae35a5a8a1bc9bce7241625ad9108f3127131d",
+    "strip": "FULLDEMO/",
+    "file": "windows/tilt95.zip",
+    "start": "DEMO.EXE"
+  },
+  {
     "id": "cotw",
     "title": "Castle of the Winds 1",
     "platform": "Windows 3.x (16 bit)",

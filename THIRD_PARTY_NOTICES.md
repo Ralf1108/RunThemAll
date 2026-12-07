@@ -90,6 +90,8 @@ versions, licence texts and the games that were checked but not included: [demos
 | Castle of the Winds 1.1A | Rick Saada (SaadaSoft) | no explicit licence; released as freeware by the author | classicdosgames.com |
 | Code Breaker | Brian Raiter | GPL-2.0 or later (source in the ZIP) | muppetlabs.com/~breadbox |
 | 3D Ultra Pinball, demo | Dynamix / Sierra On-Line | demo, no explicit licence; made to be passed on | classicdosgames.com |
+| Full Tilt! Pinball, Windows 95 demo 0.20 ("Space Cadet") | Cinematronics / Maxis | demo, no explicit licence; made to be passed on | classicdosgames.com |
+| Yoda Stories, demo 1.00 | LucasArts | demo, no explicit licence; made to be passed on | classicdosgames.com |
 | Lode Runner: The Legend Returns, demo 1.00 | Presage Software / Sierra On-Line | demo, no explicit licence; made to be passed on | classicdosgames.com |
 | Hugo's Horrific Adventure 1.5, shareware | David P. Gray | shareware; distribution allowed when nothing is sold (`LICENSE.TXT`) | classicdosgames.com |
 | Kye 2.0, shareware | Colin Garbutt | shareware for the charity Save the Children, no explicit licence | classicdosgames.com |

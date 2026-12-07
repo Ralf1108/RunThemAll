@@ -32,6 +32,7 @@ programs and operating systems, and the title screen when nothing else exists.
 | duke2 | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Duke_Nukem_II_Cover.jpg) | cover of the publisher (Apogee), fair use |
 | duke3d | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Duke_Nukem_3D_Coverart.png) | cover of the publisher (3D Realms / FormGen), fair use |
 | fateofatlantis | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Fate_of_Atlantis_artwork.jpg) | cover of the publisher (LucasArts), fair use |
+| fulltilt | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Full_Tilt!_Pinball_coverart.png) | cover of the publisher (Maxis), fair use |
 | geometrix | title screen | recorded by scripts/demo-pictures.mjs | GPL-3.0, like the game |
 | gta | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:GTA_-_Box_Front.jpg) | cover of the publisher (BMG Interactive), fair use |
 | heretic | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Heretic_game_cover.png) | cover of the publisher (id Software / Raven), fair use |
@@ -66,6 +67,7 @@ programs and operating systems, and the title screen when nothing else exists.
 | warcraft | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Warcraft_-_Orcs_%26_Humans_Coverart.png) | cover of the publisher (Blizzard), fair use |
 | warcraft2 | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Warcraft-2-Tides-Of-Darkness-Pc.jpg) | cover of the publisher (Blizzard), fair use |
 | witchnwiz | title screen | recorded by scripts/demo-pictures.mjs | MIT, like the game |
+| yoda | box cover | [Wikipedia](https://en.wikipedia.org/wiki/File:Star_Wars_-_Yoda_Stories_Coverart.png) | cover of the publisher (LucasArts), fair use |
 
 ## Adding a picture
 

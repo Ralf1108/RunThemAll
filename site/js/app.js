@@ -1143,7 +1143,7 @@ function savedDemoOptions() {
 /** Options for starting a demo: general settings < what the demo needs < what the user chose for it. */
 function demoOptions(demo) {
   const own = savedDemoOptions()[demo.id] ?? {};
-  const fromDemo = Object.fromEntries(['wine', 'args', 'cycles', 'memory'].filter((k) => demo[k]).map((k) => [k, demo[k]]));
+  const fromDemo = Object.fromEntries(['wine', 'args', 'cycles', 'memory', 'bpp'].filter((k) => demo[k]).map((k) => [k, demo[k]]));
   const merged = { ...fromDemo, ...own };
   if ('bpp' in merged) merged.bpp = Number(merged.bpp);
   if ('memory' in merged) merged.memory = Number(merged.memory);

@@ -135,7 +135,17 @@ the old methods "implode" and "shrink" of PKZIP 1.x; our ZIP reader knows them (
   https://classicdosgames.com/game/3D_Ultra_Pinball.html
   - Download: https://classicdosgames.com/files/games/sierra/pbdemo.exe (a self-unpacking ZIP), file `demos/windows/pbdemo.zip` (2,171,673 bytes, unchanged)
   - Licence: demo, no licence text about passing it on. The demo ends after five minutes.
-- Lode Runner, Return of Arcade and 3D Ultra Pinball have no explicit licence, like Lemmings, Warcraft and
+- **Full Tilt! Pinball, Windows 95 demo 0.20** (Cinematronics, Maxis, 1995): the table "Space Cadet", 32 bit,
+  https://classicdosgames.com/game/Full_Tilt!_Pinball.html
+  - Download: https://classicdosgames.com/files/games/cinematronics/tilt95.zip; file `demos/windows/tilt95.zip` (3,223,314 bytes): the same files, the
+    folder `FULLDEMO/` with the game moved to the top (`strip`). The installer and DirectX stay unused.
+  - Licence: demo, no licence text in the files.
+- **Yoda Stories, demo 1.00** (LucasArts, 1997), 32 bit, https://classicdosgames.com/game/Yoda_Stories.html
+  - Download: https://classicdosgames.com/files/games/lucasarts/yodademo.exe (a self-unpacking ZIP), file `demos/windows/yodademo.zip` (3,282,625 bytes,
+    unchanged)
+  - Licence: demo, no licence text in the files.
+  - At the start WavMix32 shows a few boxes about the sound device; Enter closes each.
+- Lode Runner, Return of Arcade, 3D Ultra Pinball, Full Tilt! Pinball and Yoda Stories have no explicit licence, like Lemmings, Warcraft and
   Grand Theft Auto under DOS.
 
 ### DOS
@@ -434,6 +444,8 @@ All DOS demos run (tested 25 Nov 2026, the multiplayer demos 28 Nov 2026, the te
 | [Indiana Jones and his Desktop Adventures, preview](https://classicdosgames.com/game/Indiana_Jones_and_his_Desktop_Adventures.html) (LucasArts) | Windows 3.x | demo, no explicit licence | stays at "Loading Game Data" in Boxedwine with Wine 6 (waited three minutes) |
 | [Full Tilt! 2 Pinball, Windows 3.1 demo](https://classicdosgames.com/game/Full_Tilt!_2_Pinball.html) (Maxis) | Windows 3.x | demo, no explicit licence | stays at its loading picture in Boxedwine with Wine 6; like Indiana Jones it uses `WAVEMIX.DLL` |
 | Civilization II demo (MicroProse) | Windows 3.x | demo | no fixed download found (December 2026) |
+| [Sonic CD, preview 1.0](https://classicdosgames.com/game/Sonic_CD.html) (Sega) | Windows 95 | demo, no explicit licence | needs 256 colours (`bpp: 8`) and its DLLs from `RDX/` next to the game; then the title has wrong colours and the game ends after Enter (Wine 6) |
+| Windows 95 demos that are installers: [Worms 2](https://classicdosgames.com/game/Worms_2.html), [Jazz Jackrabbit 2](https://classicdosgames.com/game/Jazz_Jackrabbit_2.html), [SimCity 2000](https://classicdosgames.com/game/SimCity_2000.html), [Earthworm Jim](https://classicdosgames.com/game/Earthworm_Jim.html), [Claw](https://classicdosgames.com/game/Claw.html) | Windows 95 | demos and shareware | the download is an installer (InstallShield or its own format), not the game; `npm run fetch` cannot unpack it. Not tried further |
 | [Famidash](https://github.com/tfdsoft/famidash) (tfdsoft) | NES | MIT | fan game of another brand (Geometry Dash) |
 | [8 bit island](https://gpowerf.itch.io/8-bit-island) (gpowerf) | C64 | MIT (per itch.io) | only on itch.io, no fixed download link |
 | [Galactor](https://drludos.itch.io/galactor) (Dr. Ludos) | NES | code MIT, graphics/sound CC-BY | only on itch.io |
@@ -477,6 +489,7 @@ Open questions:
 | `args` | optional: command line arguments for the program, e.g. the sound card of a DOS game |
 | `netplay` | optional, DOS: in a multiplayer room with 2+ players start `start` with `args` instead, after the DOS commands in `prelude`; `{players}` becomes the number of players; `guestArgs`: other arguments for everybody but the host of the room (a game with one server) |
 | `cycles` | optional: fixed DOSBox speed (cycles) |
+| `bpp` | optional, Windows: colour depth the program needs (8 or 16 instead of 32) |
 | `pad` | optional, DOS and Windows: keys of gamepad buttons that differ from the defaults, e.g. `{ "b": "KeyA" }` (buttons `up`, `down`, `left`, `right`, `a`, `b`, `x`, `y`, `select`, `start`; key ids of `site/js/keys.js`) |
 | `memory` | optional: RAM in MB for v86 |
 | `chunk` | optional: split a large disk image into zstd-compressed parts of this size, loaded on demand by v86 |
