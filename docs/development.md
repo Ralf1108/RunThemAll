@@ -172,6 +172,7 @@ site/                  the website (this is what gets published)
   js/pc-net.js         netplay for complete PCs: v86's network card over the relay
   js/ejs-netplay.js    netplay for console games: shared inputs in lockstep (EmulatorJS)
   js/wine-net.js       netplay for Windows programs: virtual LAN for Boxedwine's sockets
+  js/activity.js       activity light: counts the pictures the emulators draw
   js/zip.js            reads and writes ZIP files (no dependencies)
   js/zip-old.js        the old packing methods "shrink" and "implode" of PKZIP 1.x
   js/goatcounter-count.js  GoatCounter's script for counting page visits (ISC licence)

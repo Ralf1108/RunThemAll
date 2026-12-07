@@ -68,6 +68,14 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      js-dos gets `ci.sendKeyEvent` (GLFW codes), v86 scancodes, Boxedwine and EmulatorJS a keyboard event
      on the picture with `keyCode` set. Tested with all four (DOS prompt F3, KolibriOS Ctrl+Alt+Del,
      SkiFree arrows, EmulatorJS Start/arrow input).
+   - Activity light next to the emulator's name (`js/activity.js`), like the disk lamp of an old PC. The page
+     counts the pictures the emulator draws (canvas and WebGL drawing calls) and looks twice a second:
+     green = pictures come (it flickers with them); grey = none for 20 s; hollow = paused; red = the program
+     crashed, or the page itself was blocked for more than 4 s (shown for 30 s). The tooltip says it in
+     words, a click writes it below the picture (phones have no tooltips). It is a hint only: js-dos draws
+     only when the picture changes, so a still menu turns it grey too; Boxedwine, EmulatorJS and v86 draw all
+     the time, there grey means that the emulator itself stopped, and a program that hangs inside a running
+     emulator (e.g. at a loading screen) stays green. A page that is blocked for good cannot show anything.
    - *Pad* (DOS and Windows programs): a touch gamepad over the picture (`js/gamepad.js`), inside the emulator
      area so it also shows in fullscreen. D-pad with 8 directions (the finger may slide), A/B/X/Y, Select,
      Start; keys stay pressed while touched, several fingers at once. In DOS programs shown by itself when the device has a

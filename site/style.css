@@ -256,6 +256,20 @@ select {
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .emu-badge:empty { display: none; }
+/* Activity light: a small lamp. Green while the emulator draws (it flickers with every new picture),
+   grey when the picture stands still or the program is paused, red after a crash or a blocked page. */
+.run-light {
+  flex: none; width: .8rem; height: .8rem; padding: 0; border-radius: 50%; cursor: help;
+  border: 1px solid transparent; background: #1f9d55; box-shadow: 0 0 6px #1f9d55aa;
+  transition: background .3s, box-shadow .3s, opacity .15s;
+}
+.run-light[data-state="ok"]:not(.beat) { opacity: .65; box-shadow: none; }
+.run-light[data-state="still"] { background: var(--muted); box-shadow: none; }
+.run-light[data-state="paused"] { background: transparent; border-color: var(--muted); box-shadow: none; }
+.run-light[data-state="bad"] { background: var(--error); box-shadow: 0 0 6px var(--error); }
+/* A bigger area for the finger than the lamp itself. */
+.run-light { position: relative; }
+.run-light::after { content: ''; position: absolute; inset: -.6rem; }
 
 /* Loading screen inside the emulator area */
 .screen { position: relative; }

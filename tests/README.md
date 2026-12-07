@@ -14,6 +14,8 @@ for in the usual places; `BROWSER` sets its path. No packages are needed.
 Single files and tests: `node tests/browser/reconnect.test.mjs doom` (names that contain the word).
 
 - `browser/gamepad.test.mjs`: a made-up gamepad moves Keen in a DOS game and Kye in a Windows game (D-pad, left stick, Start)
+- `browser/light.test.mjs`: the activity light is green in a running game (js-dos, EmulatorJS, Boxedwine), hollow when
+  paused and grey on a DOS screen that stands still
 - `browser/hidden-tab.test.mjs`: a hidden tab pauses its program, except in a multiplayer room
 - `browser/join.test.mjs`: the question whether to join what a member started
 - `browser/reconnect.test.mjs`: the connection to the relay is lost (a proxy cuts it) and comes back

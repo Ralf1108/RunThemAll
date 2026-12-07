@@ -64,6 +64,8 @@ Where they come from: [demos/README.md](demos/README.md)
   Green means sound on or running, red means sound off or paused.
 - **Mouse in operating systems**: click into the picture to use the mouse, `Esc` releases it. Programs
   that need `Esc` get it from *Keys*, or in fullscreen (Chrome, Edge) from the real key.
+- **Activity light**: the small lamp next to the emulator's name is green while the emulator draws pictures, grey when
+  none came for 20 seconds (the program loads, waits for you, or hangs) and red after a crash. Click it for the text.
 - **Phone or tablet**: DOS and Windows programs get a touch gamepad over the picture (*Pad*; in DOS games on by itself on
   touch screens).
 - **Gamepad** (Bluetooth or USB, also on a phone): console and home computer games use it by themselves. In DOS and Windows

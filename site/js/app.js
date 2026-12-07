@@ -3,6 +3,7 @@ import { audioSuspended, isMuted, setMuted } from './audio.js';
 import { fromDataTransfer, fromDirectoryHandle, fromFileList, fromStoredFiles, findPrograms, totalSize } from './workspace.js';
 import { clearRestart, saveRestart, takeRestart } from './restart.js';
 import { KEY_BY_ID, VIRTUAL_KEYS } from './keys.js';
+import { activityLight, countDrawing } from './activity.js';
 import { createGamepad, loadMapping, PAD_BUTTONS, saveMapping } from './gamepad.js';
 import { activityRunning, announceRestart, client as netplayClient, hostRound, initLobby, inRoom, lobbyNote, memberActivity, netplayForConsole, netplayForDos, netplayForPc, netplayForWindows, netplayStatus, setActivity } from './lobby.js';
 import { fetchWithProgress } from './runner.js';
@@ -622,6 +623,15 @@ $('btn-sound').addEventListener('click', () => setSound(isMuted()));
 
 // Pause/resume the emulation (each emulator has its own way, see the runners).
 let paused = false;
+
+// Activity light: does the emulator still draw? A click (or tap: phones have no tooltips) says it in words.
+countDrawing();
+activityLight($('run-light'), {
+  running: () => Boolean(runInfo) && !$('run').hidden && $('loader').hidden,
+  paused: () => paused || tabPaused,
+  crashed: () => Boolean(runInfo?.crash),
+});
+$('run-light').addEventListener('click', () => message($('run-light').title));
 function setPaused(value) {
   paused = value;
   const button = $('btn-pause');
