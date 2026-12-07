@@ -25,7 +25,7 @@ RunThemAll looks at each file and picks the matching emulator by itself. If it i
 | Floppy disk | `.img`, `.ima`, `.vfd`, `.flp` | v86 |
 | Hard disk | `.img`, `.vhd`, `.raw` | v86 |
 
-Use the button **"Start your own operating system"**. The image boots like a real PC.
+Use the button **"Boot your own OS"**. The image boots like a real PC.
 The RAM size can be changed in the options (default 128 MB).
 
 ## Consoles and home computers

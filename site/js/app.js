@@ -146,9 +146,32 @@ $('input-folder').addEventListener('change', (e) => {
   e.target.value = '';
 });
 
-$('folder-hint').textContent = hasDirectoryPicker
-  ? 'For opened folders, changed files (e.g. save games) can be written back into the folder.'
-  : 'You can save changed files (e.g. save games) as a ZIP after playing.';
+// Start tiles: the line below them explains the tile under the mouse or with the focus (data-tip),
+// otherwise it invites to drop a file. Phones have no hover: there the tiles speak for themselves.
+$('btn-folder').dataset.tip += hasDirectoryPicker
+  ? ' Changed files (e.g. save games) can be written back into the folder.'
+  : ' Changed files (e.g. save games) can be saved as a ZIP after playing.';
+{
+  const tip = $('start-tip'), idle = tip.textContent;
+  for (const tile of document.querySelectorAll('.start-tile')) {
+    const show = () => { tip.textContent = tile.dataset.tip; tip.classList.add('on'); };
+    const hide = () => { tip.textContent = idle; tip.classList.remove('on'); };
+    tile.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') show(); });
+    tile.addEventListener('pointerleave', hide);
+    tile.addEventListener('focus', () => { if (tile.matches(':focus-visible')) show(); });
+    tile.addEventListener('blur', hide);
+  }
+}
+// "Run a demo" jumps to the demo list and makes it flash once.
+$('btn-demos').addEventListener('click', () => {
+  const demos = $('demos');
+  demos.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  demos.classList.remove('flash');
+  requestAnimationFrame(() => demos.classList.add('flash'));
+  demos.querySelector('.demo-tile')?.focus({ preventScroll: true });
+});
+// The button is there exactly while the demo list is.
+new MutationObserver(() => { $('btn-demos').hidden = $('demos').hidden; }).observe($('demos'), { attributes: true, attributeFilter: ['hidden'] });
 
 const dropzone = $('dropzone');
 dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('over'); });

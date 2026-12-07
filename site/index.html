@@ -45,23 +45,30 @@
   </aside>
   <main>
     <!-- Step 1: choose files -->
-    <section id="pick" class="wx-card">
-      <h2>Open a program</h2>
+    <section id="pick" class="wx-card pick">
+      <h2 class="visually-hidden">Open a program</h2>
+      <!-- Four ways to start. What each one does shows in the line below (hover, focus) and as a tooltip. -->
       <div id="dropzone" class="dropzone" tabindex="0">
-        <p class="dz-title">Drop a program, game, ZIP or folder here</p>
-        <p class="dz-or">or</p>
-        <div class="buttons">
-          <button type="button" id="btn-files" class="wx-btn wx-primary">Open file / ZIP&nbsp;…</button>
-          <button type="button" id="btn-folder" class="wx-btn">Open folder&nbsp;…</button>
+        <div class="start-tiles">
+          <button type="button" id="btn-demos" class="start-tile start-go" hidden
+            data-tip="Free games, programs and operating systems, ready to start: pick a platform, then a demo."
+            title="Free games, programs and operating systems, ready to start">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>Run a demo</span></button>
+          <button type="button" id="btn-files" class="start-tile"
+            data-tip="One or more files from your computer: a program (.exe, .com), a game (ROM or disk image) or a ZIP with everything in it."
+            title="A program, a game or a ZIP from your computer">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg><span>Open file / ZIP&nbsp;…</span></button>
+          <button type="button" id="btn-folder" class="start-tile"
+            data-tip="A whole folder with a program and its files."
+            title="A whole folder with a program and its files">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Open folder&nbsp;…</span></button>
+          <button type="button" id="btn-own-os" class="start-tile"
+            data-tip="Your own operating system: a CD image (.iso), floppy or hard disk (.img, .vhd), e.g. from your own Windows 98 CD. It boots like a real PC (with v86)."
+            title="Boot a CD image (.iso), floppy or hard disk (.img, .vhd) like a real PC">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3a9 9 0 0 1 9 9" opacity=".5"/></svg><span>Boot your own OS&nbsp;…</span></button>
         </div>
-        <p id="folder-hint" class="hint"></p>
-        <div class="own-os">
-          <p class="own-os-title">Or start a whole operating system</p>
-          <button type="button" id="btn-own-os" class="wx-btn">Start your own operating system&nbsp;…</button>
-          <p class="hint">CD image (.iso), floppy or hard disk (.img, .vhd), e.g. from your own
-            Windows 98 CD. The image boots like a real PC (with v86).</p>
-          <input type="file" id="input-own-os" accept=".iso,.img,.ima,.vfd,.flp,.vhd,.raw" hidden>
-        </div>
+        <p id="start-tip" class="start-tip" aria-live="off">… or drop a program, game, ZIP or folder here. Your files stay on your computer.</p>
+        <input type="file" id="input-own-os" accept=".iso,.img,.ima,.vfd,.flp,.vhd,.raw" hidden>
       </div>
       <input type="file" id="input-files" multiple hidden>
       <input type="file" id="input-folder" webkitdirectory hidden>

@@ -30,10 +30,13 @@ How RunThemAll works inside. As of November 2026.
 
 ## 3. User flow
 
-The start page has three columns: *Open a program* and the demo carousel (3.2) on the left, then side by
+The start page has three columns: the start panel and the demo carousel (3.2) on the left, then side by
 side the supported platforms and the emulators (3.3). The interface is in English.
 
-1. **Open**: file picker (any file or ZIP), folder picker or drag & drop.
+1. **Open**: the start panel is one row of four tiles (two by two on phones): *Run a demo* (jumps to the demo
+   list, which flashes once; only there while the list is), *Open file / ZIP*, *Open folder* and *Boot your own
+   OS*; a file can also be dropped on the panel. One line below the tiles explains the tile under the mouse or
+   with the keyboard focus (`data-tip`), otherwise it invites to drop a file; each tile also has a tooltip.
    - A single ZIP is unpacked in the browser.
    - A common root folder is removed (`Game/GAME.EXE` → `GAME.EXE`).
    - Chrome/Edge open folders with write access (File System Access API), other browsers read only.
@@ -309,7 +312,7 @@ CD tracks next to a `.cue` are not listed; the `.cue` is started with all its tr
 - `.iso` with an El Torito boot record (`CD001` at `0x8801`) → complete PC (v86), as CD-ROM.
 - `.img`/`.ima`/`.vfd`/`.flp`/`.vhd`/`.raw` with a boot sector (`0x55AA`) → complete PC,
   as floppy (standard floppy sizes) or hard disk.
-- *Start your own operating system* always starts the chosen image as a complete PC.
+- *Boot your own OS* always starts the chosen image as a complete PC.
 
 ## 5. Emulators
 
