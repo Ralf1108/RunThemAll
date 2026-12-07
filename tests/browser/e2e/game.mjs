@@ -54,6 +54,17 @@ async function frame(t, width, height) {
   return { x: r.x + (r.w - width * scale) / 2, y: r.y + (r.h - height * scale) / 2, scale, sx: r.sx, sy: r.sy };
 }
 
+/**
+ * Moves the mouse to a position in the program's own pixels, without a click. Some DOS games
+ * (Warcraft) read the position late: a click right after the move would land on the old place.
+ */
+export async function move(t, x, y, { width = 800, height = 600 } = {}) {
+  await t.show();
+  const f = await frame(t, width, height);
+  await t.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: f.x + x * f.scale, y: f.y + y * f.scale, button: 'none' });
+  await sleep(600);
+}
+
 /** Clicks at a position in the program's own pixels (its screen is width x height); button 'right' too. */
 export async function click(t, x, y, { width = 800, height = 600, button = 'left' } = {}) {
   await t.show();
@@ -130,11 +141,22 @@ export async function shot(t, name) {
 }
 
 /**
+ * Makes the tab a touch device. DOS games then get the mouse where it is on the picture: with a
+ * real mouse js-dos locks the pointer and only passes on how far it moved, so a click of a test
+ * would always land in the middle of the screen. Call it before the program starts.
+ */
+async function touchPointer(t) {
+  await t.cmd('Emulation.setTouchEmulationEnabled', { enabled: true });
+}
+
+/**
  * Two players enter a room; with a demo the first one starts it and the second one presses "Join".
+ * touch: see touchPointer.
  * A game for one player (no `multiplayer` in demos.json) is not offered: the second one starts it himself.
  */
-export async function players(demo) {
+export async function players(demo, { touch = false } = {}) {
   const room = randomRoom(), a = await tab(), b = await tab();
+  if (touch) for (const t of [a, b]) await touchPointer(t);
   await enterRoom(a, 'Anna', room);
   await enterRoom(b, 'Ben', room);
   await a.until(`document.querySelectorAll('#np-members li').length === 2`);
@@ -164,9 +186,10 @@ export async function players(demo) {
   return [a, b];
 }
 
-/** One player starts a demo alone (no room): for the games for one player. */
-export async function solo(demo) {
+/** One player starts a demo alone (no room): for the games for one player. touch: see touchPointer. */
+export async function solo(demo, { touch = false } = {}) {
   const t = await tab();
+  if (touch) await touchPointer(t);
   await t.show();
   await startDemo(t, demo);
   await t.until(RUNNING, 180000);
