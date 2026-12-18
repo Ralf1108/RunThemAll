@@ -103,7 +103,7 @@ cable of the PCs (operating systems in a room).
   players in your room get the key. The relay only passes the locked data on, and nobody can change
   it or send it again unnoticed.
 - **New keys every time** somebody enters or leaves the room: a recording cannot be opened
-  later, and who left cannot read on.
+  later, who left cannot read on, and who comes in cannot open what was sent before.
 - **Room name and password are the key.** *New* makes random ones (like
   `amber-otter-cloud-river-42`) that nobody can guess. With a simple pair like "doom" and "1234"
   a relay server could guess them and secretly put itself in between.

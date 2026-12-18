@@ -15,7 +15,7 @@ Two layers protect the traffic:
   leaves the browser. The relay, its hoster and anybody who reads its memory or logs see only random-looking bytes.
   The relay itself needs no change for this: it never looks into packets and messages anyway.
 
-The encryption is part of [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient) since version 1.6.0
+The encryption is part of [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient) since version 1.6.0 (here 1.7.0)
 (`secure.js`, copied unchanged into [`site/js/blindswitch/`](../site/js/blindswitch/)): a connection opened with a password is
 encrypted. RunThemAll gives it room name and password ([`site/js/netplay.js`](../site/js/netplay.js)); the games CouchFight and
 Sandbox War use the same code. Until Dec 2026 RunThemAll had its own copy of this design (`netcrypt.js`, protocol
@@ -53,12 +53,13 @@ first with another password, and a typing mistake costs no strike.
 Every connection makes a new **ECDH key pair** (P-256, the private key cannot leave the browser), a
 random **sending key** and a random **session** (8 bytes). The handshake, sealed with the room key:
 
-1. **Hello** `{s: 'hello', name, pub, know: [sessions]}` to everybody: name, public key, and the
+1. **Hello** `{s: 'hello', pub, know: [sessions]}` to everybody: public key, and the
    sessions this player already knows. Everybody sends one when somebody new joins and when it
    learns a new session.
 2. With the other's public key both sides compute the same **pair key**: ECDH, then HKDF with the
    pair salt (so it also needs the room secret) and both sessions.
-3. **Key** `{s: 'key', box}` to that player: the own sending key, sealed with the pair key.
+3. **Key** `{s: 'key', box}` to that player: the own sending key and the player's name, sealed with the pair key
+   (since 1.7.0; before, the name was in the hello, which only the room key seals).
    Only to a player the relay lists in the room **and** whose hello lists our own session: never
    to a session that merely sent a hello (otherwise a relay that knew the password could invent an
    invisible member, collect all keys and read along while the players still saw the same safety code).
@@ -74,9 +75,10 @@ sealed once for everybody.
 disappear with the page. A recording of a room stays closed even if the password becomes known
 later.
 
-**When a member leaves**, everybody who stays makes a new sending key and sends it to the others
+**When a member leaves or joins**, everybody in the room makes a new sending key and sends it to the others
 (key messages as above, before anything sealed with it; the connection is not interrupted). Who
-left knew the old sending keys of all others; together with the relay it could have read on.
+left knew the old sending keys of all others; together with the relay it could have read on. Who joins
+gets only the new keys, so it cannot open a recording of what was sent before it came (since 1.7.0).
 `{s: 'key?'}` asks a sender for its key again when its data does not open, and
 `{s: 'hello?'}` for its hello when its data comes before any hello: the relay drops data
 over its limits, and a lost handshake message would otherwise cut a member off for good. Such
