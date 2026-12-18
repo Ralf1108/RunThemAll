@@ -156,7 +156,7 @@ site/                  the website (this is what gets published)
   js/emulator.js       Windows programs with Boxedwine
   js/dos.js            DOS programs with js-dos, 8.3 short names
   js/ejs.js            games with EmulatorJS
-  js/v86.js            complete PCs with v86
+  js/v86.js            complete PCs with v86, and their network card in a room (v86Ethernet, on BlindSwitchClient's ethernet.js)
   js/fit.js            scales the picture to the screen area (keeps the aspect ratio)
   js/platforms.js      logos and colours of the demo platforms
   js/background.js     lets programs keep running in a hidden tab (multiplayer)
@@ -165,8 +165,7 @@ site/                  the website (this is what gets published)
   js/restart.js        keeps the files for one reload when restarting with other options
   js/keys.js           virtual keyboard: key table and sending keys into the emulators
   js/gamepad.js        touch gamepad over the picture (DOS) and its key mapping per program
-  js/netplay.js        a player in a room (on BlindSwitchClient), the network of js-dos (sharedNet) and v86's
-                       network card (pcNetwork, on BlindSwitchClient's ethernet.js)
+  js/netplay.js        a player in a room (on BlindSwitchClient) and the network of js-dos (sharedNet)
   js/lobby.js          netplay lobby: enter a room, share or paste the link
   js/roomname.js       random room names that a relay cannot guess
   js/blindswitch/      BlindSwitchClient (relay, direct WebRTC links, end-to-end encryption, virtual Ethernet), copied unchanged

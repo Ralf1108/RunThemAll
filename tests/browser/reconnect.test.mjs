@@ -121,7 +121,7 @@ await run({
     const A = await relayProxy(), B = await relayProxy();
     const room = randomRoom();
     const a = await tab(), b = await tab();
-    // Counts the Ethernet frames that arrive from the other PC (pcNetwork in netplay.js: packets of the kind "frame").
+    // Counts the Ethernet frames that arrive from the other PC (v86Ethernet in v86.js: packets of the kind "frame").
     const count = `(async () => { const c = ${CLIENT}; window.__frames = 0; c.addEventListener('frame', () => { window.__frames++; }); })()`;
     await enterRoom(a, 'Anna', room, A.url);
     await enterRoom(b, 'Ben', room, B.url);
@@ -135,7 +135,7 @@ await run({
     await b.until(RUNNING);
     const frames = () => Promise.all([a.ev('window.__frames'), b.ev('window.__frames')]);
     // KolibriOS asks for an address (DHCP, answered in each browser) and then announces itself once (a broadcast).
-    // After that it is quiet, so later the test sends a broadcast frame itself, the way pcNetwork does.
+    // After that it is quiet, so later the test sends a broadcast frame itself, the way v86Ethernet does.
     const send = `(async () => { const c = ${CLIENT}; const f = new Uint8Array(60).fill(255, 0, 6); f.set([2, 0, 0, 0, 0, 9, 0x08, 0x06], 6); return c.sendFrame(0, f); })()`;
     const both = async (what, poke) => {
       const [x, y] = await frames();

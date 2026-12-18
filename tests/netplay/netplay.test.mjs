@@ -6,7 +6,8 @@
 //   cd ../Blindswitch && go run ./cmd/blindswitch -config config.dev.json     (BlindSwitch checkout, in another terminal)
 //   node tests/netplay/netplay.test.mjs
 const root = new URL('../../site/js/', import.meta.url).href;
-const { NetplayClient, pcNetwork } = await import(root + 'netplay.js');
+const { NetplayClient } = await import(root + 'netplay.js');
+const { v86Ethernet } = await import(root + 'v86.js');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const RELAY = process.env.RELAY ?? 'ws://localhost:8090';
 let fails = 0;
@@ -92,7 +93,7 @@ const frame = (to, from, mark) => { const f = new Uint8Array(60); f.set([...to, 
 const C2 = await enter(room, 'pw1', 'Carol');
 await until(() => A.c.members.length === 3 && C2.c.members.length === 3);
 const ea = fakeV86(), eb = fakeV86(), ec = fakeV86();
-const la = pcNetwork(ea, A.c), lb = pcNetwork(eb, B.c), lc = pcNetwork(ec, C2.c);
+const la = v86Ethernet(ea, A.c), lb = v86Ethernet(eb, B.c), lc = v86Ethernet(ec, C2.c);
 ea.out(dhcpDiscover(1));
 await until(() => ea.got.length === 1);
 const offered = ea.got[0] && [...ea.got[0].subarray(42 + 16, 42 + 20)].join('.');

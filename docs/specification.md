@@ -209,7 +209,7 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      room, DOS programs start with IPX over the relay: the host with `startIpxServer`, guests with
      `connectIpxAddress` = host peer ID, js-dos' network replaced by `sharedNet` (`js/netplay.js`).
      Operating systems (v86) get an NE2000 network card whose cable is the room: BlindSwitchClient's `ethernet.js`
-     (`pcNetwork` in `js/netplay.js`) sends the frames over the room's connection (sealed, directly where possible) and is the switch (MAC address -> player,
+     (`v86Ethernet` in `js/v86.js`) sends the frames over the room's connection (sealed, directly where possible) and is the switch (MAC address -> player,
      broadcasts to everybody); it also answers DHCP itself: 192.168.77.<9 + number in the room>, no internet.
      Console games (EmulatorJS) share the inputs in lockstep (`js/ejs-netplay.js`): the host's save
      state is copied to everybody whose game runs, each local input takes effect 4 frames later on
@@ -459,7 +459,7 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
   A new room costs a proof of work after that (`proof` message, about a second).
 - **Replay protection.** Data counts only from a session that proved to be live (its hello lists
   the receiver's own fresh session) and only with a higher sequence number than before.
-- **PCs (v86).** The frames go through BlindSwitchClient's `ethernet.js` (`pcNetwork` in `netplay.js`) over the room's connection, sealed whole, directly where
+- **PCs (v86).** The frames go through BlindSwitchClient's `ethernet.js` (`v86Ethernet` in `v86.js`) over the room's connection, sealed whole, directly where
   the players are linked directly. The browser is the switch: it learns which MAC address belongs to which
   player from the frames that arrive, sends a frame for a known address to that player only, broadcasts and
   unknown addresses to everybody. DHCP and ARP for 192.168.77.1 are answered in the browser

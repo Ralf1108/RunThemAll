@@ -6,7 +6,6 @@
 // connection, the numbers in the room, and two kinds of packets (emulators and the PCs' Ethernet frames).
 
 import { connect as linkUp } from './blindswitch/connect.js';
-import { Ethernet } from './blindswitch/ethernet.js';
 
 /** Packets carry one byte in front: which part of the page they are for. */
 const PACKET = 0, FRAME = 1;
@@ -150,7 +149,7 @@ export class NetplayClient extends EventTarget {
   /** Sends a packet to one member (0: to everybody else). */
   sendPacket(to, data) { return this.sendTagged(PACKET, to, data); }
 
-  /** Sends an Ethernet frame of a PC (pcNetwork) to one member (0: to everybody else). */
+  /** Sends an Ethernet frame of a PC (v86Ethernet in v86.js) to one member (0: to everybody else). */
   sendFrame(to, frame) { return this.sendTagged(FRAME, to, frame); }
 
   sendTagged(tag, to, data) {
@@ -319,31 +318,4 @@ export function jsdosNet(client) {
     shutdown() { client.removeEventListener('packet', onPacket); },
   };
   return net;
-}
-
-/**
- * The network card of a PC (v86) in the room: BlindSwitchClient's virtual Ethernet (blindswitch/ethernet.js: the
- * browser switches by MAC address, DHCP and ARP of 192.168.77.1 are answered here, this PC gets 192.168.77.<9 + number>).
- * The frames are packets of their own kind ("frame"), sealed whole; members are known by home ID (see NetplayClient),
- * so a PC stays reachable after its player lost the connection and came back.
- * @param {{add_listener:Function, bus:{send:Function}}} emulator v86
- * @param {NetplayClient} client in a room
- * @returns {Ethernet & {close: () => void}}
- */
-export function pcNetwork(emulator, client) {
-  const lan = new Ethernet({
-    num: client.num,
-    send: (home, frame) => client.sendFrame(home ? client.peerOf(home) : 0, frame), // lost while the connection is lost
-    deliver: (frame) => emulator.bus.send('net0-receive', frame),
-  });
-  const onFrame = (e) => lan.receive(client.homeOf(e.detail.from), e.detail.data);
-  const onMembers = () => lan.keep(client.members.map((m) => m.home));
-  client.addEventListener('frame', onFrame);
-  client.addEventListener('members', onMembers);
-  emulator.add_listener('net0-send', (frame) => lan.send(new Uint8Array(frame)));
-  lan.close = () => {
-    client.removeEventListener('frame', onFrame);
-    client.removeEventListener('members', onMembers);
-  };
-  return lan;
 }
