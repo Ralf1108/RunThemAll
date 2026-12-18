@@ -10,7 +10,7 @@
 // shows who is already on the network in an emulator. Quitting a program reloads the page; the
 // room is entered again by itself (sessionStorage, this tab only).
 
-import { cleanRoomName, roomSecrets } from './netcrypt.js';
+import { cleanRoomName, roomSecrets } from './blindswitch/connect.js';
 import { STRONG_NAME_BITS, nameStrength, randomPassword, randomRoomName } from './roomname.js';
 import { NetplayClient, jsdosNet } from './netplay.js';
 import { wineAddress } from './wine-net.js';
@@ -358,7 +358,7 @@ export function initLobby($, appHooks) {
     $('np-lock').title = 'End-to-end encrypted with keys of this session, protected by room name and password: '
       + 'the relay server cannot read anything.';
     $('np-alone').hidden = members.length !== 1;
-    // No code although others are here: the round of the code did not finish (netcrypt.js).
+    // No code although others are here: the round of the code did not finish (secure.js of BlindSwitchClient).
     $('np-safety').hidden = members.length < 2;
     $('np-safety-code').textContent = client.safetyCode || 'not confirmed yet';
     $('np-count').textContent = `${members.length} in the room`
@@ -413,6 +413,7 @@ export function initLobby($, appHooks) {
   });
   // A new room costs a proof of work (SPECIFICATION.md of BlindSwitch); 18 bits are about a second.
   // More bits: the relay is busy or this address opened many rooms. Each bit doubles the time.
+  client.addEventListener('status', (e) => { if (e.detail === 'enter') relayAnswered = true; });
   client.addEventListener('proof', (e) => {
     relayAnswered = true;
     const bits = e.detail;
@@ -506,10 +507,12 @@ export function initLobby($, appHooks) {
     lockForm(true);
     let waking = 0;
     try {
-      // End-to-end encryption (netcrypt.js): the relay gets a room ID made from name and
-      // password instead of them, and "Player" instead of the player's name.
+      // End-to-end encryption (BlindSwitchClient, secure.js): the relay gets a room ID made from name and
+      // password instead of them, and "Player" instead of the player's name. The keys are derived once here (kept
+      // for this page, so open() and every reconnect find them ready).
       $('np-enter').textContent = 'Encrypting …';
-      const { roomId, cipher, pairSalt } = await roomSecrets(room, password);
+      const roomName = cleanRoomName(room).slice(0, 32);
+      await roomSecrets(roomName, password);
       $('np-enter').textContent = 'Entering …'; // a new room costs a second or more (proof of work)
       // No answer after a few seconds: the relay is probably waking up (a cold start takes up to 90 s).
       relayAnswered = false;
@@ -522,8 +525,7 @@ export function initLobby($, appHooks) {
       client.direct = $('np-direct').checked;
       for (const until = Date.now() + 150000; ;) {
         try {
-          await client.open(relayUrl, { type: 'enter', room: roomId, name: 'Player' },
-            { cipher, pairSalt, room: cleanRoomName(room), name: who || 'Player', again });
+          await client.open(relayUrl, { room: roomName, password, name: who || 'Player', again });
           break;
         } catch (err) {
           if (again || !err.message.startsWith('Cannot reach the relay') || Date.now() > until) throw err;

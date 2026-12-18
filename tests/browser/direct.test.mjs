@@ -36,7 +36,7 @@ await run({
     // Right after entering: everything goes via the relay first, then switches over without losing anything.
     await enterRoom(b, 'Ben', room);
     await a.until(members(2));
-    await a.until(inPage(`return client.members.every((m) => m.peer === client.peer || client.senders.get(m.peer)?.ready)`), 30000);
+    await a.until(inPage(`return client.members.every((m) => m.peer === client.peer || client.ready(m.peer))`), 30000);
     await burst(a);
     for (const t of [a, b]) await t.until(inPage(`return client.paths().direct === 1`), 20000);
     const lan = await a.ev(inPage(`return client.paths().lan`));
@@ -64,7 +64,7 @@ await run({
     await enterRoom(c, 'Cleo', room);
     await a.until(members(2));
     check(!(await c.ev(`document.getElementById('np-direct').checked`)), 'the setting is remembered');
-    await a.until(inPage(`return client.members.every((m) => m.peer === client.peer || client.senders.get(m.peer)?.ready)`), 30000);
+    await a.until(inPage(`return client.members.every((m) => m.peer === client.peer || client.ready(m.peer))`), 30000);
     await sleep(3000); // time enough for a direct link, if one were made
     check((await a.ev(inPage(`return JSON.stringify(client.paths())`))) === '{"direct":0,"relay":1,"lan":0}', 'no direct link');
     check((await tags(a)).includes('via server'), 'the member list says "via server"', await tags(a));

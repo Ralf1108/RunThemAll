@@ -1,53 +1,41 @@
-// The network card of a PC (v86) in a multiplayer room. v86 hands every Ethernet frame to us
-// ("net0-send") instead of talking to the relay itself; the frames go over the player's
-// Ethernet port of the relay (/v1/eth), sealed with the player's sending key (netplay.js,
-// netcrypt.js). On the wire: [12 bytes MAC addresses][8 bytes session][8 bytes sequence
-// number][sealed rest of the frame]. The MAC addresses stay readable, the relay switches by
-// them; the session tells the receivers whose key opens the frame. Type and content of every
-// frame are encrypted. The sequence number (own numbering for the Ethernet port) is the nonce
-// and stops the relay from sending a frame again (replay protection, see NetplayClient.accept).
+// The network card of a PC (v86) in a multiplayer room. v86 hands every Ethernet frame to us ("net0-send"); the
+// frames go to the other players over the room's connection (netplay.js: BlindSwitchClient, end-to-end encrypted,
+// directly over WebRTC where possible, else via the relay), as packets of their own kind ("frame").
 //
-// Because the relay cannot read the frames, it cannot hand out addresses either: every browser
-// answers DHCP (and ARP for the server address) of its own PC. The address comes from the
-// player's number in the room, so the PCs of a room never get the same one:
-// 192.168.77.<9 + number>/24, the virtual server is 192.168.77.1 (like the relay's own DHCP).
+// The browser is the switch: it learns from the frames that arrive which MAC address belongs to which player, sends a
+// frame for a known address to that player only, and broadcasts (ARP, DHCP) and frames for unknown addresses to
+// everybody. Nobody else sees the MAC addresses: they are sealed with the rest of the frame.
+//
+// DHCP and ARP of the virtual server are answered here: every browser gives its own PC an address from the player's
+// number in the room, so the PCs of a room never get the same one: 192.168.77.<9 + number>/24, the virtual server is
+// 192.168.77.1.
 
-import { ETHERNET, context, counterNonce } from './netcrypt.js';
-import { ethernetProtocol, ethernetUrl, hexOf } from './netplay.js';
-
-const HEAD = 28; // MAC addresses, session, sequence number
 const SERVER_MAC = [0x02, 0x52, 0x54, 0x41, 0x00, 0x01];
 const NET = [192, 168, 77];
 const SERVER_IP = [...NET, 1];
 const LEASE_SECONDS = 24 * 60 * 60;
+const macOf = (f, at) => Array.from(f.subarray(at, at + 6), (b) => b.toString(16).padStart(2, '0')).join(':');
 
-export class SealedEthernet {
+export class PcNetwork {
   /**
    * @param {{add_listener:Function, bus:{send:Function}}} emulator v86
-   * @param {import('./netplay.js').NetplayClient} client in a room with a cipher
+   * @param {import('./netplay.js').NetplayClient} client in a room
    */
   constructor(emulator, client) {
     this.emulator = emulator;
     this.client = client;
     this.address = [...NET, 9 + Math.max(1, client.num)];
-    this.waiting = []; // frames before the port is open
-    this.tx = Promise.resolve();
-    this.rx = Promise.resolve();
-    this.connect();
-    // Back after a lost connection: a new port with the new token; the PC keeps its address.
-    this.onAgain = (e) => { if (!e.detail) this.connect(); };
-    client.addEventListener('again', this.onAgain);
+    /** MAC address -> home ID of the player whose PC has it (learnt from frames that arrive). */
+    this.macs = new Map();
+    this.onFrame = (e) => this.receive(e.detail.from, e.detail.data);
+    // Somebody left: forget its PC; frames for it go to everybody until somebody answers from that address.
+    this.onMembers = () => {
+      const homes = new Set(client.members.map((m) => m.home));
+      for (const [mac, home] of this.macs) if (!homes.has(home)) this.macs.delete(mac);
+    };
+    client.addEventListener('frame', this.onFrame);
+    client.addEventListener('members', this.onMembers);
     emulator.add_listener('net0-send', (frame) => this.send(new Uint8Array(frame)));
-  }
-
-  connect() {
-    this.ws?.close();
-    this.waiting = []; // sealed with the keys of the old connection
-    // The token as subprotocol: not in the URL, so not in the access log of a proxy.
-    const ws = this.ws = new WebSocket(ethernetUrl(this.client.relay), [ethernetProtocol(this.client.token)]);
-    ws.binaryType = 'arraybuffer';
-    ws.onopen = () => { for (const f of this.waiting.splice(0)) ws.send(f); };
-    ws.onmessage = (e) => this.receive(new Uint8Array(e.data));
   }
 
   get addressText() { return this.address.join('.'); }
@@ -59,48 +47,25 @@ export class SealedEthernet {
       if (reply) setTimeout(() => this.emulator.bus.send('net0-receive', reply), 0);
       return;
     }
-    if (!this.client.connected) return; // lost, like with an unplugged cable
-    const header = new Uint8Array(HEAD);
-    header.set(frame.subarray(0, 12));
-    header.set(this.client.session, 12);
-    // The counter lives with the keys (client): a second network card must not start at 1 again.
-    new DataView(header.buffer).setBigUint64(20, ++this.client.ethSeq);
-    // The whole header is bound to the frame (additional data), its last 8 bytes are the nonce.
-    const sealed = this.client.keys.sender.sealAt(counterNonce(ETHERNET, header.subarray(20)), frame.subarray(12), context('e', header));
-    this.tx = this.tx.then(() => sealed).then((s) => {
-      const out = new Uint8Array(HEAD + s.length);
-      out.set(header);
-      out.set(s, HEAD);
-      if (this.ws.readyState === WebSocket.OPEN) this.ws.send(out);
-      else if (this.ws.readyState === WebSocket.CONNECTING && this.waiting.length < 64) this.waiting.push(out);
-    }).catch(() => {});
+    // Lost while the connection is lost, like with an unplugged cable (sendFrame does nothing then).
+    const home = frame[0] & 1 ? undefined : this.macs.get(macOf(frame, 0)); // group addresses: everybody
+    this.client.sendFrame(home ? this.client.peerOf(home) : 0, frame);
   }
 
-  receive(data) {
-    if (data.length < HEAD + 16) return;
-    const header = data.slice(0, HEAD);
-    const session = hexOf(header.subarray(12, 20));
-    const sender = this.client.senderBySession(session);
-    if (!sender?.ready) return; // unknown or not yet introduced: dropped
-    const nonce = counterNonce(ETHERNET, header.subarray(20)), body = data.slice(HEAD), bound = context('e', header);
-    // After a member left, the sender has a new key; frames sealed just before may still arrive.
-    const before = Date.now() < sender.previousUntil ? sender.previous : null;
-    const opened = sender.cipher.openAt(nonce, body, bound).catch((err) => {
-      if (!before) throw err;
-      return before.openAt(nonce, body, bound);
-    });
-    this.rx = this.rx.then(() => opened).then((plain) => {
-      if (!this.client.accept(null, session, new DataView(header.buffer).getBigUint64(20), 'eseq')) return;
-      const frame = new Uint8Array(12 + plain.length);
-      frame.set(header.subarray(0, 12));
-      frame.set(plain, 12);
-      this.emulator.bus.send('net0-receive', frame);
-    }).catch(() => { /* not sealed with the sender's key: dropped */ });
+  receive(from, frame) {
+    if (frame.length < 14) return;
+    if (!(frame[6] & 1)) {
+      if (this.macs.size > 256) this.macs.clear();
+      this.macs.set(macOf(frame, 6), this.client.homeOf(from));
+    }
+    // A frame for another PC that came as a broadcast (its address was not known yet) is dropped, like a switch does.
+    if (!(frame[0] & 1) && this.ownMac && macOf(frame, 0) !== this.ownMac) return;
+    this.emulator.bus.send('net0-receive', frame);
   }
 
   close() {
-    this.client.removeEventListener('again', this.onAgain);
-    this.ws.close();
+    this.client.removeEventListener('frame', this.onFrame);
+    this.client.removeEventListener('members', this.onMembers);
   }
 
   /**
@@ -108,6 +73,7 @@ export class SealedEthernet {
    * the network, null for frames that end here without an answer, else the answer.
    */
   answerLocally(f) {
+    if (!(f[6] & 1)) this.ownMac = macOf(f, 6);
     const type = (f[12] << 8) | f[13];
     if (type === 0x0806 && f.length >= 42 && same(f.subarray(38, 42), SERVER_IP)) return this.arp(f);
     if (type !== 0x0800 || f.length < 42 || f[14] >> 4 !== 4 || f[23] !== 17) return undefined;

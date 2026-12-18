@@ -35,7 +35,7 @@ async function cut(proxies, tabs, seconds) {
   for (const p of proxies) { p.down = true; p.cut(); }
   await sleep(seconds * 1000);
   for (const p of proxies) p.down = false;
-  for (const t of tabs) await t.until(inPage(`return client.connected && client.members.length === 2 && client.members.every((m) => m.peer === client.peer || client.senders.get(m.peer)?.ready)`), 60000);
+  for (const t of tabs) await t.until(inPage(`return client.connected && client.members.length === 2 && client.members.every((m) => m.peer === client.peer || client.ready(m.peer))`), 60000);
   await sleep(1500);
 }
 
@@ -117,18 +117,36 @@ await run({
     await finish(a, b);
   },
 
-  async 'kolibrios (v86): the network card gets a new connection'() {
-    const A = await relayProxy(), a = await tab();
-    await a.ev(`{ const W = WebSocket; window.__ports = []; window.WebSocket = class extends W { constructor(url, ...r) { super(url, ...r); if (String(url).includes('/eth')) window.__ports.push(this); } }; }`);
-    await enterRoom(a, 'Anna', randomRoom(), A.url);
+  async 'kolibrios (v86): the network cards talk over the room, also after a lost connection'() {
+    const A = await relayProxy(), B = await relayProxy();
+    const room = randomRoom();
+    const a = await tab(), b = await tab();
+    // Counts the Ethernet frames that arrive from the other PC (pc-net.js: packets of the kind "frame").
+    const count = `(async () => { const c = ${CLIENT}; window.__frames = 0; c.addEventListener('frame', () => { window.__frames++; }); })()`;
+    await enterRoom(a, 'Anna', room, A.url);
+    await enterRoom(b, 'Ben', room, B.url);
+    await a.until(members(2));
+    for (const t of [a, b]) await t.ev(count);
     await a.show();
     await startDemo(a, 'kolibrios');
     await a.until(RUNNING);
-    const ports = 'JSON.stringify(__ports.map((p) => p.readyState))';
-    await a.until(`${ports} === '[1]'`);
-    A.cut();
-    await a.until(`${ports} === '[3,1]'`, 30000).then(() => check(true, 'the old port is closed, a new one is open'), async () => check(false, 'a new port', await a.ev(ports)));
-    await finish(a);
+    await b.show(); // not a game for several players (demos.json): nobody is asked to join, Ben starts his own PC
+    await startDemo(b, 'kolibrios');
+    await b.until(RUNNING);
+    const frames = () => Promise.all([a.ev('window.__frames'), b.ev('window.__frames')]);
+    // KolibriOS asks for an address (DHCP, answered in each browser) and then announces itself once (a broadcast).
+    // After that it is quiet, so later the test sends a broadcast frame itself, the way pc-net.js does.
+    const send = `(async () => { const c = ${CLIENT}; const f = new Uint8Array(60).fill(255, 0, 6); f.set([2, 0, 0, 0, 0, 9, 0x08, 0x06], 6); return c.sendFrame(0, f); })()`;
+    const both = async (what, poke) => {
+      const [x, y] = await frames();
+      if (poke) { await a.ev(send); await b.ev(send); }
+      const ok = await a.until(`window.__frames > ${x}`, 90000).then(() => b.until(`window.__frames > ${y}`, 90000)).then(() => true, () => false);
+      check(ok, what, JSON.stringify(await frames()));
+    };
+    await both('frames go both ways');
+    await cut([A], [a, b], 4);
+    await both('and again after Anna lost the connection', true);
+    await finish(a, b);
   },
 
   async 'nes: lockstep starts again'() {
