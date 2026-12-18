@@ -11,10 +11,16 @@ Two layers protect the traffic:
 
 - **Transport (TLS):** run the relay with `wss://` (certificate or reverse proxy, see [BlindSwitch: Hosting](https://github.com/Ralf1108/Blindswitch/blob/main/docs/hosting.md#2-add-tls-wss)).
   This hides everything from the networks in between. Pages on https can only use `wss://`.
-- **End to end (in the browser, [`site/js/netcrypt.js`](../site/js/netcrypt.js), [`site/js/netplay.js`](../site/js/netplay.js)):** everything the
-  players send each other is sealed with AES-256-GCM before it leaves the browser. The relay, its
-  hoster and anybody who reads its memory or logs see only random-looking bytes. The relay itself
-  needs no change for this: it never looks into packets and messages anyway.
+- **End to end (in the browser):** everything the players send each other is sealed with AES-256-GCM before it
+  leaves the browser. The relay, its hoster and anybody who reads its memory or logs see only random-looking bytes.
+  The relay itself needs no change for this: it never looks into packets and messages anyway.
+
+The encryption is part of [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient) since version 1.6.0
+(`secure.js`, copied unchanged into [`site/js/blindswitch/`](../site/js/blindswitch/)): a connection opened with a password is
+encrypted. RunThemAll gives it room name and password ([`site/js/netplay.js`](../site/js/netplay.js)); the games CouchFight and
+Sandbox War use the same code. Until Dec 2026 RunThemAll had its own copy of this design (`netcrypt.js`, protocol
+"RunThemAll netplay v3"); the version in BlindSwitchClient grew out of it. Old and new pages do not meet: the same name
+and password give another room ID.
 
 It works like TLS with a pre-shared key (TLS-PSK with ECDHE), only between the players instead of
 between browser and server: room name and password take the place of the certificate.
@@ -31,9 +37,10 @@ does not exist (*New* makes random ones); the relay gets neither:
 | room key, pair salt | nothing: `HKDF(secret, "packets")` and `HKDF(secret, "pair salt")`, secret = the PBKDF2 bits of password and name |
 
 PBKDF2-SHA256 with 600,000 rounds (the OWASP recommendation) for the name and again for the
-password, separate HKDF labels (protocol "v3") for room ID, room key and pair salt, so none of
-them gives away another. Names are compared with spaces collapsed and case ignored. The room key
-only seals the handshake.
+password, separate HKDF labels (`BlindSwitchClient secure v1`) for room ID, room key and pair salt, so none of
+them gives away another. Names are compared with spaces collapsed and case ignored; RunThemAll uses the first 32
+characters. The room key only seals the handshake. The keys are derived once per page, name and password (the
+button says *Encrypting …*), so a reconnect does not wait for them.
 
 There is **no "create" and "join"** and no password check on the relay: whoever asks for a room
 ID gets into that room, the first one makes it. A wrong password is simply another room ID, i.e.
@@ -46,22 +53,22 @@ first with another password, and a typing mistake costs no strike.
 Every connection makes a new **ECDH key pair** (P-256, the private key cannot leave the browser), a
 random **sending key** and a random **session** (8 bytes). The handshake, sealed with the room key:
 
-1. **Hello** `{netplay: 'hello', name, pub, know: [sessions]}` to everybody: name, public key, and the
+1. **Hello** `{s: 'hello', name, pub, know: [sessions]}` to everybody: name, public key, and the
    sessions this player already knows. Everybody sends one when somebody new joins and when it
    learns a new session.
 2. With the other's public key both sides compute the same **pair key**: ECDH, then HKDF with the
    pair salt (so it also needs the room secret) and both sessions.
-3. **Key** `{netplay: 'key', box}` to that player: the own sending key, sealed with the pair key.
+3. **Key** `{s: 'key', box}` to that player: the own sending key, sealed with the pair key.
    Only to a player the relay lists in the room **and** whose hello lists our own session: never
-   to a session that merely sent a hello. (Until 30 Nov 2026 every hello got a key, so a relay that
-   knew the password could invent an invisible member, collect all keys and read along while the
-   players still saw the same safety code.)
+   to a session that merely sent a hello (otherwise a relay that knew the password could invent an
+   invisible member, collect all keys and read along while the players still saw the same safety code).
 
 A sender is *ready* for a receiver once its hello lists the receiver's own session (that session
 is new and random, so a recording of an older session cannot contain it), it is listed in the
 room and its sending key is there. Only then its data counts. A session that left the room never
-counts again on this connection, even when the relay lists it once more. All packets, messages and frames are sealed with the sender's
-sending key; a broadcast is sealed once for everybody.
+counts again on this connection, even when the relay lists it once more. Only such members are listed
+in the room panel. All packets, messages and frames are sealed with the sender's sending key; a broadcast is
+sealed once for everybody.
 
 **Forward secrecy:** the sending keys only ever travel under ECDH pair keys, whose private halves
 disappear with the page. A recording of a room stays closed even if the password becomes known
@@ -70,8 +77,8 @@ later.
 **When a member leaves**, everybody who stays makes a new sending key and sends it to the others
 (key messages as above, before anything sealed with it; the connection is not interrupted). Who
 left knew the old sending keys of all others; together with the relay it could have read on.
-`{netplay: 'key?'}` asks a sender for its key again when its data does not open, and
-`{netplay: 'hello?'}` for its hello when its data comes before any hello: the relay drops data
+`{s: 'key?'}` asks a sender for its key again when its data does not open, and
+`{s: 'hello?'}` for its hello when its data comes before any hello: the relay drops data
 over its limits, and a lost handshake message would otherwise cut a member off for good. Such
 requests go out at most every 3 seconds per member.
 
@@ -93,56 +100,58 @@ of ZRTP:
    exchanges data with, i.e. everybody it gave its sending key to or takes data from. Nobody can
    hold a player's key without being part of the code.
 2. Every player picks a random number and sends everybody its hash:
-   `{netplay: 'commit', epoch, round, c}`. The first commit of a session counts, it cannot be
+   `{s: 'commit', epoch, round, c}`. The first commit of a session counts, it cannot be
    replaced.
 3. Only when a player has the commits of all others it sends the number itself:
-   `{netplay: 'reveal', epoch, round, random}`; the others check it against the commit.
+   `{s: 'reveal', epoch, round, random}`; the others check it against the commit.
 4. The code is the hash of epoch, round and all numbers.
 
 Somebody in between has to commit to its numbers before it sees the honest player's number, so
 it cannot try anything: every round is one blind guess with a chance of one in a million
 millions. A new member or one that left is a new epoch with new numbers, so letting a member
-"come again" gives no second try with known numbers. A round that does not finish within 5
-seconds starts again (up to round 4).
+"come again" gives no second try with known numbers. When an epoch comes back (somebody left and
+the remaining keys are the same as before), the round goes on with a new number. A round that does
+not finish within 5 seconds starts again (three tries per epoch).
 
-Tested with a malicious relay ([`tests/netplay/mitm-relay.mjs`](../tests/netplay/mitm-relay.mjs), a proxy in front of the
-relay that swaps the public keys in the hellos for its own, re-wraps the sending keys and plays
-the rounds of the code); repeat it with `npm run test:netplay`, or watch it with two browsers
-whose *Server* is the proxy (`node tests/netplay/mitm-relay.mjs 8096 "room name" "password"`):
+Tested with a malicious relay in the tests of BlindSwitchClient (`test/secure.test.js`: a fake relay that swaps
+the public keys in the hellos for its own, re-wraps the sending keys and plays the rounds of the code). Until
+Dec 2026 RunThemAll had the same test against the real relay (a proxy in front of it), with the same results:
 
-| Attacker (30 Nov 2026) | Result |
+| Attacker | Result |
 |---|---|
-| knows room name and password, plays the rounds | the attack on the keys works: it reads the lobby messages and all packets, the game runs normally, but the two players see **different safety codes** (e.g. 0554 4117 9014 and 0798 0170 9544) |
+| knows room name and password, plays the rounds | the attack on the keys works: it reads everything, the game runs normally, but the players see **different safety codes** |
 | knows room name and password, does not play the rounds | it reads along, the players see **no code** ("not confirmed yet") |
-| knows only the room name | it cannot open a single handshake message, reads nothing; the game runs, both see the **same** code |
+| knows only the room name | it cannot open a single handshake message, reads nothing; the game runs, everybody sees the **same** code |
 
 ### What is sealed
 
-- **Packets** (`[4 bytes peer ID][8 bytes sequence number][sealed payload + 16 bytes tag]`):
-  sealed with the sender's sending key. The **sequence number is the nonce** (it has to travel
-  anyway, for the replay protection), its top bit says "for one member only". Additional data:
-  `"p"`, sender peer ID and receiver (the receiver's own peer ID, or 0 for everybody). A packet
-  the relay changes, redirects to another member or claims to come from someone else does not
-  open and is dropped. **24 bytes more per packet** (until 30 Nov 2026: 48, with a random nonce
-  and receiver, session and number inside the sealed part).
-- **Messages** (`{"type":"msg","data":"S<base64>"}`): like packets with JSON as payload,
-  additional data `"m"`. Handshake messages: `"R<base64>"`, sealed with the room key and a random
-  nonce (12 bytes in front), plain text `[4 bytes receiver][8 bytes session][8 bytes sequence
-  number][JSON]`, additional data `"h"`. Everything from one sender is handled in the order received.
-- **Ethernet frames** (v86, `/v1/eth`): `[12 bytes MAC addresses][8 bytes session][8 bytes
-  sequence number][sealed type and content + 16 bytes tag]`. The MAC addresses stay readable, the
-  relay switches by them; the session tells whose sending key opens the frame; the number is the
-  nonce. Additional data: these 28 bytes. Since the relay cannot read the frames, its DHCP server
-  is not used: every browser answers DHCP and ARP of its own PC for the virtual server
-  192.168.77.1 and gives it 192.168.77.<9 + number in the room> ([`site/js/pc-net.js`](../site/js/pc-net.js)). The player's
-  token for the port travels as WebSocket subprotocol, not in the URL.
+The relay protocol of BlindSwitchClient carries binary messages with a tag byte and the receiver (or the sender, on
+the way back). Inside, `secure.js` puts:
+
+- **Data** (`[2 or 3][8 bytes sequence number][sealed payload + 16 bytes tag]`, 2: JSON message, 3: binary):
+  sealed with the sender's sending key. The **sequence number is the nonce** (it has to travel anyway, for the
+  replay protection), its top bit says "for one member only". Additional data: kind, sender peer ID and receiver
+  (the receiver's own peer ID, or 0 for everybody). Data the relay changes, redirects to another member or claims
+  to come from someone else does not open and is dropped. **25 bytes more per packet.**
+- **Handshake** (`[1][12 bytes random nonce][sealed: 4 bytes receiver, 8 bytes session, 8 bytes sequence
+  number, JSON]`): sealed with the room key, additional data `"h"` and the sender.
+- **Long data** (over 15,000 bytes, save states) goes in parts after sealing (tag 6), so the relay's limit of 16 kB
+  per message holds.
+- RunThemAll puts one byte in front of its binary data: 0 for packets of the emulators, 1 for Ethernet frames of the
+  PCs (sealed with it).
+
+**Ethernet frames** (v86): no longer the relay's Ethernet port `/v1/eth`. The frames are binary data of the room
+like the packets of the games, sealed whole (MAC addresses included), and go directly where the players are linked
+directly. The browser is the switch ([`site/js/pc-net.js`](../site/js/pc-net.js)): it learns from the frames that arrive
+which MAC address belongs to which player, sends a frame for a known address to that player only and broadcasts to
+everybody. Every browser answers DHCP and ARP of its own PC for the virtual server 192.168.77.1 and gives it
+192.168.77.<9 + number in the room>.
 
 A nonce must never be used twice with one key. The sending key is random per connection (and new
-after every member that left), the counters for the control socket and the Ethernet port start
-with the keys and only go up, and the nonce names the channel: `[channel][0 0 0][8 bytes number]`.
+after every member that left), the counter starts with the key and only goes up.
 
 **Replay protection:** a receiver takes data only from a ready sender's session and only with a
-higher number than the last one; anything else is dropped (`NetplayClient.replayed` counts it).
+higher number than the last one; anything else is dropped (`NetplayClient.replayed` counts it, `rejected` what did not open).
 So the relay can neither send a packet again nor play back a recorded session, even when it
 pretends that an old member is in the room.
 
@@ -159,8 +168,9 @@ Brotli and Zstandard were not better on small packets (their headers eat the gai
 browser's `CompressionStream` does not offer them (Edge 158). Packing a frame costs about 0.2 ms
 in the browser against 0.005 ms for sealing (a ping of 1000 bytes between two PCs: 3.1 ms
 instead of 1.9 ms), and the size of a packed frame tells the relay how regular its content is.
-Halving the seal (24 instead of 48 bytes) saves about as much for games as packing could, for
-free. So nothing is packed, except save states (gzip, before they are cut into chunks).
+Halving the seal (24 instead of 48 bytes) saved about as much for games as packing could, for
+free. So nothing is packed (option `pack: false` of BlindSwitchClient), except save states (gzip, before they
+are cut into chunks).
 
 ### Names and passwords nobody can guess
 
@@ -201,9 +211,9 @@ What the relay still sees, in spite of the encryption:
 | amount and rhythm of data | yes | how much and how often each player sends; that hints at **which game** runs (Doom ~3.3 KB/s, NES ~1.5 KB/s, a burst at the start is a save state) |
 | room ID | derived (32 hex digits) | not name or password; but the same name and password always give the same ID, so the relay **recognises the same group** on every evening, and it can **guess weak ones offline** (slowed down by 2 × 600,000 rounds; a PAKE would stop it) |
 | members | yes | how many are in the room, their peer IDs and numbers, who created it (host) |
-| receiver of each packet | yes (4 bytes) | everybody, or one particular player |
+| receiver of each packet | yes | everybody, or one particular player |
 | sequence number | yes (8 bytes) | counts what a connection sent; the top bit: for everybody or for one member |
-| session and MAC addresses of PCs | yes (8 + 12 bytes per frame) | random per connection and from the emulator; the IP packets in the frames are sealed |
+| Ethernet frames of PCs | as data | sealed whole like the packets of games (until Dec 2026 the MAC addresses and a session were readable) |
 | browser | yes | the `Origin` (which page) and the User-Agent (browser, operating system) |
 | player names, room name | **no** | the relay only gets "Player" and the room ID |
 | game data, chat, messages | **no** | sealed |
@@ -230,7 +240,7 @@ Since Dec 2026 two players talk over a WebRTC data channel where the networks al
 ([BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient), `site/js/blindswitch/`). For the encryption nothing changes:
 the data is sealed before it is handed to the link, so the same bytes go over the channel or the relay,
 and the receiver opens and checks them the same way (sender, sequence number, replay protection).
-The channel itself is also encrypted by the browser (DTLS).
+The channel itself is also encrypted by the browser (DTLS). This holds for the frames of the PCs, too.
 
 - **What the relay sees in addition:** the WebRTC offers, answers and candidates, unsealed (`{"$rtc": …}`).
   They hold the browser's addresses: local ones hidden behind a random `.local` name, and the public
@@ -247,7 +257,7 @@ The channel itself is also encrypted by the browser (DTLS).
 | Emulator | How it connects | State |
 |---|---|---|
 | js-dos 8.5 (DOSBox) | `sharedNet` option: our `Net` object ([`site/js/netplay.js`](../site/js/netplay.js)) replaces js-dos' WebRTC network; the host runs the IPX server (`startIpxServer`), the others connect to its peer ID (`connectIpxAddress`) | works (IPX handshake tested) |
-| v86 | NE2000 card; its frames go through [`site/js/pc-net.js`](../site/js/pc-net.js) (sealed) to `/v1/eth` (the player's token as WebSocket subprotocol), addresses from DHCP answered in the browser | works (two Tiny Core PCs get addresses and ping each other, ~1.8 ms encrypted, ~1.3 ms before) |
-| EmulatorJS | lockstep in [`site/js/ejs-netplay.js`](../site/js/ejs-netplay.js) over the control socket: the host's save state goes to everybody (binary chunks, gzip), every player sends its inputs for 4 frames ahead, one packet per frame; a frame runs when all inputs are there. EmulatorJS' own netplay (Socket.IO, experimental in 4.2) is not used | works (NES and SNES: the state checksums stay the same with inputs on both sides) |
-| Boxedwine | [`site/js/wine-net.js`](../site/js/wine-net.js) is the socket "transport" of Boxedwine's browser networking (`Module.boxedwineNetworking`, Boxedwine master, own build by scripts/build-boxedwine.mjs): a virtual LAN on the level of sockets, every player is 192.168.78.n (n = number in the room), TCP and UDP go as small packets over the control socket, DNS for player names | experimental. Tested with OpenTTD: *Search LAN* finds the server of the other player, the server sends the map (~92 KB), both play (needs Boxedwine build 3) |
+| v86 | NE2000 card; its frames go through [`site/js/pc-net.js`](../site/js/pc-net.js) over the room's connection (sealed, directly where possible; the browser switches by MAC address), addresses from DHCP answered in the browser | works (two KolibriOS PCs exchange frames, also after a lost connection; before Dec 2026, over the relay's Ethernet port, two Tiny Core PCs pinged each other in ~1.8 ms) |
+| EmulatorJS | lockstep in [`site/js/ejs-netplay.js`](../site/js/ejs-netplay.js) over the room's connection: the host's save state goes to everybody (binary chunks, gzip), every player sends its inputs for 4 frames ahead, one packet per frame; a frame runs when all inputs are there. EmulatorJS' own netplay (Socket.IO, experimental in 4.2) is not used | works (NES and SNES: the state checksums stay the same with inputs on both sides) |
+| Boxedwine | [`site/js/wine-net.js`](../site/js/wine-net.js) is the socket "transport" of Boxedwine's browser networking (`Module.boxedwineNetworking`, Boxedwine master, own build by scripts/build-boxedwine.mjs): a virtual LAN on the level of sockets, every player is 192.168.78.n (n = number in the room), TCP and UDP go as small packets over the room's connection, DNS for player names | experimental. Tested with OpenTTD: *Search LAN* finds the server of the other player, the server sends the map (~92 KB), both play (needs Boxedwine build 3) |
 

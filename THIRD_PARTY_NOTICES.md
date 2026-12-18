@@ -9,11 +9,11 @@ by `scripts/fetch-runtimes.mjs` and published together with the website.
   copy of their source code. For each GPL or LGPL part, the exact upstream source of the published
   version is linked below.
 
-## BlindSwitchClient 1.5.0
+## BlindSwitchClient 1.6.0
 
 - Project: https://github.com/Ralf1108/BlindSwitchClient (by the author of RunThemAll)
 - Licence: MIT (`site/js/blindswitch/LICENSE`)
-- The exception to the list above: `connect.js`, `direct.js` and `relay.js` are kept in this repository,
+- The exception to the list above: `connect.js`, `relay.js`, `direct.js` and `secure.js` are kept in this repository,
   unchanged, in `site/js/blindswitch/`.
 
 ## Boxedwine (master 0fa70a84, file systems of 26R1.0)

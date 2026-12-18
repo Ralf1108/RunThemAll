@@ -1,5 +1,5 @@
 // Room names that a relay server cannot guess. Without a password the room name is the key of a
-// multiplayer room (netcrypt.js): whoever guesses it can put itself in between. A random name
+// multiplayer room (secure.js of BlindSwitchClient): whoever guesses it can put itself in between. A random name
 // of four words and a number ("amber-otter-cloud-river-42") has about 38 bits: with 600,000
 // PBKDF2 rounds per guess that is months of work for a graphics card, and it can still be read
 // out on the phone.

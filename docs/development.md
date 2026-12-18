@@ -18,7 +18,7 @@ npm run serve   # http://localhost:8080
 | `node scripts/fetch-runtimes.mjs --require-build` | stops with an error if the own Boxedwine build is missing, instead of using the release's emulator without netplay (the Pages workflow does this) |
 | `npm run serve:no-coi` | server without the COOP/COEP headers, like GitHub Pages |
 | `npm run test:zip` | the old ZIP packing methods "shrink" and "implode" on four demo ZIPs; needs `npm run fetch`, no relay |
-| `npm run test:netplay` | multiplayer encryption and man-in-the-middle tests; needs a relay on `ws://localhost:8090` (BlindSwitch: `go run ./cmd/blindswitch -config config.dev.json` in its checkout, see below; or `RELAY=…`) |
+| `npm run test:netplay` | multiplayer rooms, encryption and the PCs' network (`tests/netplay/netplay.test.mjs`); needs a relay on `ws://localhost:8090` (BlindSwitch: `go run ./cmd/blindswitch -config config.dev.json` in its checkout, see below; or `RELAY=…`) |
 
 ## Update the emulators
 
@@ -165,12 +165,11 @@ site/                  the website (this is what gets published)
   js/restart.js        keeps the files for one reload when restarting with other options
   js/keys.js           virtual keyboard: key table and sending keys into the emulators
   js/gamepad.js        touch gamepad over the picture (DOS) and its key mapping per program
-  js/netplay.js        netplay client for the relay and the network of js-dos (sharedNet)
+  js/netplay.js        a player in a room (on BlindSwitchClient) and the network of js-dos (sharedNet)
   js/lobby.js          netplay lobby: enter a room, share or paste the link
-  js/netcrypt.js       end-to-end encryption of a multiplayer room (keys stay in the browser)
   js/roomname.js       random room names that a relay cannot guess
-  js/pc-net.js         netplay for complete PCs: v86's network card over the relay
-  js/blindswitch/      BlindSwitchClient (direct WebRTC links next to the relay), copied unchanged
+  js/pc-net.js         netplay for complete PCs: v86's network card over the room, switched in the browser
+  js/blindswitch/      BlindSwitchClient (relay, direct WebRTC links, end-to-end encryption), copied unchanged
   js/ejs-netplay.js    netplay for console games: shared inputs in lockstep (EmulatorJS)
   js/wine-net.js       netplay for Windows programs: virtual LAN for Boxedwine's sockets
   js/activity.js       activity light: counts the pictures the emulators draw
@@ -209,14 +208,15 @@ git clone https://github.com/Ralf1108/Blindswitch.git ../Blindswitch
 cd ../Blindswitch && go test ./... && go run ./cmd/blindswitch -config config.dev.json   # relay on ws://localhost:8090
 ```
 
-### BlindSwitchClient (direct links)
+### BlindSwitchClient (relay, direct links, encryption)
 
-`site/js/blindswitch/` holds `connect.js`, `direct.js`, `relay.js` and `LICENSE` of
+`site/js/blindswitch/` holds `connect.js`, `relay.js`, `direct.js`, `secure.js` and `LICENSE` of
 [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient) (checkout next to RunThemAll: `../BlindSwitchClient`),
-copied unchanged; the version is `VERSION` in `connect.js`. To update, copy the four files again and run
-`node tests/browser/direct.test.mjs` and `npm run test:netplay`. Only `connect.js` and `direct.js` are used
-(`relay.js` is imported by `connect.js`; RunThemAll brings its own relay code, see specification.md 5.6).
-A new version that changes what goes over a data channel: all players need the same page anyway
+copied unchanged; the version is `VERSION` in `connect.js`. It is the whole connection of a room: relay protocol,
+direct WebRTC links and the end-to-end encryption (`secure.js`, used because the page gives a password). To update,
+copy the five files again and run `npm run test:netplay`, `node tests/browser/direct.test.mjs` and
+`node tests/browser/reconnect.test.mjs`. A change needed in the client goes into its repository first (run `npm test`
+there), never into the copy. A new version that changes what goes over the wire: all players need the same page anyway
 (GitHub Pages serves one version), so nothing else is needed; the note in the client's version table says.
 
 The page uses `ws://localhost:8090` as relay by default when it runs on localhost; on GitHub Pages

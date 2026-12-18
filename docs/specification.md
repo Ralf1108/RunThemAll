@@ -208,9 +208,9 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      the others get `guestArgs` and connect to it). While in a
      room, DOS programs start with IPX over the relay: the host with `startIpxServer`, guests with
      `connectIpxAddress` = host peer ID, js-dos' network replaced by `sharedNet` (`js/netplay.js`).
-     Operating systems (v86) get an NE2000 network card whose cable is the relay's Ethernet port
-     (`/v1/eth`, the player's token as WebSocket subprotocol); the frames are sealed in `js/pc-net.js` (MAC addresses readable), which
-     also answers DHCP itself: 192.168.77.<9 + number in the room>, no internet.
+     Operating systems (v86) get an NE2000 network card whose cable is the room: `js/pc-net.js` sends the frames
+     over the room's connection (sealed, directly where possible) and is the switch (MAC address -> player,
+     broadcasts to everybody); it also answers DHCP itself: 192.168.77.<9 + number in the room>, no internet.
      Console games (EmulatorJS) share the inputs in lockstep (`js/ejs-netplay.js`): the host's save
      state is copied to everybody whose game runs, each local input takes effect 4 frames later on
      every player, a frame only runs when the inputs of all players for it have arrived (Emscripten
@@ -401,13 +401,13 @@ Browsers cannot connect to each other directly, so all players of a room talk th
 server ([BlindSwitch](https://github.com/Ralf1108/Blindswitch), Go, a pure switch without game logic, in its own repository with
 README, SPECIFICATION.md and release workflows; until 30 Nov 2026 in this repository). The relay must
 not be able to read anything: everything is end-to-end encrypted in the browser with the Web
-Crypto API (`site/js/netcrypt.js`, `site/js/netplay.js`, `site/js/pc-net.js`), comparable to TLS
+Crypto API (`secure.js` of [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient) 1.6.0, used by `site/js/netplay.js`), comparable to TLS
 with a pre-shared key and ECDHE, with room name and password in place of a certificate. Details:
 [multiplayer-encryption.md](multiplayer-encryption.md).
 
 - **What the relay gets.** Never the room name, the password or the player names: one room ID
-  (PBKDF2-SHA256 with 600,000 rounds of the room name in upper case, again with the password,
-  then HKDF) and "Player" for every player. The real names travel encrypted. The relay knows no
+  (PBKDF2-SHA256 with 600,000 rounds of the room name in upper case, first 32 characters, again with the
+  password, then HKDF; derived once per page, name and password) and "Player" for every player. The real names travel encrypted. The relay knows no
   passwords and has one operation, `enter`: whoever asks for a room ID gets in, the first one
   makes the room. A wrong password is another ID, i.e. another room.
 - **Guessing.** Name and password can be tested offline against the room ID (and the handshake);
@@ -421,7 +421,7 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
   pair of players derives a pair key (ECDH, HKDF with a salt from the room secret and both sessions)
   and hands its sending key over with it. All packets, messages and Ethernet frames are sealed with
   the sender's sending key (AES-256-GCM; the nonce is the sender's 8-byte sequence number, which
-  travels in front; sender, receiver and kind as additional data; 24 bytes more per packet):
+  travels in front; sender, receiver and kind as additional data; 25 bytes more per packet):
   forward secrecy. When a member leaves, everybody makes a new sending key, so who left cannot
   read on. The sending key goes only to a member the relay lists in the room whose hello knows the
   own session (never to a session that only sent a hello); a session that left never counts again
@@ -431,23 +431,25 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
   (each player sends the hash of a random number, then the number once it has all hashes; the
   code is the hash of all numbers and keys): the same for everybody exactly when nobody replaced
   keys, and nobody in between can try keys until the codes match. Everybody who holds the own
-  sending key is part of the round. Shown in the room ("not confirmed yet" until the round ends).
+  sending key is part of the round. Shown in the room ("not confirmed yet" until the round ends). A member
+  shows up in the room panel once the keys are exchanged both ways.
 - **Direct links (WebRTC).** [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient)
-  (`site/js/blindswitch/`: `connect.js`, `direct.js`, `relay.js`, copied unchanged, version in
-  `connect.js`) sits on top of the relay connection. Every pair of players opens a WebRTC data channel
+  (`site/js/blindswitch/`: `connect.js`, `relay.js`, `direct.js`, `secure.js`, copied unchanged, version in
+  `connect.js`) is the whole connection: `connect({ url, room, password, name, direct, pack: false })` in
+  `netplay.js`. Its relay part speaks the relay's protocol (tag byte, receiver, proof of work, the relay's
+  reasons for closing), `secure.js` the encryption above. Every pair of players opens a WebRTC data channel
   (same network, or across the internet with a STUN server of Google or Cloudflare); the offer, answer
   and candidates go as plain `{"$rtc": …}` messages through the relay. Once the channel stands, the
   data between those two switches over without loss or overtaking; if it breaks, it goes via the relay
   again. Everything is sealed before it goes on either way, so the encryption and the replay
-  protection are the same on both ways. RunThemAll uses its own relay code under it (`connect({ connect:
-  relayLink })` in `netplay.js`), not `relay.js`: same wire format as before, the player's token for
-  the Ethernet port, the proof of work with Web Crypto and the relay's reasons for closing (`bye`).
-  A page without the direct links meets one with them in the same room (it ignores `$rtc`, the link
-  stays on the relay). While all go direct the relay would close the room after 15 minutes: after 4
-  minutes without anything over the relay a sign of life (`"."` message) goes there. The room panel
+  protection are the same on both ways. While all go direct the relay would close the room after 15 minutes:
+  after 4 minutes without anything over the relay a sign of life goes there. The room panel
   shows the way per member (*LAN*, *direct*, *via server*; checked once a second); *Direct
   connections between players* under *Server* turns them off (localStorage, from the next enter).
-  Ethernet frames of PCs (`/v1/eth`) always go via the relay (it switches by MAC address).
+  What `netplay.js` adds: the events of the page, players who come back after a lost connection (home ID and
+  number, `was` message), and one byte in front of binary data (0: packets of emulators, 1: Ethernet frames).
+  Until Dec 2026 RunThemAll had its own relay code and encryption (`netcrypt.js`, protocol "RunThemAll netplay
+  v3") and the PCs used the relay's Ethernet port `/v1/eth`.
 - **Connecting.** The page waits up to 2 minutes for the relay's first answer: the public relay
   runs in a cloud container that sleeps when nobody uses it and needs up to 90 s to wake up
   (cold start). After 4 s without an answer the button says "Waking up the relay, up to 90
@@ -457,10 +459,11 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
   A new room costs a proof of work after that (`proof` message, about a second).
 - **Replay protection.** Data counts only from a session that proved to be live (its hello lists
   the receiver's own fresh session) and only with a higher sequence number than before.
-- **PCs (v86).** The frames go through `pc-net.js`: MAC addresses, the sender's session and the
-  sequence number stay readable (the relay switches by MAC), the rest is sealed; DHCP and ARP for
-  192.168.77.1 are answered in the browser (192.168.77.<9 + number in the room>). The player's
-  token for its Ethernet port is sent as WebSocket subprotocol, not in the URL.
+- **PCs (v86).** The frames go through `pc-net.js` over the room's connection, sealed whole, directly where
+  the players are linked directly. The browser is the switch: it learns which MAC address belongs to which
+  player from the frames that arrive, sends a frame for a known address to that player only, broadcasts and
+  unknown addresses to everybody. DHCP and ARP for 192.168.77.1 are answered in the browser
+  (192.168.77.<9 + number in the room>).
 - **For everybody.** The *?* in the room and *How is this protected?* at the password open a
   dialog in plain words: the relay as a post office that passes on locked boxes, the browser locks
   everything before sending, new keys every time, what a password changes, how to compare the
@@ -480,8 +483,8 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
   address (IPv4, IPv6 /64) 10 new rooms, 30 entries and 60 connections per minute, 20 open
   connections, 20 open rooms; at most 2000 connections for the whole relay; a connection must be
   in a room within 1 minute; at most 1 MB waiting for a slow receiver, 256 MB for all together; a
-  new room costs a proof of work (18 bits, about a second in the browser: `solveProofOfWork` in
-  `js/netplay.js`, asked for by the relay's `proof` message when the room does not exist yet; up
+  new room costs a proof of work (18 bits, about a second in the browser: `solveProof` in
+  `js/blindswitch/relay.js`, asked for by the relay's `proof` message when the room does not exist yet; up
   to 3 bits more when the relay makes many rooms per minute or the address made several);
   strikes for limits hit, broken handshakes, missing proof of work, unknown Ethernet tokens and
   flooding; 20 strikes in 10 minutes ban the address for 10 minutes (three
@@ -492,11 +495,10 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
   within an hour switch the relay off (auto-off, soft by default: running games go on, nobody new
   gets in; kept over restarts until the operator switches it on again). Before the relay closes a
   connection itself (idle room, old room, restart) it says why (`bye`), the page shows it.
-- **Tests.** `npm run test:netplay` against a running relay: `tests/netplay/encryption.test.mjs`
-  (names, order, safety codes, forward secrecy, replays, relay sees no plain text, PCs) and
-  `tests/netplay/mitm.test.mjs` with a malicious relay (`tests/netplay/mitm-relay.mjs`) that swaps
-  keys: when it knows name and password it reads along but the safety codes differ (or none
-  appears); without the password it reads nothing. The relay itself: `go test ./...` in BlindSwitch.
+- **Tests.** `npm run test:netplay` against a running relay: `tests/netplay/netplay.test.mjs`
+  (names, order, safety codes, a member that leaves, wrong password, the relay sees no plain text, the PCs'
+  network with DHCP and the switch). The attacks on the encryption (a relay that swaps keys, replays, reading on
+  after leaving) are tested in BlindSwitchClient (`test/secure.test.js`). The relay itself: `go test ./...` in BlindSwitch.
   Direct links: `tests/browser/direct.test.mjs` (two tabs switch to a data channel, messages and
   packets arrive once and in order, the same safety code; with the setting off everything stays on the
   relay). Node has no WebRTC, so `test:netplay` covers the relay way.
@@ -555,7 +557,7 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
 | Doom and Heretic (shareware), two browser windows in one room | deathmatch over IPX |
 | Hidden tab, no room (Edge, headless): Doom, SkiFree, Nova the Squirrel, KolibriOS | no new picture while hidden, goes on when shown; also when hidden while loading; a pause by the user stays |
 | Hidden tab, in a room: the same four | keep running at full speed, also while a lost connection is restored |
-| Connection lost and back (a proxy cuts it): guest, host, both | Doom waits and goes on; NES lockstep starts again; KolibriOS gets a new Ethernet port; same numbers as before |
+| Connection lost and back (a proxy cuts it): guest, host, both | Doom waits and goes on; NES lockstep starts again; two KolibriOS PCs exchange frames before and after; same numbers as before |
 | UDP program in Boxedwine (both tabs send and receive): 8 s pause, lost connection | page reacts, both receive each other again afterwards |
 | Nova the Squirrel, 48 s hidden, sound on and off | 60 frames/s all the time |
 | Multithreaded Boxedwine, *Play/Pause*: SkiFree (also two tabs in a room), OpenTTD | no new picture while paused, page reacts to mouse, keys and *Save*; goes on, also after 20 quick pauses |
@@ -607,12 +609,15 @@ State on 7 Dec 2026, for whoever continues (also a new session):
   that players do not all count as one address.
 - **Protocol between page and relay:** `/v1`, one operation `enter` with a room ID (32 hex digits
   from room name and password), `proof` before a new room, `bye` before the relay closes a
-  connection, Ethernet port `/v1/eth` with the token as WebSocket subprotocol `blindswitch.<token>`.
-  A change on one side needs the other (see BlindSwitch's SPECIFICATION.md).
+  connection; spoken by BlindSwitchClient. The relay's Ethernet port `/v1/eth` is no longer used (the PCs'
+  frames go over the room). A change on one side needs the other (see BlindSwitch's SPECIFICATION.md).
+- **BlindSwitchClient** is its own repository (https://github.com/Ralf1108/BlindSwitchClient, checkout
+  `../BlindSwitchClient`), copied unchanged into `site/js/blindswitch/`. A change goes there first.
 - **Browser tests:** `npm run test:browser` (tests/README.md): hidden tab, joining, lost connection,
   Windows programs while paused. Not in the repository, but done by hand during development: *Restart
-  for 2 players*, two Tiny Core PCs pinging each other, a relay cold start simulated by a delaying TCP
-  proxy. `npm run test:netplay` covers the encryption without a browser.
+  for 2 players*, two Tiny Core PCs pinging each other (before the PCs' frames went over the room, Dec 2026;
+  not repeated since), a relay cold start simulated by a delaying TCP proxy. `npm run test:netplay` covers the
+  rooms without a browser.
 - **Not seen yet on the public relay:** a full Doom round with *Restart for 2 players* (one test
   by the owner dropped out of the room once; the relay had been redeployed at that time, cause
   not confirmed). Azure refuses a WebSocket during a cold start; the page now tries again by itself

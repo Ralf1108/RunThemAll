@@ -95,7 +95,8 @@ Browsers cannot find each other by themselves. So the players of a room meet on 
 server** on the internet, a bit like a post office. Where the networks allow it, the browsers then
 send the game data **straight to each other** (WebRTC): in the same WiFi it never leaves the house,
 and across the internet it skips the detour. Where a network blocks that, it keeps going through the
-relay. The room shows the way per player: *LAN*, *direct* or *via server*.
+relay. The room shows the way per player: *LAN*, *direct* or *via server*. This also holds for the network
+cable of the PCs (operating systems in a room).
 
 - **The relay server cannot read anything.** Your browser (Chrome, Edge, Firefox …) locks
   everything before it sends it: game data, your name, the room name. Only the browsers of the
@@ -179,8 +180,10 @@ For developers:
 - [docs/specification.md](docs/specification.md): how it works inside
 - [BlindSwitch](https://github.com/Ralf1108/Blindswitch): the relay server for multiplayer, its own repository
   ([README](https://github.com/Ralf1108/Blindswitch#readme), [specification](https://github.com/Ralf1108/Blindswitch/blob/main/SPECIFICATION.md));
+- [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient): the connection to the relay, the direct links and
+  the encryption, its own repository (copied into `site/js/blindswitch/`)
 - [docs/multiplayer-encryption.md](docs/multiplayer-encryption.md): how the page encrypts multiplayer;
-  tests with `npm run test:netplay` (encryption and a man-in-the-middle attack, against a running relay)
+  tests with `npm run test:netplay` (rooms, encryption and the PCs' network, against a running relay)
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): all included projects and their licences
 
 ## Licence
