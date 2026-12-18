@@ -208,8 +208,8 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      the others get `guestArgs` and connect to it). While in a
      room, DOS programs start with IPX over the relay: the host with `startIpxServer`, guests with
      `connectIpxAddress` = host peer ID, js-dos' network replaced by `sharedNet` (`js/netplay.js`).
-     Operating systems (v86) get an NE2000 network card whose cable is the room: `js/pc-net.js` sends the frames
-     over the room's connection (sealed, directly where possible) and is the switch (MAC address -> player,
+     Operating systems (v86) get an NE2000 network card whose cable is the room: BlindSwitchClient's `ethernet.js`
+     (`pcNetwork` in `js/netplay.js`) sends the frames over the room's connection (sealed, directly where possible) and is the switch (MAC address -> player,
      broadcasts to everybody); it also answers DHCP itself: 192.168.77.<9 + number in the room>, no internet.
      Console games (EmulatorJS) share the inputs in lockstep (`js/ejs-netplay.js`): the host's save
      state is copied to everybody whose game runs, each local input takes effect 4 frames later on
@@ -401,7 +401,7 @@ Browsers cannot connect to each other directly, so all players of a room talk th
 server ([BlindSwitch](https://github.com/Ralf1108/Blindswitch), Go, a pure switch without game logic, in its own repository with
 README, SPECIFICATION.md and release workflows; until 30 Nov 2026 in this repository). The relay must
 not be able to read anything: everything is end-to-end encrypted in the browser with the Web
-Crypto API (`secure.js` of [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient) 1.6.0, used by `site/js/netplay.js`), comparable to TLS
+Crypto API (`secure.js` of [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient) 1.7.0, used by `site/js/netplay.js`), comparable to TLS
 with a pre-shared key and ECDHE, with room name and password in place of a certificate. Details:
 [multiplayer-encryption.md](multiplayer-encryption.md).
 
@@ -434,7 +434,7 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
   sending key is part of the round. Shown in the room ("not confirmed yet" until the round ends). A member
   shows up in the room panel once the keys are exchanged both ways.
 - **Direct links (WebRTC).** [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient)
-  (`site/js/blindswitch/`: `connect.js`, `relay.js`, `direct.js`, `secure.js`, copied unchanged, version in
+  (`site/js/blindswitch/`: `connect.js`, `relay.js`, `direct.js`, `secure.js`, `ethernet.js`, copied unchanged, version in
   `connect.js`) is the whole connection: `connect({ url, room, password, name, direct, pack: false })` in
   `netplay.js`. Its relay part speaks the relay's protocol (tag byte, receiver, proof of work, the relay's
   reasons for closing), `secure.js` the encryption above. Every pair of players opens a WebRTC data channel
@@ -459,7 +459,7 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
   A new room costs a proof of work after that (`proof` message, about a second).
 - **Replay protection.** Data counts only from a session that proved to be live (its hello lists
   the receiver's own fresh session) and only with a higher sequence number than before.
-- **PCs (v86).** The frames go through `pc-net.js` over the room's connection, sealed whole, directly where
+- **PCs (v86).** The frames go through BlindSwitchClient's `ethernet.js` (`pcNetwork` in `netplay.js`) over the room's connection, sealed whole, directly where
   the players are linked directly. The browser is the switch: it learns which MAC address belongs to which
   player from the frames that arrive, sends a frame for a known address to that player only, broadcasts and
   unknown addresses to everybody. DHCP and ARP for 192.168.77.1 are answered in the browser

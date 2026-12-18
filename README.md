@@ -181,7 +181,7 @@ For developers:
 - [BlindSwitch](https://github.com/Ralf1108/Blindswitch): the relay server for multiplayer, its own repository
   ([README](https://github.com/Ralf1108/Blindswitch#readme), [specification](https://github.com/Ralf1108/Blindswitch/blob/main/SPECIFICATION.md));
 - [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient): the connection to the relay, the direct links and
-  the encryption, its own repository (copied into `site/js/blindswitch/`)
+  the encryption and the PCs' virtual network, its own repository (copied into `site/js/blindswitch/`)
 - [docs/multiplayer-encryption.md](docs/multiplayer-encryption.md): how the page encrypts multiplayer;
   tests with `npm run test:netplay` (rooms, encryption and the PCs' network, against a running relay)
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): all included projects and their licences

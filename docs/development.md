@@ -165,11 +165,11 @@ site/                  the website (this is what gets published)
   js/restart.js        keeps the files for one reload when restarting with other options
   js/keys.js           virtual keyboard: key table and sending keys into the emulators
   js/gamepad.js        touch gamepad over the picture (DOS) and its key mapping per program
-  js/netplay.js        a player in a room (on BlindSwitchClient) and the network of js-dos (sharedNet)
+  js/netplay.js        a player in a room (on BlindSwitchClient), the network of js-dos (sharedNet) and v86's
+                       network card (pcNetwork, on BlindSwitchClient's ethernet.js)
   js/lobby.js          netplay lobby: enter a room, share or paste the link
   js/roomname.js       random room names that a relay cannot guess
-  js/pc-net.js         netplay for complete PCs: v86's network card over the room, switched in the browser
-  js/blindswitch/      BlindSwitchClient (relay, direct WebRTC links, end-to-end encryption), copied unchanged
+  js/blindswitch/      BlindSwitchClient (relay, direct WebRTC links, end-to-end encryption, virtual Ethernet), copied unchanged
   js/ejs-netplay.js    netplay for console games: shared inputs in lockstep (EmulatorJS)
   js/wine-net.js       netplay for Windows programs: virtual LAN for Boxedwine's sockets
   js/activity.js       activity light: counts the pictures the emulators draw
@@ -210,10 +210,11 @@ cd ../Blindswitch && go test ./... && go run ./cmd/blindswitch -config config.de
 
 ### BlindSwitchClient (relay, direct links, encryption)
 
-`site/js/blindswitch/` holds `connect.js`, `relay.js`, `direct.js`, `secure.js` and `LICENSE` of
+`site/js/blindswitch/` holds `connect.js`, `relay.js`, `direct.js`, `secure.js`, `ethernet.js` and `LICENSE` of
 [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient) (checkout next to RunThemAll: `../BlindSwitchClient`),
 copied unchanged; the version is `VERSION` in `connect.js`. It is the whole connection of a room: relay protocol,
-direct WebRTC links and the end-to-end encryption (`secure.js`, used because the page gives a password). To update,
+direct WebRTC links, the end-to-end encryption (`secure.js`, used because the page gives a password) and the
+virtual Ethernet of the v86 PCs (`ethernet.js`: switch by MAC address and DHCP in the browser, since 1.7.0). To update,
 copy the five files again and run `npm run test:netplay`, `node tests/browser/direct.test.mjs` and
 `node tests/browser/reconnect.test.mjs`. A change needed in the client goes into its repository first (run `npm test`
 there), never into the copy. A new version that changes what goes over the wire: all players need the same page anyway

@@ -144,7 +144,8 @@ the way back). Inside, `secure.js` puts:
 
 **Ethernet frames** (v86): no longer the relay's Ethernet port `/v1/eth`. The frames are binary data of the room
 like the packets of the games, sealed whole (MAC addresses included), and go directly where the players are linked
-directly. The browser is the switch ([`site/js/pc-net.js`](../site/js/pc-net.js)): it learns from the frames that arrive
+directly. The browser is the switch (BlindSwitchClient's `ethernet.js`, wired to v86 by `pcNetwork` in
+[`site/js/netplay.js`](../site/js/netplay.js)): it learns from the frames that arrive
 which MAC address belongs to which player, sends a frame for a known address to that player only and broadcasts to
 everybody. Every browser answers DHCP and ARP of its own PC for the virtual server 192.168.77.1 and gives it
 192.168.77.<9 + number in the room>.
@@ -259,7 +260,7 @@ The channel itself is also encrypted by the browser (DTLS). This holds for the f
 | Emulator | How it connects | State |
 |---|---|---|
 | js-dos 8.5 (DOSBox) | `sharedNet` option: our `Net` object ([`site/js/netplay.js`](../site/js/netplay.js)) replaces js-dos' WebRTC network; the host runs the IPX server (`startIpxServer`), the others connect to its peer ID (`connectIpxAddress`) | works (IPX handshake tested) |
-| v86 | NE2000 card; its frames go through [`site/js/pc-net.js`](../site/js/pc-net.js) over the room's connection (sealed, directly where possible; the browser switches by MAC address), addresses from DHCP answered in the browser | works (two KolibriOS PCs exchange frames, also after a lost connection; before Dec 2026, over the relay's Ethernet port, two Tiny Core PCs pinged each other in ~1.8 ms) |
+| v86 | NE2000 card; its frames go through BlindSwitchClient's `ethernet.js` (`pcNetwork` in [`site/js/netplay.js`](../site/js/netplay.js)) over the room's connection (sealed, directly where possible; the browser switches by MAC address), addresses from DHCP answered in the browser | works (two KolibriOS PCs exchange frames, also after a lost connection; before Dec 2026, over the relay's Ethernet port, two Tiny Core PCs pinged each other in ~1.8 ms) |
 | EmulatorJS | lockstep in [`site/js/ejs-netplay.js`](../site/js/ejs-netplay.js) over the room's connection: the host's save state goes to everybody (binary chunks, gzip), every player sends its inputs for 4 frames ahead, one packet per frame; a frame runs when all inputs are there. EmulatorJS' own netplay (Socket.IO, experimental in 4.2) is not used | works (NES and SNES: the state checksums stay the same with inputs on both sides) |
 | Boxedwine | [`site/js/wine-net.js`](../site/js/wine-net.js) is the socket "transport" of Boxedwine's browser networking (`Module.boxedwineNetworking`, Boxedwine master, own build by scripts/build-boxedwine.mjs): a virtual LAN on the level of sockets, every player is 192.168.78.n (n = number in the room), TCP and UDP go as small packets over the room's connection, DNS for player names | experimental. Tested with OpenTTD: *Search LAN* finds the server of the other player, the server sends the map (~92 KB), both play (needs Boxedwine build 3) |
 

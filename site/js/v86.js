@@ -6,7 +6,7 @@ import { releaseScancodes } from './keys.js';
 import { Runner, prefetch, splitPath } from './runner.js';
 import { extOf } from './systems.js';
 import { fitToBox, pcAspect } from './fit.js';
-import { PcNetwork } from './pc-net.js';
+import { pcNetwork } from './netplay.js';
 
 /** Standard floppy sizes in bytes (160 KB to 2.88 MB). */
 const FLOPPY_SIZES = new Set([163840, 184320, 327680, 368640, 737280, 1228800, 1474560, 1720320, 2949120]);
@@ -105,11 +105,11 @@ export class V86Runner extends Runner {
       acpi: false,
       autostart: true,
       // In a netplay room: an NE2000 network card, its cable is the room (one LAN per room). The frames go through
-      // pc-net.js over the room's connection (encrypted; direct between the players where possible).
+      // BlindSwitchClient's ethernet.js over the room's connection (encrypted; direct between the players where possible).
       ...(this.netplay ? { net_device: { type: 'ne2k' } } : {}),
     });
     if (this.netplay) {
-      const lan = new PcNetwork(this.emulator, this.netplay.client);
+      const lan = pcNetwork(this.emulator, this.netplay.client);
       log(`Network card NE2000 in room ${this.netplay.room}, end-to-end encrypted: DHCP gives this PC ${lan.addressText}.`, false);
     }
     this.emulator.add_listener('emulator-started', () => {
