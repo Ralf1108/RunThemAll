@@ -224,6 +224,24 @@ would hide more and are not built in.
   public repository by a public workflow; relay and page should not be run by the same party,
   and whoever wants to be sure serves the `site/` directory of a checked commit oneself.
 
+### Direct links (WebRTC)
+
+Since Dec 2026 two players talk over a WebRTC data channel where the networks allow it
+([BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient), `site/js/blindswitch/`). For the encryption nothing changes:
+the data is sealed before it is handed to the link, so the same bytes go over the channel or the relay,
+and the receiver opens and checks them the same way (sender, sequence number, replay protection).
+The channel itself is also encrypted by the browser (DTLS).
+
+- **What the relay sees in addition:** the WebRTC offers, answers and candidates, unsealed (`{"$rtc": …}`).
+  They hold the browser's addresses: local ones hidden behind a random `.local` name, and the public
+  address the relay sees anyway. While two players talk directly, the relay sees less: no amount and rhythm
+  of their game data, only a sign of life every 4 minutes.
+- **What the other players see:** the IP address of the other side of a direct link. Off: *Direct connections
+  between players* under *Server* in the room panel (then no WebRTC is opened at all).
+- **A malicious relay** can change the offers, so that a "direct" link ends at itself. It gains nothing it
+  does not have anyway: the data on it is sealed, a changed or invented packet does not open. It could
+  also keep everybody on the relay.
+
 ## Emulators
 
 | Emulator | How it connects | State |

@@ -673,6 +673,8 @@ span.demo-picture { background: color-mix(in srgb, var(--tile) 18%, var(--bg)); 
 .mp-server { font-size: .8rem; color: var(--muted); }
 .mp-server summary { cursor: pointer; }
 .mp-server label { margin-top: .4rem; font-weight: 400; }
+.mp-server label.check { flex-direction: row; align-items: center; gap: .45rem; color: var(--text); }
+.mp-direct-note { margin: .2rem 0 0; font-size: .75rem; line-height: 1.35; }
 
 .mp-room-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem;
   padding: .7rem .85rem; border-radius: 8px; background: var(--accent-soft); margin-top: .4rem; }
@@ -723,6 +725,8 @@ span.demo-picture { background: color-mix(in srgb, var(--tile) 18%, var(--bg)); 
 .mp-tag { flex: none; font-size: .68rem; font-weight: 600; padding: 0 .4rem; border-radius: 999px; }
 .mp-tag-host { background: color-mix(in srgb, #d4a017 20%, var(--surface)); color: #a07400; }
 .mp-tag-you { background: var(--accent-soft); color: var(--accent); }
+.mp-tag-path { font-weight: 500; background: color-mix(in srgb, var(--muted) 14%, var(--surface)); color: var(--muted); }
+.mp-tag-direct { background: color-mix(in srgb, #2da44e 16%, var(--surface)); color: #2a8a45; }
 .mp-member-state { display: flex; align-items: center; gap: .35rem; font-size: .8rem; color: var(--muted);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mp-member.online .mp-member-state { color: #2da44e; }

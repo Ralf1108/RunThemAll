@@ -25,6 +25,9 @@ site in `site/`, published by GitHub Pages.
 - **BlindSwitch** (the relay server) is its own repository: https://github.com/Ralf1108/Blindswitch,
   local checkout `../Blindswitch`. Never edit, commit or push there; only run it for tests.
   If RunThemAll needs a change in the relay, say what is needed.
+- **BlindSwitchClient** (direct WebRTC links, https://github.com/Ralf1108/BlindSwitchClient, checkout
+  `../BlindSwitchClient`) is copied unchanged into `site/js/blindswitch/`. Never edit the copy; a needed
+  change goes into that repository (say what is needed), then copy it again (docs/development.md).
 - **Boxedwine is patched** in two places. Keep both in mind when it is updated:
   - `scripts/fetch-runtimes.mjs` replaces exact pieces of text in the generated `boxedwine.js`
     (`BOXEDWINE_PATCHES`, `BOXEDWINE_PAUSE_PATCHES`, `BOXEDWINE_CLOCK_PATCHES`: screen size, pause, clock).

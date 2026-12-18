@@ -91,8 +91,11 @@ Where they come from: [demos/README.md](demos/README.md)
 
 ## Playing together and encryption
 
-Browsers cannot connect to each other directly. So in a multiplayer room all game data goes
-through a **relay server** on the internet, a bit like a post office.
+Browsers cannot find each other by themselves. So the players of a room meet on a **relay
+server** on the internet, a bit like a post office. Where the networks allow it, the browsers then
+send the game data **straight to each other** (WebRTC): in the same WiFi it never leaves the house,
+and across the internet it skips the detour. Where a network blocks that, it keeps going through the
+relay. The room shows the way per player: *LAN*, *direct* or *via server*.
 
 - **The relay server cannot read anything.** Your browser (Chrome, Edge, Firefox …) locks
   everything before it sends it: game data, your name, the room name. Only the browsers of the
@@ -108,6 +111,8 @@ through a **relay server** on the internet, a bit like a post office.
 - **You have to trust the page**, as with every web application: it is built from this public
   repository. Whoever wants to be sure can serve the `site/` directory oneself.
 - A lost connection to the relay comes back by itself, and the game goes on.
+- **Direct connections** show your IP address to the other players in the room (the relay sees it
+  anyway). Turn them off under *Server* in the room panel: then everything goes through the relay.
 - The *?* next to "Encrypted" in the room explains it on the page. What the relay still sees: that
   somebody is in a room, when and how much is sent, not what.
 

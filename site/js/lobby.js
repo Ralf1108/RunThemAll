@@ -20,6 +20,7 @@ const NAME_KEY = 'runthemall-netplay-name';
 const REJOIN_KEY = 'runthemall-netplay-room'; // sessionStorage: the room of this tab
 const SEEN_KEY = 'runthemall-netplay-seen'; // sessionStorage: starts of others this tab was told about
 const LAST_ROOM_KEY = 'runthemall-netplay-last-room'; // localStorage: name and password of the last room, for the form
+const DIRECT_KEY = 'runthemall-netplay-direct'; // localStorage: "0" when direct connections (WebRTC) are off
 
 /** The public relay (BlindSwitch) of RunThemAll. */
 export const PUBLIC_RELAY = 'wss://blindswitch.calmbush-df741883.swedencentral.azurecontainerapps.io';
@@ -262,6 +263,9 @@ export function initLobby($, appHooks) {
   const name = $('np-name');
   relay.value = defaultRelay();
   name.value = stored('localStorage', NAME_KEY) ?? '';
+  // Direct connections (WebRTC, BlindSwitchClient): on unless the player turned them off. Counts from the next enter.
+  $('np-direct').checked = stored('localStorage', DIRECT_KEY) !== '0';
+  $('np-direct').addEventListener('change', () => store('localStorage', DIRECT_KEY, $('np-direct').checked ? null : '0'));
   $('np-server').open = !relay.value;
 
   const open = (show) => {
@@ -369,6 +373,13 @@ export function initLobby($, appHooks) {
       + ' Several players on one computer: one tab or browser window each.';
   };
   const activityOf = (peer) => (peer === client.peer ? ownActivity : activities.get(peer));
+  // A link moves from the relay to a direct one within a second or so, without any event: look once a second.
+  let pathsSeen = '';
+  setInterval(() => {
+    if (!client.connected) { pathsSeen = ''; return; }
+    const now = client.members.map((m) => `${m.peer}:${pathOf(m.peer)[0]}`).join();
+    if (now !== pathsSeen) { pathsSeen = now; render(); }
+  }, 1000);
 
   client.addEventListener('members', () => {
     // Somebody new does not know yet what everybody runs.
@@ -508,6 +519,7 @@ export function initLobby($, appHooks) {
       // A sleeping relay (cold start of a cloud container) can refuse the connection for a while
       // instead of keeping it waiting: try again every few seconds for up to 2.5 minutes. Not on the
       // way back into a room: reconnect() has its own tries.
+      client.direct = $('np-direct').checked;
       for (const until = Date.now() + 150000; ;) {
         try {
           await client.open(relayUrl, { type: 'enter', room: roomId, name: 'Player' },
@@ -591,6 +603,15 @@ export function initLobby($, appHooks) {
 }
 
 /** One line of the member list: name, host/you, and what the member runs on the network. */
+/** How the data of a member travels: [short label, explanation]. */
+function pathOf(peer) {
+  if (client.isLan(peer)) return ['LAN', 'Direct connection inside the local network (WebRTC, end-to-end encrypted)'];
+  if (client.isDirect(peer)) return ['direct', 'Direct connection over the internet (WebRTC, end-to-end encrypted)'];
+  return ['via server', client.direct
+    ? 'Through the relay server, end-to-end encrypted: a direct connection is not possible (yet) between these networks'
+    : 'Through the relay server, end-to-end encrypted: direct connections are off (Server)'];
+}
+
 function memberItem(m, activity) {
   const li = document.createElement('li');
   li.className = activity ? 'mp-member online' : 'mp-member';
@@ -605,11 +626,14 @@ function memberItem(m, activity) {
   const nameEl = document.createElement('span');
   nameEl.textContent = m.name;
   line.append(nameEl);
-  for (const [show, label, cls] of [[m.host, 'host', 'mp-tag-host'], [m.peer === client.peer, 'you', 'mp-tag-you']]) {
+  const [path, pathTitle] = m.peer === client.peer ? [] : pathOf(m.peer);
+  for (const [show, label, cls, title] of [[m.host, 'host', 'mp-tag-host'], [m.peer === client.peer, 'you', 'mp-tag-you'],
+    [path, path, path === 'via server' ? 'mp-tag-path' : 'mp-tag-path mp-tag-direct', pathTitle]]) {
     if (!show) continue;
     const tag = document.createElement('span');
     tag.className = `mp-tag ${cls}`;
     tag.textContent = label;
+    if (title) tag.title = title;
     line.append(tag);
   }
   const state = document.createElement('div');

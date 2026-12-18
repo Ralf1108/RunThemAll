@@ -170,6 +170,7 @@ site/                  the website (this is what gets published)
   js/netcrypt.js       end-to-end encryption of a multiplayer room (keys stay in the browser)
   js/roomname.js       random room names that a relay cannot guess
   js/pc-net.js         netplay for complete PCs: v86's network card over the relay
+  js/blindswitch/      BlindSwitchClient (direct WebRTC links next to the relay), copied unchanged
   js/ejs-netplay.js    netplay for console games: shared inputs in lockstep (EmulatorJS)
   js/wine-net.js       netplay for Windows programs: virtual LAN for Boxedwine's sockets
   js/activity.js       activity light: counts the pictures the emulators draw
@@ -207,6 +208,16 @@ to RunThemAll and start it:
 git clone https://github.com/Ralf1108/Blindswitch.git ../Blindswitch
 cd ../Blindswitch && go test ./... && go run ./cmd/blindswitch -config config.dev.json   # relay on ws://localhost:8090
 ```
+
+### BlindSwitchClient (direct links)
+
+`site/js/blindswitch/` holds `connect.js`, `direct.js`, `relay.js` and `LICENSE` of
+[BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient) (checkout next to RunThemAll: `../BlindSwitchClient`),
+copied unchanged; the version is `VERSION` in `connect.js`. To update, copy the four files again and run
+`node tests/browser/direct.test.mjs` and `npm run test:netplay`. Only `connect.js` and `direct.js` are used
+(`relay.js` is imported by `connect.js`; RunThemAll brings its own relay code, see specification.md 5.6).
+A new version that changes what goes over a data channel: all players need the same page anyway
+(GitHub Pages serves one version), so nothing else is needed; the note in the client's version table says.
 
 The page uses `ws://localhost:8090` as relay by default when it runs on localhost; on GitHub Pages
 the public relay `wss://blindswitch.calmbush-df741883.swedencentral.azurecontainerapps.io` (`PUBLIC_RELAY` in `site/js/lobby.js`).

@@ -5,7 +5,14 @@
 // encryption: docs/multiplayer-encryption.md.
 // With a room cipher (netcrypt.js) packets, messages and player names are end-to-end encrypted
 // with session keys (ECDH, forward secrecy): the relay only sees sealed bytes.
+//
+// Direct links: BlindSwitchClient (js/blindswitch/, https://github.com/Ralf1108/BlindSwitchClient)
+// sits on top of this WebSocket. Where the network allows it, two players talk over a WebRTC data
+// channel (same WiFi, or across the internet with STUN) and the relay only keeps them in the room.
+// Everything is sealed before it goes on either way, so the end-to-end encryption does not change.
+// The files in js/blindswitch/ are copies: change them in BlindSwitchClient, not here.
 
+import { connect as linkUp } from './blindswitch/connect.js';
 import {
   CONTROL, RoomCipher, context, counterNonce, fromBase64, importAesKey, pairCipher, safetyCode, safetyCommit, safetyEpoch,
   sendingKey, sessionKeys, toBase64,
@@ -18,6 +25,12 @@ const SEALED_HEAD = 20;
 /** Data sealed with a sending key starts with its sequence number; the top bit: for one member only. */
 const DIRECT = 1n << 63n;
 const SEQ_HEAD = 8;
+/**
+ * Sign of life over the relay: the relay closes a room after 15 minutes without traffic, also
+ * while all players talk over direct links. Receivers drop it.
+ */
+const ALIVE = '.';
+const ALIVE_MS = 240000;
 export const hexOf = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 const fromHex = (hex) => Uint8Array.from(hex.match(/../g) ?? [], (h) => parseInt(h, 16));
 
@@ -103,6 +116,10 @@ export class NetplayClient extends EventTarget {
   constructor() {
     super();
     this.ws = null;
+    /** The connection of BlindSwitchClient: direct links where possible, this.ws otherwise. */
+    this.link = null;
+    /** false: everything via the relay, no direct links (the others do not learn the IP address). */
+    this.direct = true;
     this.relay = '';
     this.room = '';
     this.peer = 0;
@@ -177,15 +194,6 @@ export class NetplayClient extends EventTarget {
     this.ethSeq = 0n; // Ethernet port (pc-net.js)
     return new Promise((resolve, reject) => {
       let ws;
-      try {
-        ws = new WebSocket(controlUrl(relay));
-      } catch (err) {
-        reject(new Error(`Invalid relay address: ${err.message}`));
-        return;
-      }
-      ws.binaryType = 'arraybuffer';
-      this.ws = ws;
-      this.relay = relay;
       let settled = false;
       const fail = (message) => {
         if (settled) return;
@@ -194,134 +202,216 @@ export class NetplayClient extends EventTarget {
       };
       // Up to 2 minutes for the first answer: a relay that sleeps while nobody uses it (cold start
       // of a cloud container) needs up to 90 s to wake up.
-      let timer = setTimeout(() => { fail('The relay did not answer within 2 minutes.'); ws.close(); }, 120000);
-      // The relay speaks first (welcome), then we ask for the room. If the room has to be made,
-      // the relay answers with a puzzle (proof of work) and we ask again with the solution.
+      let timer = 0;
       const gone = () => this.ws !== ws || ws.readyState !== WebSocket.OPEN;
-      const ask = (extra) => { if (!gone()) ws.send(JSON.stringify({ ...hello, ...extra })); };
-      ws.onerror = () => fail(`Cannot reach the relay ${relay}.`);
-      ws.onclose = () => {
-        clearTimeout(timer);
-        fail(this.bye || `Cannot reach the relay ${relay}.`);
-        if (this.ws === ws) {
-          const was = this.room;
-          const why = this.bye || 'The connection to the relay was closed.';
-          this.closeCode = this.byeCode;
-          this.reset();
-          if (was) this.dispatchEvent(new CustomEvent('close', { detail: why }));
-        }
-      };
-      ws.onmessage = (e) => {
-        if (typeof e.data !== 'string') {
-          const view = new DataView(e.data);
-          if (e.data.byteLength < 4) return;
-          this.received += e.data.byteLength - 4;
-          const from = view.getUint32(0);
-          if (!this.cipher) {
+
+      // The relay side, with the interface of relay.js in BlindSwitchClient (send, sendBin, close,
+      // peer, host, members, callbacks joined, members, msg, bin, closed). Own code instead of
+      // relay.js: it keeps the wire format of RunThemAll, the player's token for the Ethernet port
+      // (pc-net.js), the proof of work with Web Crypto and the relay's reasons for closing.
+      const relayLink = (o) => {
+        ws = new WebSocket(controlUrl(relay)); // throws on an invalid address (caught below)
+        ws.binaryType = 'arraybuffer';
+        this.ws = ws;
+        this.relay = relay;
+        let lastOut = Date.now();
+        const r = {
+          peer: 0, host: 0, num: 0, members: [], sent: 0, received: 0, token: '', room: '', joinedMsg: null,
+          send(data, to) {
+            if (gone()) return;
+            lastOut = Date.now();
+            ws.send(JSON.stringify({ type: 'msg', to: to || 0, data }));
+          },
+          sendBin(bytes, to) {
+            if (gone()) return;
+            const buf = new Uint8Array(4 + bytes.byteLength);
+            new DataView(buf.buffer).setUint32(0, to || 0);
+            buf.set(bytes, 4);
+            lastOut = Date.now();
+            ws.send(buf);
+          },
+          close() {
+            clearInterval(alive);
+            if (ws.readyState > WebSocket.OPEN) return;
+            try { ws.send(JSON.stringify({ type: 'leave' })); } catch { /* closing anyway */ }
+            ws.close();
+          },
+        };
+        // Sign of life (see ALIVE): only while others are in the room and nothing else went via the relay.
+        const alive = setInterval(() => {
+          if (gone() || !r.peer || Date.now() - lastOut < ALIVE_MS) return;
+          if (r.members.some((m) => m.peer !== r.peer)) r.send(ALIVE, 0);
+        }, 60000);
+        const ask = (extra) => { if (!gone()) ws.send(JSON.stringify({ ...hello, ...extra })); };
+        timer = setTimeout(() => { fail('The relay did not answer within 2 minutes.'); ws.close(); }, 120000);
+        ws.onerror = () => fail(`Cannot reach the relay ${relay}.`);
+        ws.onclose = () => {
+          clearTimeout(timer);
+          clearInterval(alive);
+          fail(this.bye || `Cannot reach the relay ${relay}.`);
+          o.closed?.({ code: this.byeCode || 'lost', message: this.bye || 'The connection to the relay was closed.' });
+        };
+        ws.onmessage = (e) => {
+          if (typeof e.data !== 'string') {
+            if (e.data.byteLength < 4) return;
             // A copy with its own buffer: js-dos hands the buffer on to its worker.
-            this.dispatchEvent(new CustomEvent('packet', { detail: { from, data: new Uint8Array(e.data, 4).slice() } }));
+            o.bin?.(new DataView(e.data).getUint32(0), new Uint8Array(e.data, 4).slice());
             return;
           }
-          const sealed = new Uint8Array(e.data, 4).slice();
-          this.inOrder(ws, () => this.openFromSender(from, 'p', sealed, (data) => {
-            this.dispatchEvent(new CustomEvent('packet', { detail: { from, data } }));
-          }));
-          return;
-        }
-        let msg;
-        try { msg = JSON.parse(e.data); } catch { return; }
-        if (msg.type === 'welcome') {
-          clearTimeout(timer);
-          timer = setTimeout(() => { fail('The relay did not answer.'); ws.close(); }, 60000);
-          ask({});
-        } else if (msg.type === 'proof') {
-          // Event "proof" (detail: bits): the page can say that a busy relay takes longer.
-          this.dispatchEvent(new CustomEvent('proof', { detail: Number(msg.bits) || 0 }));
-          solveProofOfWork(String(msg.challenge ?? ''), Number(msg.bits) || 0, gone).then((pow) => ask({ pow }));
-        } else if (msg.type === 'bye') {
-          this.bye = String(msg.message ?? '').slice(0, 200);
-          this.byeCode = String(msg.code ?? '').slice(0, 20);
-        } else if (msg.type === 'error') {
-          clearTimeout(timer);
-          fail(msg.message || msg.code);
-        } else if (msg.type === 'joined') {
-          clearTimeout(timer);
-          Object.assign(this, { room: secure.room ?? msg.room, peer: msg.peer, host: msg.host, token: msg.token, num: msg.num ?? 0 });
-          const back = this.home !== 0;
-          if (!back) Object.assign(this, { home: msg.peer, homeNum: this.num });
-          settled = true;
-          if (back) this.dispatchEvent(new CustomEvent('again', { detail: 0 }));
-          resolve(msg);
-        } else if (msg.type === 'members') {
-          const before = new Set(this.relayMembers.map((m) => m.peer));
-          this.relayMembers = msg.members ?? [];
-          this.host = msg.host;
-          for (const peer of this.claims.keys()) if (!this.relayMembers.some((m) => m.peer === peer)) this.claims.delete(peer);
-          if (this.cipher) {
-            const now = new Set(this.relayMembers.map((m) => m.peer));
-            // A session that left never counts again on this connection: the relay cannot list
-            // it as a member once more and play its recorded hello, key and data back to us.
-            for (const [peer, s] of this.senders) {
-              if (now.has(peer)) continue;
-              this.gone.add(s.session);
-              this.senders.delete(peer);
-            }
-            for (const [peer, s] of this.senders) this.offerKey(peer, s);
-            // Somebody left: a new sending key, so that who left cannot read on (rekey).
-            if ([...before].some((peer) => !now.has(peer))) this.rekey(ws);
-            // Somebody new: introduce ourselves (name, session, public key, see sendHello).
-            if (this.relayMembers.some((m) => !before.has(m.peer))) this.sendHello();
+          let msg;
+          try { msg = JSON.parse(e.data); } catch { return; }
+          if (msg.type === 'welcome') {
+            clearTimeout(timer);
+            timer = setTimeout(() => { fail('The relay did not answer.'); ws.close(); }, 60000);
+            ask({});
+          } else if (msg.type === 'proof') {
+            // Event "proof" (detail: bits): the page can say that a busy relay takes longer.
+            this.dispatchEvent(new CustomEvent('proof', { detail: Number(msg.bits) || 0 }));
+            solveProofOfWork(String(msg.challenge ?? ''), Number(msg.bits) || 0, gone).then((pow) => ask({ pow }));
+          } else if (msg.type === 'bye') {
+            this.bye = String(msg.message ?? '').slice(0, 200);
+            this.byeCode = String(msg.code ?? '').slice(0, 20);
+          } else if (msg.type === 'error') {
+            clearTimeout(timer);
+            fail(msg.message || msg.code);
+          } else if (msg.type === 'joined') {
+            clearTimeout(timer);
+            Object.assign(r, { peer: msg.peer, host: msg.host, num: msg.num ?? 0, token: msg.token, room: msg.room, joinedMsg: msg });
+            o.joined?.(r);
+          } else if (msg.type === 'members') {
+            r.members = msg.members ?? [];
+            r.host = msg.host;
+            o.members?.(r.members, r.host);
+          } else if (msg.type === 'msg') {
+            if (msg.data !== ALIVE) o.msg?.(msg.from, msg.data);
           }
-          this.updateMembers();
-          this.tellHome();
-        } else if (msg.type === 'msg') {
-          if (!this.cipher) {
-            this.receiveMessage(msg.from, msg.data);
-            return;
-          }
-          // "R…": sealed with the room key (handshake), "S…": with the sender's sending key.
-          if (typeof msg.data !== 'string' || !/^[RS]/.test(msg.data)) return;
-          let sealed;
-          try { sealed = fromBase64(msg.data.slice(1)); } catch { return; }
-          const from = msg.from;
-          if (msg.data[0] === 'R') this.inOrder(ws, () => this.openHandshake(from, sealed));
-          else {
-            this.inOrder(ws, () => this.openFromSender(from, 'm', sealed, (plain) => {
-              let data;
-              try { data = JSON.parse(dec.decode(plain)); } catch { return; }
-              this.receiveMessage(from, data);
-            }));
-          }
-        }
+        };
+        return r;
       };
+
+      let r = null;
+      try {
+        this.link = linkUp({
+          url: relay,
+          direct: this.direct,
+          connect: (o) => (r = relayLink(o)),
+          joined: () => {
+            Object.assign(this, { room: secure.room ?? r.room, peer: r.peer, host: r.host, token: r.token, num: r.num });
+            const back = this.home !== 0;
+            if (!back) Object.assign(this, { home: r.peer, homeNum: this.num });
+            settled = true;
+            if (back) this.dispatchEvent(new CustomEvent('again', { detail: 0 }));
+            resolve(r.joinedMsg);
+          },
+          members: (list, host) => { if (this.ws === ws) this.receiveMembers(list, host); },
+          msg: (from, data) => { if (this.ws === ws) this.receiveFromLink(from, data); },
+          bin: (from, bytes) => { if (this.ws === ws) this.receivePacket(from, bytes); },
+          closed: () => {
+            if (this.ws !== ws) return;
+            const was = this.room;
+            const why = this.bye || 'The connection to the relay was closed.';
+            this.closeCode = this.byeCode;
+            this.reset();
+            if (was) this.dispatchEvent(new CustomEvent('close', { detail: why }));
+          },
+        });
+      } catch (err) {
+        this.ws = null;
+        reject(new Error(`Invalid relay address: ${err.message}`));
+      }
     });
+  }
+
+  /** The members as the relay lists them (control socket). */
+  receiveMembers(list, host) {
+    const before = new Set(this.relayMembers.map((m) => m.peer));
+    this.relayMembers = list;
+    this.host = host;
+    for (const peer of this.claims.keys()) if (!this.relayMembers.some((m) => m.peer === peer)) this.claims.delete(peer);
+    if (this.cipher) {
+      const ws = this.ws;
+      const now = new Set(this.relayMembers.map((m) => m.peer));
+      // A session that left never counts again on this connection: the relay cannot list
+      // it as a member once more and play its recorded hello, key and data back to us.
+      for (const [peer, s] of this.senders) {
+        if (now.has(peer)) continue;
+        this.gone.add(s.session);
+        this.senders.delete(peer);
+      }
+      for (const [peer, s] of this.senders) this.offerKey(peer, s);
+      // Somebody left: a new sending key, so that who left cannot read on (rekey).
+      if ([...before].some((peer) => !now.has(peer))) this.rekey(ws);
+      // Somebody new: introduce ourselves (name, session, public key, see sendHello).
+      if (this.relayMembers.some((m) => !before.has(m.peer))) this.sendHello();
+    }
+    this.updateMembers();
+    this.tellHome();
+  }
+
+  /** A JSON message, via the relay or a direct link. */
+  receiveFromLink(from, data) {
+    if (!this.cipher) {
+      this.receiveMessage(from, data);
+      return;
+    }
+    // "R…": sealed with the room key (handshake), "S…": with the sender's sending key.
+    if (typeof data !== 'string' || !/^[RS]/.test(data)) return;
+    let sealed;
+    try { sealed = fromBase64(data.slice(1)); } catch { return; }
+    const ws = this.ws;
+    if (data[0] === 'R') this.inOrder(ws, () => this.openHandshake(from, sealed));
+    else {
+      this.inOrder(ws, () => this.openFromSender(from, 'm', sealed, (plain) => {
+        let msg;
+        try { msg = JSON.parse(dec.decode(plain)); } catch { return; }
+        this.receiveMessage(from, msg);
+      }));
+    }
+  }
+
+  /** A packet (binary), via the relay or a direct link. */
+  receivePacket(from, data) {
+    this.received += data.byteLength;
+    if (!this.cipher) {
+      this.dispatchEvent(new CustomEvent('packet', { detail: { from, data } }));
+      return;
+    }
+    this.inOrder(this.ws, () => this.openFromSender(from, 'p', data, (plain) => {
+      this.dispatchEvent(new CustomEvent('packet', { detail: { from, data: plain } }));
+    }));
+  }
+
+  /** True when the data of this member goes over a direct link (WebRTC), not the relay. */
+  isDirect(peer) { return Boolean(this.link?.direct(peer)); }
+
+  /** True when that direct link stays inside the local network (same WiFi). */
+  isLan(peer) { return Boolean(this.link?.lan(peer)); }
+
+  /** The other members by the way their data takes: {direct, relay, lan} (lan: direct and in the local network). */
+  paths() {
+    return this.link?.paths() ?? { direct: 0, relay: 0, lan: 0 };
+  }
+
+  /** Troubleshooting: why the link to a member is where it is (BlindSwitchClient info()). */
+  linkInfo(peer) {
+    return this.link?.info(peer) ?? Promise.resolve({ state: 'relay', why: 'not connected' });
   }
 
   /** Sends a packet to one member (0: to everybody else). */
   sendPacket(to, data) {
     if (!this.connected) return false;
     this.sent += data.byteLength;
-    if (!this.cipher) {
-      const buf = new Uint8Array(4 + data.byteLength);
-      new DataView(buf.buffer).setUint32(0, to);
-      buf.set(data, 4);
-      this.ws.send(buf);
-      return true;
-    }
-    this.sendData('p', to, data, (sealed) => {
-      const buf = new Uint8Array(4 + sealed.length);
-      new DataView(buf.buffer).setUint32(0, to);
-      buf.set(sealed, 4);
-      return buf;
-    });
+    // A copy: a direct link that is just switching over holds packets back for a moment.
+    if (!this.cipher) this.link.sendBin(data.slice(), to);
+    else this.sendData('p', to, data, (link, sealed) => link.sendBin(sealed, to));
     return true;
   }
 
   /** Sends a small JSON message to one member (0: everybody else). */
   sendMessage(to, data) {
     if (!this.connected) return;
-    if (!this.cipher) this.ws.send(JSON.stringify({ type: 'msg', to, data }));
-    else this.sendData('m', to, enc.encode(JSON.stringify(data)), (sealed) => JSON.stringify({ type: 'msg', to, data: `S${toBase64(sealed)}` }));
+    if (!this.cipher) this.link.send(data, to);
+    else this.sendData('m', to, enc.encode(JSON.stringify(data)), (link, sealed) => link.send(`S${toBase64(sealed)}`, to));
   }
 
   receiveMessage(from, data) {
@@ -391,7 +481,7 @@ export class NetplayClient extends EventTarget {
     full.set(this.session, 4);
     view.setBigUint64(12, BigInt(++this.seq));
     full.set(body, SEALED_HEAD);
-    this.inTurn(ws, this.cipher.seal(full, context('h', this.peer)), (sealed) => JSON.stringify({ type: 'msg', to, data: `R${toBase64(sealed)}` }));
+    this.inTurn(ws, this.cipher.seal(full, context('h', this.peer)), (link, sealed) => link.send(`R${toBase64(sealed)}`, to));
   }
 
   /** The members with their own names (encrypted rooms: from their hello messages). */
@@ -573,15 +663,19 @@ export class NetplayClient extends EventTarget {
     if (this.allowRepair(peer, 'hello')) this.sendHello(peer);
   }
 
-  /** Sends what `sealed` resolves to, in the order of the calls (sealing itself runs in parallel). */
-  inTurn(ws, sealed, wrap) {
+  /**
+   * Sends what `sealed` resolves to, in the order of the calls (sealing itself runs in parallel).
+   * send(link, sealed) hands it to the connection (direct link or relay).
+   */
+  inTurn(ws, sealed, send) {
+    const link = this.link;
     this.tx = this.tx.then(() => sealed).then((s) => {
-      if (this.ws === ws && ws.readyState === WebSocket.OPEN) ws.send(wrap(s));
+      if (this.ws === ws && ws.readyState === WebSocket.OPEN) send(link, s);
     }).catch(() => {});
   }
 
   /** Seals data with the sending key: [sequence number][ciphertext + tag]. */
-  sendData(kind, to, data, wrap) {
+  sendData(kind, to, data, send) {
     const head = new Uint8Array(SEQ_HEAD);
     new DataView(head.buffer).setBigUint64(0, BigInt(++this.seq) | (to ? DIRECT : 0n));
     const sealed = this.keys.sender.sealAt(counterNonce(CONTROL, head), data, context(kind, this.peer, to)).then((ct) => {
@@ -590,7 +684,7 @@ export class NetplayClient extends EventTarget {
       out.set(ct, SEQ_HEAD);
       return out;
     });
-    this.inTurn(this.ws, sealed, wrap);
+    this.inTurn(this.ws, sealed, send);
   }
 
   /** Our sending key for one member, sealed with the pair key: only its session can open it. */
@@ -761,7 +855,7 @@ export class NetplayClient extends EventTarget {
   }
 
   reset() {
-    Object.assign(this, { ws: null, room: '', peer: 0, host: 0, token: '', num: 0, members: [], relayMembers: [], safetyCode: '' });
+    Object.assign(this, { ws: null, link: null, room: '', peer: 0, host: 0, token: '', num: 0, members: [], relayMembers: [], safetyCode: '' });
     this.senders = new Map();
     this.session = crypto.getRandomValues(new Uint8Array(8));
     this.sessionHex = hexOf(this.session);
@@ -775,12 +869,9 @@ export class NetplayClient extends EventTarget {
   }
 
   close() {
-    const ws = this.ws;
+    const link = this.link;
     this.reset();
-    if (ws && ws.readyState <= WebSocket.OPEN) {
-      try { ws.send(JSON.stringify({ type: 'leave' })); } catch { /* closing anyway */ }
-      ws.close();
-    }
+    link?.close(); // the direct links, then the relay (a "leave" message)
   }
 }
 

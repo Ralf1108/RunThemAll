@@ -432,6 +432,22 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
   code is the hash of all numbers and keys): the same for everybody exactly when nobody replaced
   keys, and nobody in between can try keys until the codes match. Everybody who holds the own
   sending key is part of the round. Shown in the room ("not confirmed yet" until the round ends).
+- **Direct links (WebRTC).** [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient)
+  (`site/js/blindswitch/`: `connect.js`, `direct.js`, `relay.js`, copied unchanged, version in
+  `connect.js`) sits on top of the relay connection. Every pair of players opens a WebRTC data channel
+  (same network, or across the internet with a STUN server of Google or Cloudflare); the offer, answer
+  and candidates go as plain `{"$rtc": …}` messages through the relay. Once the channel stands, the
+  data between those two switches over without loss or overtaking; if it breaks, it goes via the relay
+  again. Everything is sealed before it goes on either way, so the encryption and the replay
+  protection are the same on both ways. RunThemAll uses its own relay code under it (`connect({ connect:
+  relayLink })` in `netplay.js`), not `relay.js`: same wire format as before, the player's token for
+  the Ethernet port, the proof of work with Web Crypto and the relay's reasons for closing (`bye`).
+  A page without the direct links meets one with them in the same room (it ignores `$rtc`, the link
+  stays on the relay). While all go direct the relay would close the room after 15 minutes: after 4
+  minutes without anything over the relay a sign of life (`"."` message) goes there. The room panel
+  shows the way per member (*LAN*, *direct*, *via server*; checked once a second); *Direct
+  connections between players* under *Server* turns them off (localStorage, from the next enter).
+  Ethernet frames of PCs (`/v1/eth`) always go via the relay (it switches by MAC address).
 - **Connecting.** The page waits up to 2 minutes for the relay's first answer: the public relay
   runs in a cloud container that sleeps when nobody uses it and needs up to 90 s to wake up
   (cold start). After 4 s without an answer the button says "Waking up the relay, up to 90
@@ -481,6 +497,9 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
   `tests/netplay/mitm.test.mjs` with a malicious relay (`tests/netplay/mitm-relay.mjs`) that swaps
   keys: when it knows name and password it reads along but the safety codes differ (or none
   appears); without the password it reads nothing. The relay itself: `go test ./...` in BlindSwitch.
+  Direct links: `tests/browser/direct.test.mjs` (two tabs switch to a data channel, messages and
+  packets arrive once and in order, the same safety code; with the setting off everything stays on the
+  relay). Node has no WebRTC, so `test:netplay` covers the relay way.
 
 ## 6. Build and delivery
 

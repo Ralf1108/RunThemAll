@@ -290,6 +290,10 @@
       <details id="np-server" class="mp-server">
         <summary>Server</summary>
         <label>Relay server <input type="text" id="np-relay" placeholder="wss://relay.example.org" spellcheck="false"></label>
+        <label class="check"><input type="checkbox" id="np-direct" checked> Direct connections between players</label>
+        <p class="mp-direct-note">Faster: in the same WiFi or across the internet the game data goes straight from
+          browser to browser (WebRTC), still end-to-end encrypted. The other players then see your IP address.
+          Off: everything goes through the relay server.</p>
       </details>
     </form>
     <div id="np-room" class="mp-room" hidden>
@@ -397,8 +401,10 @@
       <div class="mp-flow-arrow">→</div>
       <div class="mp-flow-box"><strong>Your friends' browsers</strong><span>unlock</span></div>
     </div>
-    <p><strong>Why a relay server?</strong> Browsers cannot connect to each other directly. So your
-      game goes through a relay server on the internet, a bit like a post office.</p>
+    <p><strong>Why a relay server?</strong> Browsers cannot find each other by themselves. They meet on a
+      relay server on the internet, a bit like a post office. Where the networks allow it (the same
+      WiFi, many home connections) the browsers then send the game straight to each other; otherwise it
+      keeps going through the relay. Locked either way.</p>
     <p><strong>Locked before it leaves.</strong> Your browser (Chrome, Edge, Firefox …) locks
       everything before it sends it: the game data, your name, the room name. Only the browsers of the
       players in your room get the key. The relay server only passes the locked boxes on and cannot
