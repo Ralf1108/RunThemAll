@@ -23,7 +23,19 @@ const LAST_ROOM_KEY = 'runthemall-netplay-last-room'; // localStorage: name and 
 const DIRECT_KEY = 'runthemall-netplay-direct'; // localStorage: "0" when direct connections (WebRTC) are off
 
 /** The public relay (BlindSwitch) of RunThemAll. */
-export const PUBLIC_RELAY = 'wss://blindswitch.calmbush-df741883.swedencentral.azurecontainerapps.io';
+export const PUBLIC_RELAY = 'wss://blindswitch.icyfield-924dbacc.germanywestcentral.azurecontainerapps.io';
+
+/**
+ * Public relays that are gone (Sweden, until 19 Dec 2026). Browsers remembered them (before, the
+ * form saved the relay even when it was the public one) and old invitation links carry them: they
+ * mean the public relay now.
+ */
+const RETIRED_RELAYS = new Set(['wss://blindswitch.calmbush-df741883.swedencentral.azurecontainerapps.io']);
+
+/** The relay to use for an address: a retired public relay becomes PUBLIC_RELAY. */
+export function currentRelay(url) {
+  return RETIRED_RELAYS.has(String(url).trim().replace(/\/+$/, '')) ? PUBLIC_RELAY : url;
+}
 
 /**
  * localStorage and sessionStorage can be blocked (privacy settings, some embedded views): then
@@ -42,7 +54,7 @@ function store(area, key, value) {
 /** Default relay: the one used last; on a local copy of the site the local relay, else the public one. */
 function defaultRelay() {
   const saved = stored('localStorage', RELAY_KEY);
-  if (saved) return saved;
+  if (saved) return currentRelay(saved);
   return /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'ws://localhost:8090' : PUBLIC_RELAY;
 }
 
@@ -492,6 +504,7 @@ export function initLobby($, appHooks) {
   };
 
   async function enter({ relayUrl, room, password, who, again = false }) {
+    relayUrl = currentRelay(relayUrl); // the form, an invitation or a room entered again after a reload
     if (entering) return false;
     if (!password) {
       error('Enter the password of the room, or press New for a new room.');
@@ -567,7 +580,8 @@ export function initLobby($, appHooks) {
     if (entering) return;
     stopReconnect();
     const relayUrl = relay.value.trim();
-    store('localStorage', RELAY_KEY, relayUrl);
+    // Only another relay is remembered: the public one may move, and then the page knows the new one.
+    store('localStorage', RELAY_KEY, currentRelay(relayUrl) === PUBLIC_RELAY ? null : relayUrl);
     store('localStorage', NAME_KEY, name.value.trim());
     relayNote('');
     enter({ relayUrl, room, password: $('np-password').value, who: name.value.trim() });

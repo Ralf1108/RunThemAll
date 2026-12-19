@@ -152,7 +152,7 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      one makes the room, and a wrong password is another, empty room. The panel starts with a
      random name and password filled in (*New* makes another pair, `js/roomname.js`). A field
      *Got an invitation link?* takes a pasted link and enters its room. The relay address is
-     under *Server* (remembered; by default the public relay `wss://blindswitch.calmbush-df741883.swedencentral.azurecontainerapps.io`,
+     under *Server* (remembered only when it is not the public relay; by default the public relay `wss://blindswitch.icyfield-924dbacc.germanywestcentral.azurecontainerapps.io`,
      `ws://localhost:8090` on localhost; open when empty). An invitation link's relay is used for
      that room only (and for re-entering in this tab), it does not replace the remembered relay; if
      it differs, the panel says so, and warns when it is not `wss://` on an https page. While
@@ -601,9 +601,10 @@ State on 7 Dec 2026, for whoever continues (also a new session):
   checkout `../Blindswitch`); RunThemAll contains none of its code and does not change
   it. For local multiplayer tests start it there with `go run ./cmd/blindswitch -config config.dev.json`
   (`ws://localhost:8090`, any page, no limits for localhost). The public relay (the page's
-  default, `PUBLIC_RELAY` in `site/js/lobby.js`) runs on Azure Container Apps:
-  `wss://blindswitch.calmbush-df741883.swedencentral.azurecontainerapps.io`, `/healthz` shows its
-  state. Its configuration is the operator's business; for the page it needs `origins` with
+  default, `PUBLIC_RELAY` in `site/js/lobby.js`) runs on Azure Container Apps in Germany West Central (Frankfurt; until 19 Dec 2026 in Sweden):
+  `wss://blindswitch.icyfield-924dbacc.germanywestcentral.azurecontainerapps.io`, `/healthz` shows its
+  state. A saved or linked address of the old relay in Sweden means the public relay
+  (`currentRelay` in `site/js/lobby.js`, test: `node tests/lobby-relay.test.mjs`). Its configuration is the operator's business; for the page it needs `origins` with
   `ralf1108.github.io`, exactly one replica (rooms live in the memory of one instance; several
   replicas or scaling to zero split or drop rooms) and, behind Azure's proxy, `trustProxy` so
   that players do not all count as one address.

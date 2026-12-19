@@ -220,4 +220,4 @@ there), never into the copy. A new version that changes what goes over the wire:
 (GitHub Pages serves one version), so nothing else is needed; the note in the client's version table says.
 
 The page uses `ws://localhost:8090` as relay by default when it runs on localhost; on GitHub Pages
-the public relay `wss://blindswitch.calmbush-df741883.swedencentral.azurecontainerapps.io` (`PUBLIC_RELAY` in `site/js/lobby.js`).
+the public relay `wss://blindswitch.icyfield-924dbacc.germanywestcentral.azurecontainerapps.io` (`PUBLIC_RELAY` in `site/js/lobby.js`; the old one in Sweden is mapped to it by `currentRelay`).
