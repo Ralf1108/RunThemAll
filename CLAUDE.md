@@ -25,7 +25,7 @@ site in `site/`, published by GitHub Pages.
 - **BlindSwitch** (the relay server) is its own repository: https://github.com/Ralf1108/Blindswitch,
   local checkout `../Blindswitch`. Never edit, commit or push there; only run it for tests.
   If RunThemAll needs a change in the relay, say what is needed.
-- **BlindSwitchClient** (direct WebRTC links, https://github.com/Ralf1108/BlindSwitchClient, checkout
+- **BlindSwitchClient** (the whole connection of a room: relay protocol, direct WebRTC links, encryption, virtual Ethernet; https://github.com/Ralf1108/BlindSwitchClient, checkout
   `../BlindSwitchClient`) is copied unchanged into `site/js/blindswitch/`. Never edit the copy; a needed
   change goes into that repository (say what is needed), then copy it again (docs/development.md).
 - **Boxedwine is patched** in two places. Keep both in mind when it is updated:
@@ -64,6 +64,8 @@ site in `site/`, published by GitHub Pages.
 npm run fetch            # emulators and demos into site/ (cached in vendor/, hash-checked)
 npm run serve            # http://localhost:8080 with the headers the emulators need
 npm run test:zip         # the old ZIP methods "shrink" and "implode", a second; needs `npm run fetch`
+npm run test:lobby       # the address of the old public relay means the new one, a second
+npm run test:wine        # the virtual LAN of Windows programs (wine-net.js), a second
 npm run test:netplay     # multiplayer rooms, encryption and PC network; needs a relay on ws://localhost:8090:
                          #   cd ../Blindswitch && go run ./cmd/blindswitch -config config.dev.json
 npm run test:browser     # the site in a headless browser, about 20 minutes; needs the same relay

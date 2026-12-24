@@ -2,14 +2,14 @@
 
 [← Back to the README](../README.md)
 
-How RunThemAll works inside. As of November 2026.
+How RunThemAll works inside. As of December 2026.
 
 ## 1. Goal
 
 - A static website that starts old software and games right in the browser.
 - The user does as little as possible: no installation, no settings, no account.
 - RunThemAll is an **aggregator**. All emulation comes from other open source projects, included
-  unchanged. RunThemAll only adds:
+  unchanged except for small patches to Boxedwine. RunThemAll only adds:
   - one interface to open, pick and start,
   - automatic detection of the right emulator,
   - the glue to the emulators (files in, changed files out),
@@ -22,7 +22,7 @@ How RunThemAll works inside. As of November 2026.
 | Everything runs locally | User files are never uploaded. They are read in the browser and copied into the emulator's memory. |
 | No backend | Plain static site, runs on GitHub Pages. |
 | No third-party binaries in the repository | Emulators are downloaded at build time (`scripts/fetch-runtimes.mjs`). |
-| Upstream unchanged | Emulator files are not modified, only missing parts are added (e.g. the Wine 16-bit overlay). |
+| Upstream unchanged | Emulator files are not modified, only missing parts are added (e.g. the Wine 16-bit overlay). The exception is Boxedwine: an own build with small patches (pause, clock, screen size; 5.1 and [development.md](development.md)). |
 | Respect licences | For every component, its licence text and the source code (or a link to it) of the used version are published too. |
 | No data to third parties | Emulators load their files from this site and send no user data anywhere. The only outside requests: an anonymous page-view count (GoatCounter, no cookies) and the EmulatorJS version check (5.3). |
 | No copyrighted BIOS files | Free replacement BIOS files are used where they exist. |
@@ -59,9 +59,11 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
    - *Play/Pause*: EmulatorJS `pause()`/`play()`, js-dos `ci.pause()`/`ci.resume()`, v86 `stop()`/`run()`,
      Boxedwine `Module.pauseMainLoop()`/`resumeMainLoop()` (checked: the program does not run on while paused).
    - All toolbar buttons have an icon. *Sound* and *Play/Pause* show the current state: green with
-     *Sound on* / *Play* while it is on or running, red with *Sound off* / *Pause* after a click.
+     *Sound on* / *Running*, red with *Sound off* / *Paused* after a click.
    - *Fullscreen*: the emulator area goes fullscreen.
-   - Toolbar order: *Save*, *Fullscreen*, *Sound*, *Play/Pause*, *Options*, *Keys*, *Pad* (DOS only), *Console*, *Report*, *Quit* (red).
+   - Toolbar order: *Save*, *Fullscreen*, *Sound*, *Play/Pause*, *Options*, *Keys*, *Pad* (DOS and Windows), *Console*, *Report*, *Quit* (red).
+     While a program is open the header shows no intro text, and on phones the buttons are two rows of icons with a
+     small label (one row in landscape), so that the picture is visible without scrolling.
    - *Keys*: a virtual keyboard row (Esc, Tab, Enter, Backspace, Space, F1–F12, Ins/Del/Home/End/PgUp/PgDn,
      arrows, sticky Ctrl/Alt/Shift, Ctrl+Alt+Del) for keys the browser keeps (Esc releases the mouse and
      cannot be changed by a page) – also the way to send Esc in Firefox. `js/keys.js` holds the key table;
@@ -170,7 +172,7 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      **Join question**: once the program of a member runs (`running`, sent when the emulator is loaded, so that
      the others do not start before it), everybody else is told once per start (`start`, a random ID,
      remembered in sessionStorage). For a demo for several players (`multiplayer` in demos.json: Doom,
-     Heretic, Duke Nukem 3D, Quake, Descent, Warcraft II, OpenTTD; marked *Multiplayer* in the demo list; in a room the demo list shows only these, with a link *Show all demos*) the page asks *Join …?* and
+     Heretic, Duke Nukem 3D, Quake, Descent, Warcraft II, OpenTTD, PADD WS, Thwaite, Double Action Blaster Guys, RHDE; marked *Multiplayer* in the demo list; in a room the demo list shows only these, with a link *Show all demos*) the page asks *Join …?* and
      starts the same demo; a demo for one player is not offered (no question, no *Join*, the invitation
      link has no demo); for own files it only tells the file name. A page that runs another program gets a line below the picture
      instead of a dialog. *Join* next to a member in the list does the same later. The network game of
@@ -183,8 +185,8 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      ends it). The program keeps running meanwhile, also in a hidden tab. The relay gives a new peer ID and
      perhaps another number; every player keeps its first ID ("home" ID) and number and tells the others in
      an encrypted `was` message (`NetplayClient` in `js/netplay.js`). DOS games (IPX) go on; Windows
-     programs keep their IP address, open TCP connections are reset (data was lost); the network card of a
-     PC gets a new port, its address stays; console games get the state of the host again. When the relay
+     programs keep their IP address, open TCP connections are reset (data was lost); a
+     PC keeps its address; console games get the state of the host again. When the relay
      closed the room because nobody used it (`idle`), the page comes back with the next key or click.
      A new tab or a later visit shows name and password of the last room in the form, ready to
      enter (localStorage of this browser).
@@ -226,7 +228,7 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      (`js/wine-net.js`, hooked into the patched `boxedwine.js`): address 192.168.78.n, TCP and UDP
      to the other players, no internet. Windows programs can get start parameters like DOS programs.
      The toolbar shows "Room … · host/guest · n players". Relay: [BlindSwitch](https://github.com/Ralf1108/Blindswitch) (Go), with rate limits per
-     player and address and temporary bans of addresses that overdo it (wrong passwords, guessing,
+     player and address and temporary bans of addresses that overdo it (limits hit, broken handshakes,
      flooding; its `guard.go`); a banned page shows the relay's message with the end of the ban.
    - Touch on the emulator area (`.screen`, `touch-action: none`) goes to the emulator as mouse or touch input;
      it does not scroll or zoom the page.
@@ -416,14 +418,14 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
   four and three of 256 words and a number each, ~38 + 30 bits). A pair that is easy to guess
   (rough estimate below 36 bits) gets a hint under the fields.
 - **Room key.** HKDF of the PBKDF2 bits of password and name. It only seals the handshake: hello
-  messages `{name, pub, know}`, key messages and the rounds of the safety code.
+  messages `{pub, know}`, key messages and the rounds of the safety code.
 - **Session keys.** Every connection makes an ECDH key pair (P-256) and a random sending key. Each
   pair of players derives a pair key (ECDH, HKDF with a salt from the room secret and both sessions)
-  and hands its sending key over with it. All packets, messages and Ethernet frames are sealed with
+  and hands its sending key and name over with it. All packets, messages and Ethernet frames are sealed with
   the sender's sending key (AES-256-GCM; the nonce is the sender's 8-byte sequence number, which
   travels in front; sender, receiver and kind as additional data; 25 bytes more per packet):
-  forward secrecy. When a member leaves, everybody makes a new sending key, so who left cannot
-  read on. The sending key goes only to a member the relay lists in the room whose hello knows the
+  forward secrecy. When a member leaves or joins, everybody makes a new sending key, so who left cannot
+  read on and who joins cannot open what was sent before. The sending key goes only to a member the relay lists in the room whose hello knows the
   own session (never to a session that only sent a hello); a session that left never counts again
   on the same connection. A lost hello or key message is asked for again (`hello?`, `key?`, at
   most every 3 s per member), since the relay drops data over its limits.
@@ -452,10 +454,9 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
   v3") and the PCs used the relay's Ethernet port `/v1/eth`.
 - **Connecting.** The page waits up to 2 minutes for the relay's first answer: the public relay
   runs in a cloud container that sleeps when nobody uses it and needs up to 90 s to wake up
-  (cold start). After 4 s without an answer the button says "Waking up the relay, up to 90
-  seconds …". A relay that refuses the connection while it starts (seen on Azure) is tried again
-  every 4 s for up to 2.5 minutes (`enter()` in `lobby.js`, button text "Waking up the relay, up to 2
-  minutes …"); only then the error shows. A wrong relay address therefore also takes that long to fail.
+  (cold start). After 4 s without an answer the button says "Waking up the relay, up to 2
+  minutes …". A relay that refuses the connection while it starts (seen on Azure) is tried again
+  every 4 s for up to 2.5 minutes (`enter()` in `lobby.js`); only then the error shows. A wrong relay address therefore also takes that long to fail.
   A new room costs a proof of work after that (`proof` message, about a second).
 - **Replay protection.** Data counts only from a session that proved to be live (its hello lists
   the receiver's own fresh session) and only with a higher sequence number than before.
@@ -495,7 +496,7 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
   within an hour switch the relay off (auto-off, soft by default: running games go on, nobody new
   gets in; kept over restarts until the operator switches it on again). Before the relay closes a
   connection itself (idle room, old room, restart) it says why (`bye`), the page shows it.
-- **Tests.** `npm run test:netplay` against a running relay: `tests/netplay/netplay.test.mjs`
+- **Tests.** `npm run test:wine`: the sockets of `js/wine-net.js` between two made-up players. `npm run test:netplay` against a running relay: `tests/netplay/netplay.test.mjs`
   (names, order, safety codes, a member that leaves, wrong password, the relay sees no plain text, the PCs'
   network with DHCP and the switch). The attacks on the encryption (a relay that swaps keys, replays, reading on
   after leaving) are tested in BlindSwitchClient (`test/secure.test.js`). The relay itself: `go test ./...` in BlindSwitch.
@@ -578,20 +579,19 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
 | Warcraft: Orcs & Humans (demo), two tabs, *Network Game* (7 Dec 2026) | both connect, but about every second start ends in "demo failure 32/37" on both sides: not marked as multiplayer |
 | Tiny Core in two browsers, encrypted room | DHCP 192.168.77.10 / .11, ping ~1.9 ms |
 | NES game, two browsers, encrypted room | lockstep runs, frames advance on both |
-| `npm run test:netplay` (encryption, malicious relay) | all ok; a malicious relay that knows the password reads along but the safety codes differ, without the password it reads nothing |
-| `npm run test:netplay`: invisible member, member that "left" played back, lost key message | no key for a member that is not listed; the relay cannot replay a member that left; a lost key is asked for again (all four fail with the code before 1 Dec 2026) |
+| Encryption with a malicious relay (now in BlindSwitchClient's tests) | all ok; a malicious relay that knows the password reads along but the safety codes differ, without the password it reads nothing |
+| The same: invisible member, member that "left" played back, lost key message | no key for a member that is not listed; the relay cannot replay a member that left; a lost key is asked for again (all four fail with the code before 1 Dec 2026) |
 | Doom, two browsers entering room name and password by hand, *Restart for 2 players* (local relay) | both stay in the room, both run `IPXSETUP.EXE -nodes 2 -deathmatch`, same safety code |
 | Reload and new tab after entering a room | reload: back in the room; new tab: name and password of the last room in the form |
 | Relay cold start simulated (TCP proxy that waits 20, 75 and 95 s) | hint on the button after 4 s; in the room after the delay (95 s: after 101 s) |
 | Relay `go test ./...` | rooms, proof of work, limits, bans (flooding, connection limits, IPv6 networks), day budget, idle rooms, proxy IP |
 
-Not tested yet: a long multiplayer session, more than two players in a game, multiplayer on phones,
-Windows programs (Boxedwine) in an encrypted room, drag & drop of files, writing back into a folder, DOS/4GW programs, most consoles and
+Not tested yet: a long multiplayer session, more than two players in a game, multiplayer on phones, drag & drop of files, writing back into a folder, DOS/4GW programs, most consoles and
 home computers, BIOS files, CD images with `.cue`, muting Boxedwine and v86 with the sound button (their demos make no sound).
 
 ## 8. Open points
 
-State on 7 Dec 2026, for whoever continues (also a new session):
+State on 24 Dec 2026, for whoever continues (also a new session):
 
 - **C64 keyboard:** only the joystick reaches VICE (EmulatorJS: arrows, X = fire); keys of the C64
   keyboard like F1 or Space do not (seen 4 Dec 2026 with Snake64 and The Uni Games, which need them).
@@ -600,7 +600,7 @@ State on 7 Dec 2026, for whoever continues (also a new session):
 - **Relay.** BlindSwitch is its own repository (https://github.com/Ralf1108/Blindswitch, local
   checkout `../Blindswitch`); RunThemAll contains none of its code and does not change
   it. For local multiplayer tests start it there with `go run ./cmd/blindswitch -config config.dev.json`
-  (`ws://localhost:8090`, any page, no limits for localhost). The public relay (the page's
+  (`ws://localhost:8090`, any page, no bans for localhost; the limits hold there too, e.g. 10 new rooms per minute). The public relay (the page's
   default, `PUBLIC_RELAY` in `site/js/lobby.js`) runs on Azure Container Apps in Germany West Central (Frankfurt; until 19 Dec 2026 in Sweden):
   `wss://blindswitch.icyfield-924dbacc.germanywestcentral.azurecontainerapps.io`, `/healthz` shows its
   state. A saved or linked address of the old relay in Sweden means the public relay

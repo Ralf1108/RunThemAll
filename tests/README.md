@@ -3,13 +3,16 @@
 | Command | What | Needs |
 |---|---|---|
 | `npm run test:zip` | the old ZIP packing methods "shrink" and "implode" (`site/js/zip-old.js`) on four demo ZIPs | `npm run fetch` |
+| `npm run test:lobby` | the address of the old public relay (saved or in a link) means the new one | |
+| `npm run test:wine` | the virtual LAN of Windows programs (`site/js/wine-net.js`): TCP and UDP between two players, data right before the end of a connection | |
 | `npm run test:netplay` | multiplayer rooms, encryption and the PCs' network (DHCP, switch), without a browser | relay |
 | `npm run test:e2e` | end to end, one game per platform for one player and one in multiplayer (`--all`: every demo); at most 5 players at a time ([e2e/README.md](browser/e2e/README.md)) | relay, `npm run fetch` done |
 | `npm run test:browser` | the site in a headless Edge or Chrome, about 20 minutes | relay, `npm run fetch` done |
 
 The relay: `cd ../Blindswitch && go run ./cmd/blindswitch -config config.dev.json` (`ws://localhost:8090`, change it with
 the variable `RELAY`). The web server starts by itself if none runs on port 8080. The browser is looked
-for in the usual places; `BROWSER` sets its path. No packages are needed.
+for in the usual places; `BROWSER` sets its path. No packages are needed. The relay allows 10 new rooms per minute,
+also for localhost: tests with rooms started right after each other can fail to enter one; wait a minute.
 
 Single files and tests: `node tests/browser/reconnect.test.mjs doom` (names that contain the word).
 

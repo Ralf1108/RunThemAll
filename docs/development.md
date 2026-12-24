@@ -18,7 +18,9 @@ npm run serve   # http://localhost:8080
 | `node scripts/fetch-runtimes.mjs --require-build` | stops with an error if the own Boxedwine build is missing, instead of using the release's emulator without netplay (the Pages workflow does this) |
 | `npm run serve:no-coi` | server without the COOP/COEP headers, like GitHub Pages |
 | `npm run test:zip` | the old ZIP packing methods "shrink" and "implode" on four demo ZIPs; needs `npm run fetch`, no relay |
+| `npm run test:lobby`, `npm run test:wine` | the relay address of old links; the virtual LAN of Windows programs. A second each, nothing needed |
 | `npm run test:netplay` | multiplayer rooms, encryption and the PCs' network (`tests/netplay/netplay.test.mjs`); needs a relay on `ws://localhost:8090` (BlindSwitch: `go run ./cmd/blindswitch -config config.dev.json` in its checkout, see below; or `RELAY=…`) |
+| `npm run test:browser`, `npm run test:e2e` | the site in a headless browser, and the demos end to end; long, see [tests/README.md](../tests/README.md) |
 
 ## Update the emulators
 
@@ -164,7 +166,7 @@ site/                  the website (this is what gets published)
   js/report.js         recognises crashes, builds the prefilled GitHub issue
   js/restart.js        keeps the files for one reload when restarting with other options
   js/keys.js           virtual keyboard: key table and sending keys into the emulators
-  js/gamepad.js        touch gamepad over the picture (DOS) and its key mapping per program
+  js/gamepad.js        touch gamepad over the picture (DOS, Windows), real gamepads, and its key mapping per program
   js/netplay.js        a player in a room (on BlindSwitchClient) and the network of js-dos (sharedNet)
   js/lobby.js          netplay lobby: enter a room, share or paste the link
   js/roomname.js       random room names that a relay cannot guess
@@ -182,7 +184,8 @@ demos/pictures/        pictures in the demo list (covers, logos, title screens)
 docs/                  documentation, docs/images/ has the README screenshots
 tests/browser/         tests of the site in a headless browser (npm run test:browser, see tests/README.md)
 tests/zip.test.mjs     old ZIP packing methods (npm run test:zip)
-tests/netplay/         multiplayer encryption and man-in-the-middle tests (npm run test:netplay)
+tests/lobby-relay.test.mjs, tests/wine-net.test.mjs   relay address, LAN of Windows programs (test:lobby, test:wine)
+tests/netplay/         rooms, encryption and the PCs' network against a real relay (npm run test:netplay)
 scripts/
   fetch-runtimes.mjs   downloads emulators, licences and source code
   build-boxedwine.mjs  builds Boxedwine with RunThemAll's fixes (Emscripten)
@@ -214,7 +217,7 @@ cd ../Blindswitch && go test ./... && go run ./cmd/blindswitch -config config.de
 copied unchanged; the version is `VERSION` in `connect.js`. It is the whole connection of a room: relay protocol,
 direct WebRTC links, the end-to-end encryption (`secure.js`, used because the page gives a password) and the
 virtual Ethernet of the v86 PCs (`ethernet.js`: switch by MAC address and DHCP in the browser, since 1.7.0). To update,
-copy the five files again and run `npm run test:netplay`, `node tests/browser/direct.test.mjs` and
+copy the five modules and `LICENSE` again and run `npm run test:netplay`, `node tests/browser/direct.test.mjs` and
 `node tests/browser/reconnect.test.mjs`. A change needed in the client goes into its repository first (run `npm test`
 there), never into the copy. A new version that changes what goes over the wire: all players need the same page anyway
 (GitHub Pages serves one version), so nothing else is needed; the note in the client's version table says.

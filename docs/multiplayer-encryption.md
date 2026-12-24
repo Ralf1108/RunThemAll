@@ -113,7 +113,7 @@ it cannot try anything: every round is one blind guess with a chance of one in a
 millions. A new member or one that left is a new epoch with new numbers, so letting a member
 "come again" gives no second try with known numbers. When an epoch comes back (somebody left and
 the remaining keys are the same as before), the round goes on with a new number. A round that does
-not finish within 5 seconds starts again (three tries per epoch).
+not finish within 5 seconds starts again (at most three more times per epoch).
 
 Tested with a malicious relay in the tests of BlindSwitchClient (`test/secure.test.js`: a fake relay that swaps
 the public keys in the hellos for its own, re-wraps the sending keys and plays the rounds of the code). Until
@@ -134,7 +134,7 @@ the way back). Inside, `secure.js` puts:
   sealed with the sender's sending key. The **sequence number is the nonce** (it has to travel anyway, for the
   replay protection), its top bit says "for one member only". Additional data: kind, sender peer ID and receiver
   (the receiver's own peer ID, or 0 for everybody). Data the relay changes, redirects to another member or claims
-  to come from someone else does not open and is dropped. **25 bytes more per packet.**
+  to come from someone else does not open and is dropped. **25 bytes more per packet** (26 with RunThemAll's own byte, below).
 - **Handshake** (`[1][12 bytes random nonce][sealed: 4 bytes receiver, 8 bytes session, 8 bytes sequence
   number, JSON]`): sealed with the room key, additional data `"h"` and the sender.
 - **Long data** (over 15,000 bytes, save states) goes in parts after sealing (tag 6), so the relay's limit of 16 kB
@@ -142,7 +142,7 @@ the way back). Inside, `secure.js` puts:
 - RunThemAll puts one byte in front of its binary data: 0 for packets of the emulators, 1 for Ethernet frames of the
   PCs (sealed with it).
 
-**Ethernet frames** (v86): no longer the relay's Ethernet port `/v1/eth`. The frames are binary data of the room
+**Ethernet frames** (v86; until Dec 2026 over the relay's Ethernet port `/v1/eth`) are binary data of the room
 like the packets of the games, sealed whole (MAC addresses included), and go directly where the players are linked
 directly. The browser is the switch (BlindSwitchClient's `ethernet.js`, wired to v86 by `v86Ethernet` in
 [`site/js/v86.js`](../site/js/v86.js)): it learns from the frames that arrive
@@ -151,7 +151,7 @@ everybody. Every browser answers DHCP and ARP of its own PC for the virtual serv
 192.168.77.<9 + number in the room>.
 
 A nonce must never be used twice with one key. The sending key is random per connection (and new
-after every member that left), the counter starts with the key and only goes up.
+whenever a member joins or leaves), the counter starts with the key and only goes up.
 
 **Replay protection:** a receiver takes data only from a ready sender's session and only with a
 higher number than the last one; anything else is dropped (`NetplayClient.replayed` counts it, `rejected` what did not open).

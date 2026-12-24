@@ -60,7 +60,7 @@ Where they come from: [demos/README.md](demos/README.md)
 
 - **No sound?** Click once into the picture. Browsers only play sound after a click.
 - **Buttons while playing**: *Save*, *Fullscreen*, *Sound on/off*, *Play/Pause*, *Options* (change settings and restart),
-  *Keys* (Esc, F1–F12, Ctrl+Alt+Del …), *Pad* (DOS), *Console*, *Report*, *Quit*.
+  *Keys* (Esc, F1–F12, Ctrl+Alt+Del …), *Pad* (DOS and Windows), *Console*, *Report*, *Quit*.
   Green means sound on or running, red means sound off or paused.
 - **Mouse in operating systems**: click into the picture to use the mouse, `Esc` releases it. Programs
   that need `Esc` get it from *Keys*, or in fullscreen (Chrome, Edge) from the real key.
@@ -69,8 +69,8 @@ Where they come from: [demos/README.md](demos/README.md)
 - **Phone or tablet**: DOS and Windows programs get a touch gamepad over the picture (*Pad*; in DOS games on by itself on
   touch screens).
 - **Gamepad** (Bluetooth or USB, also on a phone): console and home computer games use it by themselves. In DOS and Windows
-  programs its buttons press the same keys as the touch gamepad; choose them with *Pad*, then the gear. No driver is needed.
-  The ⚙ on the pad sets which key each button sends; it is remembered per game.
+  programs its buttons press the same keys as the touch gamepad; choose them with *Pad*, then the ⚙ on
+  the pad (remembered per game). No driver is needed.
 - **Hidden tab**: a program pauses when you switch to another tab and goes on when you come back.
   In a multiplayer room it keeps running, as the others wait for it; there only *Play/Pause* pauses it.
 - **Save games**: *Save* shows the files the program changed. Download it as a ZIP or, in Chrome or
@@ -179,8 +179,8 @@ For developers:
 - [docs/development.md](docs/development.md): run it locally, update the emulators, publish it
 - [docs/specification.md](docs/specification.md): how it works inside
 - [BlindSwitch](https://github.com/Ralf1108/Blindswitch): the relay server for multiplayer, its own repository
-  ([README](https://github.com/Ralf1108/Blindswitch#readme), [specification](https://github.com/Ralf1108/Blindswitch/blob/main/SPECIFICATION.md));
-- [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient): the connection to the relay, the direct links and
+  ([README](https://github.com/Ralf1108/Blindswitch#readme), [specification](https://github.com/Ralf1108/Blindswitch/blob/main/SPECIFICATION.md))
+- [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient): the connection to the relay, the direct links,
   the encryption and the PCs' virtual network, its own repository (copied into `site/js/blindswitch/`)
 - [docs/multiplayer-encryption.md](docs/multiplayer-encryption.md): how the page encrypts multiplayer;
   tests with `npm run test:netplay` (rooms, encryption and the PCs' network, against a running relay)
