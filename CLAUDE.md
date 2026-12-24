@@ -58,6 +58,9 @@ site in `site/`, published by GitHub Pages.
 - Optional for DOS and Windows games: `pad` with the keys of gamepad buttons that differ from the defaults.
 - Run `npm run fetch` after every change of `demos/demos.json`: the page reads `site/demos/demos.json`.
 
+GitHub runs `test:lobby`, `test:wine`, `test:zip` and `test:netplay` before it publishes (`pages.yml`, relay settings in
+`tests/relay.config.json`); a failed test stops the publishing. Run them before a push.
+
 ## Commands
 
 ```sh

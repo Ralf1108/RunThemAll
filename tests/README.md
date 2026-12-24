@@ -11,8 +11,9 @@
 
 The relay: `cd ../Blindswitch && go run ./cmd/blindswitch -config config.dev.json` (`ws://localhost:8090`, change it with
 the variable `RELAY`). The web server starts by itself if none runs on port 8080. The browser is looked
-for in the usual places; `BROWSER` sets its path. No packages are needed. The relay allows 10 new rooms per minute,
-also for localhost: tests with rooms started right after each other can fail to enter one; wait a minute.
+for in the usual places; `BROWSER` sets its path. No packages are needed. BlindSwitch up to 1.1.0 allows only 10
+new rooms per minute, also for localhost, so tests right after each other can fail to enter one. Start it with
+`-config ../RunThemAll/tests/relay.config.json` (as GitHub does), which lifts the limits.
 
 Single files and tests: `node tests/browser/reconnect.test.mjs doom` (names that contain the word).
 

@@ -15,6 +15,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The short tests, before anything is published: relay address, LAN of Windows programs, and the
+  # rooms against a real relay (a fixed release of BlindSwitch, checked against its SHA-256).
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RELAY_URL: https://github.com/Ralf1108/Blindswitch/releases/download/v1.1.0/blindswitch-1.1.0-linux-amd64
+      RELAY_SHA256: 54744ded0784a443482753845516fe0e615bf62b96dc87cfebca9a34a023e27e
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - run: npm run test:lobby
+      - run: npm run test:wine
+
+      - name: Start the relay on ws://localhost:8090
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/blindswitch" "$RELAY_URL"
+          echo "$RELAY_SHA256  $RUNNER_TEMP/blindswitch" | sha256sum -c
+          chmod +x "$RUNNER_TEMP/blindswitch"
+          "$RUNNER_TEMP/blindswitch" -config tests/relay.config.json > "$RUNNER_TEMP/relay.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8090/healthz > /dev/null && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/relay.log"; exit 1
+      - run: npm run test:netplay
+      - name: Relay log
+        if: failure()
+        run: cat "$RUNNER_TEMP/relay.log" || true
+
   # Builds Boxedwine and publishes it as a release of this repository, but only if the release for
   # the commit in scripts/build-boxedwine.mjs does not exist yet (otherwise a few seconds).
   boxedwine:
@@ -51,6 +84,9 @@ jobs:
       - name: Fetch emulators (own Boxedwine build, js-dos, newest EmulatorJS, v86), demos, licences and sources
         run: node scripts/fetch-runtimes.mjs --require-build --prune
 
+      # Reads the old ZIP files of the demos, so it runs after the download.
+      - run: npm run test:zip
+
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
 
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
@@ -61,7 +97,7 @@ jobs:
   # GitHub Pages sometimes answers with a short server error (500); then it is tried once more
   # after a minute. If that fails too, "Re-run failed jobs" repeats only this job.
   deploy:
-    needs: build
+    needs: [test, build] # a failed test stops the publishing
     runs-on: ubuntu-latest
     permissions:
       pages: write

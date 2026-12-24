@@ -113,7 +113,8 @@ set a token first: `$env:GITHUB_TOKEN = '...'` (no permissions needed).
 
 1. Push the repository to GitHub.
 2. *Settings → Pages → Build and deployment*: choose **GitHub Actions**.
-3. On every push to `main`, `.github/workflows/pages.yml` publishes `site/`. Before that it
+3. On every push to `main`, `.github/workflows/pages.yml` publishes `site/`, if the short tests pass (`test:lobby`,
+   `test:wine`, `test:zip`, `test:netplay`). Before that it
    downloads Boxedwine from this repository's own build release (see *Own Boxedwine build*; built
    first if it is missing) with the file systems from Boxedwine's release, js-dos, EmulatorJS and
    v86 from their official releases, and the demos from `demos/demos.json`.

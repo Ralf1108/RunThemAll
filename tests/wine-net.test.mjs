@@ -4,7 +4,10 @@ import { WineNet, ipv4FromString } from '../site/js/wine-net.js';
 
 let fails = 0;
 const ok = (cond, what) => { console.log(cond ? 'ok  ' : 'FAIL', what); if (!cond) fails++; };
-const settle = () => new Promise((r) => setTimeout(r, 20));
+/** Until no packet is on its way any more (not a fixed time: a busy computer would fail the test). */
+let flying = 0;
+const tick = () => new Promise((r) => setTimeout(r, 1));
+const settle = async () => { for (let quiet = 0; quiet < 3; quiet = flying ? 0 : quiet + 1) await tick(); };
 
 // What boxedwine.js provides: socket handles, events and the memory of the guest.
 let handles = 0;
@@ -19,7 +22,11 @@ class FakeClient extends EventTarget {
   peerOf(home) { return home; }
   sendPacket(to, data) {
     const copy = data.slice();
-    setTimeout(() => this.other.dispatchEvent(new CustomEvent('packet', { detail: { from: this.peer, data: copy } })), 1);
+    flying++;
+    setTimeout(() => {
+      flying--;
+      this.other.dispatchEvent(new CustomEvent('packet', { detail: { from: this.peer, data: copy } }));
+    }, 1);
   }
 }
 const a = new FakeClient(1), b = new FakeClient(2);
