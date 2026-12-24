@@ -141,7 +141,7 @@ export async function fromDataTransfer(dataTransfer) {
   }
   for (const entry of entries) await walk(entry, '');
 
-  const name = entries.length === 1 ? entries[0].name : `${entries.length} Elemente`;
+  const name = entries.length === 1 ? entries[0].name : `${entries.length} items`;
   return { name, files: stripCommonRoot(files) };
 }
 

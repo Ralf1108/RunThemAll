@@ -48,7 +48,7 @@
     <section id="pick" class="wx-card pick">
       <h2 class="visually-hidden">Open a program</h2>
       <!-- Four ways to start. What each one does shows in the line below (hover, focus) and as a tooltip. -->
-      <div id="dropzone" class="dropzone" tabindex="0">
+      <div id="dropzone" class="dropzone">
         <div class="start-tiles">
           <button type="button" id="btn-demos" class="start-tile start-go" hidden
             data-tip="Free games, programs and operating systems, ready to start: pick a platform, then a demo."
@@ -90,7 +90,7 @@
       <!-- In a multiplayer room: only the demos to play together, with a switch to all of them (app.js) -->
       <p id="demos-room" class="demos-room" hidden><span id="demos-room-text"></span> <button type="button" id="demos-room-toggle" class="linklike"></button></p>
       <div class="carousel-frame">
-        <div id="demo-tree" class="demo-carousel" role="list" aria-label="Demos by platform"></div>
+        <div id="demo-tree" class="demo-carousel" role="group" aria-label="Demos by platform"></div>
       </div>
       <div id="demo-bar" class="carousel-bar" aria-hidden="true"><div class="carousel-thumb"></div></div>
       <div id="demo-list" class="demo-list" role="region" aria-label="Demos of the chosen platform" hidden></div>
@@ -314,7 +314,6 @@
       <p id="np-alone" class="mp-wait" hidden>Nobody else is here yet. Expected somebody? Then check
         room name and password: a typing mistake opens another, empty room. Easiest: send the link
         (<strong>Share link</strong>).</p>
-      <p id="np-wait" class="mp-wait" hidden></p>
       <h3 class="mp-sub"><span id="np-count"></span></h3>
       <ul id="np-members" class="mp-members"></ul>
       <p id="np-role" class="hint"></p>
@@ -323,6 +322,8 @@
         <button type="button" id="np-leave" class="wx-btn wx-small">Leave room</button>
       </div>
     </div>
+    <!-- Notes of app.js (lobbyNote), also while the page is not (yet) back in the room -->
+    <p id="np-wait" class="mp-wait" hidden></p>
     <!-- An invitation link with another relay server than the own one (lobby.js). -->
     <p id="np-relay-note" class="mp-wait" hidden></p>
     <p id="np-error" class="error" hidden></p>
@@ -410,7 +411,7 @@
       players in your room get the key. The relay server only passes the locked boxes on and cannot
       read anything. Nobody can change a box on the way unnoticed, or send it again.</p>
     <p><strong>New keys every time.</strong> The browsers agree on new keys whenever somebody enters
-      the room. Even someone who records everything cannot open it later.</p>
+      or leaves the room. Even someone who records everything cannot open it later.</p>
     <p><strong>Room name and password</strong> together are the key to the room: nobody without
       both can get into the conversation, and the relay server learns neither. <strong>New</strong>
       makes a random room name and password (like "amber-otter-cloud-river-42") that cannot be

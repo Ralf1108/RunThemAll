@@ -1,8 +1,8 @@
 // Multiplayer: the room panel of the start page (opened with the Multiplayer button at the top
 // right). Everybody who enters the same room name and password lands in the same room on the
 // relay server; there is no "create" and "join": the first one in makes the room. A wrong
-// password is simply another, empty room (the relay knows neither name nor password). While the page is in a room, programs start connected to the room: DOS programs
-// with IPX networking (dos.js), PCs (v86) with a network card on the room's LAN (v86.js),
+// password is simply another, empty room (the relay knows neither name nor password). While the page is
+// in a room, programs start connected to the room: DOS programs with IPX networking (dos.js), PCs (v86) with a network card on the room's LAN (v86.js),
 // Windows programs on a virtual LAN (wine-net.js) and console games with their inputs shared
 // between the players (ejs-netplay.js).
 //
@@ -304,7 +304,12 @@ export function initLobby($, appHooks) {
   $('np-password').addEventListener('input', checkName);
   $('np-random').addEventListener('click', newRoom);
   // "How is this protected?": the encryption explained for everybody.
-  for (const b of document.querySelectorAll('[data-mp-help]')) b.addEventListener('click', () => $('mp-help').showModal());
+  for (const b of document.querySelectorAll('[data-mp-help]')) {
+    b.addEventListener('click', () => {
+      $('mp-help').showModal();
+      $('mp-help').scrollTop = 0; // the focus is on OK at the end: on phones the text would start in the middle
+    });
+  }
   $('mp-help-close').addEventListener('click', () => $('mp-help').close());
   $('mp-close').addEventListener('click', () => open(false));
 
@@ -379,8 +384,8 @@ export function initLobby($, appHooks) {
     $('np-role').textContent = (client.isHost
       ? 'You are the host: start the game first, the others follow. '
       : 'Start the same game as the host, after the host. ')
-      + 'The multiplayer demos (Doom, Heretic, Duke Nukem 3D) start their network game by themselves. '
-      + 'Other DOS games: choose IPX network play. '
+      + 'Doom, Heretic, Duke Nukem 3D and Quake start their network game by themselves. '
+      + 'Other DOS games: choose IPX network play in the game. '
       + (client.isHost ? 'Console games: your game is copied to the others, you are player 1.' : 'Console games: you play as player 2, 3 or 4.')
       + ' Several players on one computer: one tab or browser window each.';
   };
@@ -590,6 +595,7 @@ export function initLobby($, appHooks) {
     lastRoom = null;
     store('sessionStorage', REJOIN_KEY, null);
     relayNote('');
+    lobbyNote('');
     activities.clear();
     client.close();
     render();
@@ -618,7 +624,6 @@ export function initLobby($, appHooks) {
   return enter(again).then(() => {});
 }
 
-/** One line of the member list: name, host/you, and what the member runs on the network. */
 /** How the data of a member travels: [short label, explanation]. */
 function pathOf(peer) {
   if (client.isLan(peer)) return ['LAN', 'Direct connection inside the local network (WebRTC, end-to-end encrypted)'];
@@ -628,6 +633,7 @@ function pathOf(peer) {
     : 'Through the relay server, end-to-end encrypted: direct connections are off (Server)'];
 }
 
+/** One line of the member list: name, host/you, and what the member runs on the network. */
 function memberItem(m, activity) {
   const li = document.createElement('li');
   li.className = activity ? 'mp-member online' : 'mp-member';

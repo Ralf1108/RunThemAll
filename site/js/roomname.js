@@ -1,8 +1,7 @@
-// Room names that a relay server cannot guess. Without a password the room name is the key of a
-// multiplayer room (secure.js of BlindSwitchClient): whoever guesses it can put itself in between. A random name
-// of four words and a number ("amber-otter-cloud-river-42") has about 38 bits: with 600,000
-// PBKDF2 rounds per guess that is months of work for a graphics card, and it can still be read
-// out on the phone.
+// Room names and passwords that a relay server cannot guess. Both together are the key of a multiplayer
+// room (secure.js of BlindSwitchClient): whoever guesses them can put itself in between. A random name of
+// four words and a number ("amber-otter-cloud-river-42") has about 38 bits, a random password about 30.
+// Every guess costs 2 x 600,000 PBKDF2 rounds, and they can still be read out on the phone.
 
 // 256 short, common English words (8 bits each).
 const WORDS = (
@@ -66,7 +65,7 @@ export function nameStrength(name) {
   return Math.round(bits);
 }
 
-/** Below this, a room without a password gets a warning. */
+/** Room name and password together below this (nameStrength of both added): the form shows a warning. */
 export const STRONG_NAME_BITS = 36;
 
 export const ROOM_WORDS = WORDS;

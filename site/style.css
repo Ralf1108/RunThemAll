@@ -6,6 +6,7 @@
   --border: #d9dde5;
   --accent: #3b6fd8;
   --accent-hover: #2f5cb8;
+  --accent-fill: #3b6fd8; /* behind white text */
   --accent-soft: #e8effc;
   --error: #c0392b;
   --radius: 10px;
@@ -20,7 +21,8 @@
     --muted: #9aa3b4;
     --border: #2f3542;
     --accent: #6b97ff;
-    --accent-hover: #86aaff;
+    --accent-hover: #3461c9;
+    --accent-fill: #3f6fe0;
     --accent-soft: #232c40;
     --error: #ff7a6b;
   }
@@ -107,8 +109,6 @@ main { flex: 1; padding-bottom: 2rem; }
 @media (prefers-reduced-motion: reduce) { .demos.flash { animation: none; } .start-tile { transition: none; } }
 .dropzone.over { border-color: var(--accent); background: var(--accent-soft); }
 
-.buttons { display: flex; gap: .75rem; justify-content: center; flex-wrap: wrap; }
-
 .wx-btn {
   font: inherit;
   padding: .55rem 1.1rem;
@@ -120,11 +120,10 @@ main { flex: 1; padding-bottom: 2rem; }
 }
 .wx-btn:hover { border-color: var(--accent); }
 .wx-btn:disabled { opacity: .5; cursor: default; }
-.wx-btn.wx-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.wx-btn.wx-primary { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; }
 .wx-btn.wx-primary:hover { background: var(--accent-hover); }
 .wx-btn.wx-large { padding: .7rem 2rem; font-size: 1.05rem; font-weight: 600; }
 .wx-btn.wx-small { padding: .3rem .75rem; font-size: .9rem; }
-.wx-btn.wx-ghost { background: transparent; }
 
 .linklike {
   font: inherit; color: var(--accent); background: none; border: 0; padding: 0;
@@ -236,11 +235,9 @@ select {
 .wx-icon svg { flex: none; }
 .wx-toggle { --state: #2f9e57; }
 .wx-toggle.state-off { --state: #d64545; }
-.wx-toggle.state-warn { --state: #d97a1e; } /* orange: e.g. console closed */
 @media (prefers-color-scheme: dark) {
   .wx-toggle { --state: #4cc47a; }
   .wx-toggle.state-off { --state: #ff7066; }
-  .wx-toggle.state-warn { --state: #f2a253; }
 }
 .wx-toggle, .wx-toggle:hover:not(:disabled) {
   color: var(--state);
@@ -291,6 +288,20 @@ select {
 /* Fullscreen: the emulator area covers the whole screen */
 .screen:fullscreen { width: 100vw; height: 100vh; border-radius: 0; background: #000; }
 /* The emulators fill the area; js/fit.js scales canvases to the new size. */
+
+/* While a program is open the header is small, so that the picture is on the screen without scrolling. */
+.program-open .tagline, .program-open .tagline-note { display: none; }
+.program-open .site-header { padding: .75rem 0 .25rem; }
+.program-open .run { margin-top: .25rem; }
+/* Phones: the buttons as two rows of icons with a small label below, instead of four rows. */
+@media (max-width: 600px), (max-height: 500px) {
+  .toolbar { gap: .35rem; }
+  .toolbar .wx-btn.wx-icon {
+    flex: 1 1 calc(20% - .35rem); min-width: 0; flex-direction: column; justify-content: center;
+    gap: .15rem; padding: .4rem .1rem; font-size: .72rem; line-height: 1.2;
+  }
+}
+@media (max-height: 500px) and (min-width: 601px) { .toolbar .wx-btn.wx-icon { flex-basis: 3.5rem; } }
 
 /* Layout: main column, then platforms and emulators side by side on the right */
 .layout {
@@ -371,7 +382,7 @@ select {
 .demos-room { margin: 0 0 .8rem; font-size: .9rem; color: var(--muted); }
 .demos-room[hidden] { display: none; }
 .carousel-nav { display: flex; gap: .4rem; flex: none; }
-.carousel-btn { width: 2.25rem; height: 2.25rem; padding: 0; display: inline-grid; place-items: center; }
+.wx-btn.carousel-btn { width: 2.25rem; height: 2.25rem; padding: 0; display: inline-grid; place-items: center; }
 .carousel-btn:disabled { opacity: .35; cursor: default; }
 
 .carousel-frame { position: relative; margin: 0 -.25rem; }
@@ -635,8 +646,8 @@ span.demo-picture { background: color-mix(in srgb, var(--tile) 18%, var(--bg)); 
 
 .mp-button {
   display: inline-flex; align-items: center; gap: .45rem; cursor: pointer;
-  padding: .4rem .95rem; border: 1px solid var(--accent); border-radius: 999px;
-  background: var(--accent); color: #fff; font: inherit; font-size: .9rem; font-weight: 700;
+  padding: .4rem .95rem; border: 1px solid var(--accent-fill); border-radius: 999px;
+  background: var(--accent-fill); color: #fff; font: inherit; font-size: .9rem; font-weight: 700;
   box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
   transition: background-color .15s, box-shadow .15s, transform .15s;
 }
@@ -665,8 +676,7 @@ span.demo-picture { background: color-mix(in srgb, var(--tile) 18%, var(--bg)); 
 .mp-setup { display: flex; flex-direction: column; gap: .7rem; }
 .mp-setup .side-intro { margin-bottom: .1rem; font-size: .85rem; }
 .multiplayer label { display: flex; flex-direction: column; gap: .25rem; font-size: .85rem; font-weight: 600; }
-.mp-optional { font-weight: 400; color: var(--muted); font-size: .78rem; }
-.multiplayer input { font: inherit; font-size: .95rem; padding: .45rem .6rem; border-radius: 6px;
+.multiplayer input { font: inherit; font-weight: 400; font-size: .95rem; padding: .45rem .6rem; border-radius: 6px;
   border: 1px solid var(--border); background: var(--bg); color: var(--text); }
 .multiplayer input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
 .mp-setup > .wx-btn { align-self: stretch; justify-content: center; padding-block: .55rem; font-weight: 700; }
@@ -727,6 +737,7 @@ span.demo-picture { background: color-mix(in srgb, var(--tile) 18%, var(--bg)); 
 .mp-tag-you { background: var(--accent-soft); color: var(--accent); }
 .mp-tag-path { font-weight: 500; background: color-mix(in srgb, var(--muted) 14%, var(--surface)); color: var(--muted); }
 .mp-tag-direct { background: color-mix(in srgb, #2da44e 16%, var(--surface)); color: #2a8a45; }
+@media (prefers-color-scheme: dark) { .mp-tag-host { color: #e0b94a; } .mp-tag-direct { color: #5fc47e; } }
 .mp-member-state { display: flex; align-items: center; gap: .35rem; font-size: .8rem; color: var(--muted);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mp-member.online .mp-member-state { color: #2da44e; }

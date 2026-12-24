@@ -153,7 +153,10 @@ $('btn-folder').dataset.tip += hasDirectoryPicker
   ? ' Changed files (e.g. save games) can be written back into the folder.'
   : ' Changed files (e.g. save games) can be saved as a ZIP after playing.';
 {
-  const tip = $('start-tip'), idle = tip.textContent;
+  const tip = $('start-tip');
+  // Nothing can be dropped with a finger.
+  if (matchMedia('(hover: none) and (pointer: coarse)').matches) tip.textContent = 'Your files stay on your computer.';
+  const idle = tip.textContent;
   for (const tile of document.querySelectorAll('.start-tile')) {
     const show = () => { tip.textContent = tile.dataset.tip; tip.classList.add('on'); };
     const hide = () => { tip.textContent = idle; tip.classList.remove('on'); };
@@ -462,6 +465,7 @@ async function start(overrides = {}) {
   $('platforms').hidden = true; // the emulator gets the full width
   $('emulators').hidden = true;
   $('run').hidden = false;
+  document.body.classList.add('program-open'); // small header: the picture needs the space
   window.scrollTo({ top: 0 }); // the demos may have been scrolled into view
   const what = program.kind === 'game' ? SYSTEM_BY_ID.get(opts.system).label : EMULATOR_NAMES[program.emulator];
   $('run-title').textContent = `${program.path} (${what})`;
@@ -665,7 +669,7 @@ netplayClient.addEventListener('members', updateTabPause);
 netplayClient.addEventListener('close', updateTabPause);
 netplayClient.addEventListener('gaveup', updateTabPause);
 
-// Console: messages of the emulator below the picture; orange while closed, green while open.
+// Console: messages of the emulator below the picture.
 function setConsoleOpen(open) {
   const button = $('btn-console');
   if ($('console').hidden !== open) return;
@@ -1460,7 +1464,6 @@ function renderDemoTree(list) {
       iconBox,
       el('span', { className: 'tile-name', textContent: platform }),
       el('span', { className: 'tile-count', textContent: demos.length === 1 ? '1 demo' : `${demos.length} demos` }));
-    tile.setAttribute('role', 'listitem');
     tile.setAttribute('aria-expanded', 'false');
     tile.setAttribute('aria-controls', 'demo-list');
     tile.style.setProperty('--tile', color);
