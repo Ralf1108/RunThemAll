@@ -78,7 +78,7 @@ export class EmulatorJsRunner extends Runner {
     this.workspace = workspace;
     const { status, log, ejsContainer } = this.ui;
     const system = SYSTEM_BY_ID.get(opts.system);
-    if (!system) throw new Error(`Unbekanntes System: ${opts.system}`);
+    if (!system) throw new Error(`Unknown system: ${opts.system}`);
 
     const data = new URL('emulatorjs/data/', document.baseURI).href;
     const ejsVersion = await fetch('emulatorjs/version.json').then((r) => r.json()).then((v) => v.version).catch(() => '');

@@ -7,7 +7,7 @@
 - The files are **not** in this repository (with a few exceptions in [local/](local/README.md)).
 - `scripts/fetch-runtimes.mjs` downloads them from their original releases (cached in `vendor/demos/`)
   into `site/demos/`, so they are published together with the website.
-- Research as of November 2026.
+- Research as of December 2026.
 - The picture of each demo in the list (cover, logo or title screen) is in [pictures/](pictures/README.md).
 
 ## Rules for adding a demo
@@ -154,7 +154,7 @@ the old methods "implode" and "shrink" of PKZIP 1.x; our ZIP reader knows them (
 - Authors: id Software, published by Softdisk (1991/1992), https://classicdosgames.com/game/Keen_Dreams.html
 - Download: https://classicdosgames.com/online/zip/keendr13.zip (the same 24 files as the original ZIP
   https://classicdosgames.com/files/games/id/keendr13.zip, but packed with Deflate instead of the old
-  "Implode" method that RunThemAll cannot unpack)
+  "Implode" method, which RunThemAll could not unpack then)
 - File: `demos/dos/keendr13.zip` (358,813 bytes), starts `START.EXE` (the game requires this menu)
 - Licence: shareware, fully playable. `LICENSE.DOC` allows sharing as long as no files are added or removed.
 
@@ -312,8 +312,8 @@ a server on the IPX network and goes in (tested 6 Dec 2026, two browsers; a gues
 normal title and can use Multiplayer → Join a Game → IPX). Descent and Warcraft II have no start option for a
 network game: they are marked `multiplayer` without `netplay`, start normally with IPX, and the players set the game
 up in its menus (see above). Tested 28 Nov 2026 with two browsers in one room (local relay): Doom and Heretic deathmatch
-and Duke Nukem 3D reach the first level together. Two windows of one browser work too; two tabs do not (the hidden
-tab is throttled and IPXSETUP never finds the other player).
+and Duke Nukem 3D reach the first level together. Two windows or two tabs of one browser work too: a hidden tab
+keeps running in a room (`site/js/background.js`).
 
 All DOS demos run (tested 25 Nov 2026, the multiplayer demos 28 Nov 2026, the ten of 7 Dec 2026 on that day).
 

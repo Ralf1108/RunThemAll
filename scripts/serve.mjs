@@ -27,6 +27,7 @@ const TYPES = {
   '.zip': 'application/zip',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.ico': 'image/x-icon',
   '.txt': 'text/plain; charset=utf-8',
   '.gz': 'application/gzip',

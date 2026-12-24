@@ -190,6 +190,8 @@ export function detectSystems(path, size, head) {
   if (b.length > 0xc6 && hasBytes(b, 0xc0, GBA_LOGO) && ext === 'nds') return ['nds'];
   if (b.length > 0x0a && hasBytes(b, 0x04, GBA_LOGO)) return ['gba'];
   if (b.length > 0x10a && hasBytes(b, 0x104, GB_LOGO)) return ['gb'];
+  // Mega-CD image (plain or raw sectors): it also has "SEGA" at 0x100, like a Mega Drive cartridge.
+  if (startsWith(b, 0, 'SEGADISCSYSTEM') || startsWith(b, 0x10, 'SEGADISCSYSTEM')) return ['segaCD'];
   if (startsWith(b, 0x100, 'SEGA 32X')) return ['sega32x'];
   if (startsWith(b, 0x100, 'SEGA') && ext !== 'iso' && ext !== 'cue') return ['segaMD'];
   if (b[8] === 0xaa && b[9] === 0xbb && ext === 'smd') return ['segaMD'];
