@@ -63,7 +63,8 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
    - *Fullscreen*: the emulator area goes fullscreen.
    - Toolbar order: *Save*, *Fullscreen*, *Sound*, *Play/Pause*, *Options*, *Keys*, *Pad* (DOS and Windows), *Console*, *Report*, *Quit* (red).
      While a program is open the header shows no intro text, and on phones the buttons are two rows of icons with a
-     small label (one row in landscape), so that the picture is visible without scrolling.
+     small label, so that the picture is visible without scrolling. Held sideways, title and buttons are one row and
+     the picture fills the rest of the screen.
    - *Keys*: a virtual keyboard row (Esc, Tab, Enter, Backspace, Space, F1–F12, Ins/Del/Home/End/PgUp/PgDn,
      arrows, sticky Ctrl/Alt/Shift, Ctrl+Alt+Del) for keys the browser keeps (Esc releases the mouse and
      cannot be changed by a page) – also the way to send Esc in Firefox. `js/keys.js` holds the key table;
@@ -274,7 +275,8 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
   highlights that emulator in the sidebar next to it.
 - The sidebar on the far right (*Powered by*) lists the emulators (v86, Boxedwine, js-dos, EmulatorJS) with version (from the
   `version.json` files), what they run, licence and link.
-- Below 960 px both sidebars move side by side below the demos; below 600 px they stack. While a program runs both are hidden.
+- Below 960 px both sidebars move side by side below the demos; below 600 px they stack and are
+  folded (`details.fold`, `foldPanels` in `app.js`): a tap on the heading opens them. While a program runs both are hidden.
 
 ### 3.4 Picture and sound
 
@@ -516,7 +518,8 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
 - Every emulator gets its licence text and source archives (`*/LICENSE-*.txt`, `*/source/`), linked in
   the footer. For the Wine file systems, the EmulatorJS cores and the demos,
   [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) links the exact upstream source.
-- `.github/workflows/pages.yml` runs the script (`--require-build`: stop if the own Boxedwine build is
+- `.github/workflows/pages.yml` first runs the short tests (`test:lobby`, `test:wine`, `test:zip`, and `test:netplay` against
+  a fixed BlindSwitch release with `tests/relay.config.json`); a failed one stops the publishing. It runs the script (`--require-build`: stop if the own Boxedwine build is
   missing) on every push to `main` and publishes `site/`. Before that it calls
   `.github/workflows/boxedwine.yml`, which builds Boxedwine when the release for `BUILD_NAME` is
   missing (a published release is never replaced). Only the deploy job may write to Pages; the
@@ -600,7 +603,8 @@ State on 24 Dec 2026, for whoever continues (also a new session):
 - **Relay.** BlindSwitch is its own repository (https://github.com/Ralf1108/Blindswitch, local
   checkout `../Blindswitch`); RunThemAll contains none of its code and does not change
   it. For local multiplayer tests start it there with `go run ./cmd/blindswitch -config config.dev.json`
-  (`ws://localhost:8090`, any page, no bans for localhost; the limits hold there too, e.g. 10 new rooms per minute). The public relay (the page's
+  (`ws://localhost:8090`, any page, no bans for localhost; BlindSwitch up to 1.1.0 still allows it only 10 new rooms per
+  minute, `tests/relay.config.json` lifts that). The public relay (the page's
   default, `PUBLIC_RELAY` in `site/js/lobby.js`) runs on Azure Container Apps in Germany West Central (Frankfurt; until 19 Dec 2026 in Sweden):
   `wss://blindswitch.icyfield-924dbacc.germanywestcentral.azurecontainerapps.io`, `/healthz` shows its
   state. A saved or linked address of the old relay in Sweden means the public relay

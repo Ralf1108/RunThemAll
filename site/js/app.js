@@ -469,6 +469,8 @@ async function start(overrides = {}) {
   window.scrollTo({ top: 0 }); // the demos may have been scrolled into view
   const what = program.kind === 'game' ? SYSTEM_BY_ID.get(opts.system).label : EMULATOR_NAMES[program.emulator];
   $('run-title').textContent = `${program.path} (${what})`;
+  $('run-title').title = $('run-title').textContent; // cut off on small screens
+  showRun();
 
   const ui = {
     screen: $('screen'), canvas: $('canvas'), dosContainer: $('dos-container'), ejsContainer: $('ejs-container'), v86Container: $('v86-container'), status, log,
@@ -1491,6 +1493,22 @@ function renderPlatforms() {
     })))));
 }
 renderPlatforms();
+
+// Phones: the platforms and emulators are folded, so that the page is short. Elsewhere they are always open.
+const phone = matchMedia('(max-width: 600px)');
+function foldPanels() {
+  for (const fold of document.querySelectorAll('details.fold')) {
+    fold.open = !phone.matches;
+    fold.querySelector('summary').tabIndex = phone.matches ? 0 : -1;
+  }
+}
+phone.addEventListener('change', foldPanels);
+foldPanels();
+
+// Phone held sideways: toolbar and picture fill the screen, the page header is above it.
+const sideways = matchMedia('(max-height: 500px) and (min-width: 601px)');
+const showRun = () => { if (sideways.matches && !$('run').hidden) $('run').scrollIntoView({ block: 'start' }); };
+sideways.addEventListener('change', () => requestAnimationFrame(showRun));
 
 // Own operating system: any disk image boots as a complete PC (v86).
 $('btn-own-os').addEventListener('click', () => $('input-own-os').click());

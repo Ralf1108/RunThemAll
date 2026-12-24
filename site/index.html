@@ -38,10 +38,12 @@
   <div class="wrap layout">
   <!-- Supported platforms: filled from js/platforms.js -->
   <aside id="platforms" class="side-panel platforms" aria-labelledby="platforms-title">
-    <h2 id="platforms-title">Supported platforms</h2>
+    <details class="fold" open><!-- closed on phones, always open elsewhere (app.js) -->
+    <summary><h2 id="platforms-title">Supported platforms</h2></summary>
     <div id="platform-list"></div>
     <p class="platforms-foot"><span class="bios-tag">BIOS</span> needs an original BIOS file.
       <a href="https://github.com/Ralf1108/RunThemAll/blob/main/docs/systems.md" rel="noopener">File types and details</a></p>
+    </details>
   </aside>
   <main>
     <!-- Step 1: choose files -->
@@ -332,7 +334,8 @@
 
   <!-- The emulators behind RunThemAll; versions are filled in from */version.json -->
   <aside id="emulators" class="side-panel emulators" aria-labelledby="emulators-title">
-    <h2 id="emulators-title">Powered by</h2>
+    <details class="fold" open>
+    <summary><h2 id="emulators-title">Powered by</h2></summary>
     <p class="side-intro">These open source emulators do the real work on this site. Without them, none of this
       would be possible. RunThemAll picks the right one for you. Thank you!</p>
     <ul class="emu-list">
@@ -361,6 +364,7 @@
         <p class="emu-meta">GPL-3.0 · <a href="emulatorjs/cores.html">all cores</a></p>
       </li>
     </ul>
+    </details>
   </aside>
   </div>
 

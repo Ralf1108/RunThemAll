@@ -301,7 +301,15 @@ select {
     gap: .15rem; padding: .4rem .1rem; font-size: .72rem; line-height: 1.2;
   }
 }
-@media (max-height: 500px) and (min-width: 601px) { .toolbar .wx-btn.wx-icon { flex-basis: 3.5rem; } }
+/* Phone held sideways: title and buttons in one row, the picture fills the rest of the screen. */
+@media (max-height: 500px) and (min-width: 601px) {
+  .toolbar { flex-wrap: nowrap; margin-bottom: .35rem; }
+  .toolbar .wx-btn.wx-icon { flex: 1 1 0; font-size: .64rem; }
+  .toolbar .spacer, .toolbar .emu-badge { display: none; }
+  #run-title { flex: 0 1 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; }
+  .program-open .run { margin-top: 0; padding-top: .3rem; }
+  .screen { height: max(230px, calc(100vh - 4rem)); height: max(230px, calc(100dvh - 4rem)); }
+}
 
 /* Layout: main column, then platforms and emulators side by side on the right */
 .layout {
@@ -338,6 +346,17 @@ select {
   padding: 1rem .9rem;
 }
 .side-panel h2 { margin: 0 0 .5rem; font-size: 1rem; }
+.fold > summary { list-style: none; pointer-events: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+@media (max-width: 600px) {
+  .fold > summary { display: flex; align-items: center; justify-content: space-between; pointer-events: auto; cursor: pointer;
+    padding: .9rem; margin: -1rem -.9rem; }
+  .fold[open] > summary { margin-bottom: 0; }
+  .fold > summary h2 { margin: 0; }
+  .fold > summary::after { content: ''; width: .5rem; height: .5rem; margin-right: .25rem; border: solid var(--muted);
+    border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .fold[open] > summary::after { transform: rotate(225deg); }
+}
 .side-intro { margin: 0 0 .75rem; font-size: .8rem; color: var(--muted); }
 
 /* Emulators */
@@ -658,7 +677,11 @@ span.demo-picture { background: color-mix(in srgb, var(--tile) 18%, var(--bg)); 
 .mp-button-room { padding: .05rem .5rem; border-radius: 999px; font-size: .8rem;
   background: rgb(255 255 255 / .22); max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mp-button.active .mp-button-room { background: color-mix(in srgb, currentColor 14%, transparent); }
-@media (max-width: 560px) { .mp-button > span { display: none; } .mp-button { padding: .45rem .6rem; } }
+@media (max-width: 560px) { .mp-button > span:not(.mp-button-room), .mp-button-name { display: none; } .mp-button { padding: .45rem .6rem; position: relative; }
+  /* In a room: the number of players as a badge on the corner, so the header does not get wider. */
+  .mp-button-room, .mp-button.active .mp-button-room { position: absolute; top: -.45rem; right: -.3rem; min-width: 1.2rem; padding: 0 .3rem;
+    text-align: center; font-size: .72rem; line-height: 1.2rem; background: #17652f; color: #fff; }
+}
 
 /* The panel takes the place of the platforms and emulators */
 .layout > .multiplayer { grid-column: 2 / 4; grid-row: 1; }

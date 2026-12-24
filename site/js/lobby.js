@@ -368,9 +368,15 @@ export function initLobby($, appHooks) {
     $('np-room').hidden = !inRoom;
     $('mp-button-room').hidden = !inRoom;
     button.classList.toggle('in-room', inRoom);
-    if (!inRoom) return;
+    if (!inRoom) {
+      button.removeAttribute('aria-label');
+      return;
+    }
     const members = client.members;
-    $('mp-button-room').textContent = `${client.room} · ${members.length}`;
+    // On phones only the number of players is shown, next to the icon.
+    const roomName = Object.assign(document.createElement('span'), { className: 'mp-button-name', textContent: `${client.room} · ` });
+    $('mp-button-room').replaceChildren(roomName, String(members.length));
+    button.setAttribute('aria-label', `Multiplayer, in room ${client.room}, players: ${members.length}`);
     $('np-room-code').textContent = client.room;
     $('np-lock').title = 'End-to-end encrypted with keys of this session, protected by room name and password: '
       + 'the relay server cannot read anything.';
