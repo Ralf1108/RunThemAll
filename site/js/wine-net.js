@@ -210,24 +210,27 @@ export class WineNet {
     s.unsent.push(bytes);
     if (s.flushing) return;
     s.flushing = true;
-    queueMicrotask(() => {
-      s.flushing = false;
-      if (s.state !== 'open') return;
-      const total = s.unsent.reduce((n, b) => n + b.length, 0);
-      const all = new Uint8Array(total);
-      let at = 0;
-      for (const b of s.unsent) {
-        all.set(b, at);
-        at += b.length;
-      }
-      s.unsent = [];
-      for (let i = 0; i < total; i += CHUNK) {
-        const part = all.subarray(i, i + CHUNK);
-        const buf = this.tcpPacket(DATA, s.dir, s.id, part.length);
-        buf.set(part, 6);
-        this.sendRaw(s.peer, buf);
-      }
-    });
+    queueMicrotask(() => this.flush(s));
+  }
+
+  /** Sends what queueData collected. Also before a FIN: data written right before close() must arrive. */
+  flush(s) {
+    s.flushing = false;
+    if (s.state !== 'open') return;
+    const total = s.unsent.reduce((n, b) => n + b.length, 0);
+    const all = new Uint8Array(total);
+    let at = 0;
+    for (const b of s.unsent) {
+      all.set(b, at);
+      at += b.length;
+    }
+    s.unsent = [];
+    for (let i = 0; i < total; i += CHUNK) {
+      const part = all.subarray(i, i + CHUNK);
+      const buf = this.tcpPacket(DATA, s.dir, s.id, part.length);
+      buf.set(part, 6);
+      this.sendRaw(s.peer, buf);
+    }
   }
 
   // --- receiving -------------------------------------------------------------------------
@@ -408,6 +411,7 @@ export class WineNet {
       this.sendRaw(p.peer, this.tcpPacket(FIN, p.dir, p.id));
       this.conns.delete(p.key);
     }
+    this.flush(s);
     if (s.state === 'open' || s.state === 'connecting') this.sendRaw(s.peer, this.tcpPacket(FIN, s.dir, s.id));
     if (s.key) this.conns.delete(s.key);
     s.state = 'closed';
@@ -575,6 +579,7 @@ export class WineNet {
     if (!s) return -ENOTCONN;
     if (how < 0 || how > 2) return -EINVAL;
     if ((how === 1 || how === 2) && s.kind === 'tcp' && !s.outClosed) {
+      this.flush(s);
       s.outClosed = true;
       if (s.state === 'open') this.sendRaw(s.peer, this.tcpPacket(FIN, s.dir, s.id));
     }

@@ -18,6 +18,7 @@
     "start": "node scripts/fetch-runtimes.mjs && node scripts/serve.mjs",
     "test:zip": "node tests/zip.test.mjs",
     "test:lobby": "node tests/lobby-relay.test.mjs",
+    "test:wine": "node tests/wine-net.test.mjs",
     "test:netplay": "node tests/netplay/netplay.test.mjs",
     "test:e2e": "node tests/browser/e2e/all.mjs",
     "test:browser": "node tests/browser/update.test.mjs && node tests/browser/hidden-tab.test.mjs && node tests/browser/gamepad.test.mjs && node tests/browser/light.test.mjs && node tests/browser/join.test.mjs && node tests/browser/reconnect.test.mjs && node tests/browser/direct.test.mjs && node tests/browser/boxedwine.test.mjs"
