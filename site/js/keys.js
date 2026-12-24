@@ -38,11 +38,18 @@ export const VIRTUAL_KEYS = [
   k('Control', 'Ctrl', 'Control', 'ControlLeft', 17, 341, [0x1d], true),
   k('Alt', 'Alt', 'Alt', 'AltLeft', 18, 342, [0x38], true),
   k('Shift', 'Shift', 'Shift', 'ShiftLeft', 16, 340, [0x2a], true),
-  // Letters and digits (for the gamepad mapping); js-dos and keyCode use the ASCII code.
+  // Letters, digits and signs (for typing on phones and the gamepad mapping); js-dos uses the ASCII code, and so does
+  // keyCode for letters and digits. The signs are those of the US keyboard.
   ...[...'QWERTYUIOP'].map((c, i) => letter(c, 0x10 + i)),
   ...[...'ASDFGHJKL'].map((c, i) => letter(c, 0x1e + i)),
   ...[...'ZXCVBNM'].map((c, i) => letter(c, 0x2c + i)),
   ...[...'1234567890'].map((c, i) => k(`Digit${c}`, c, c, `Digit${c}`, c.charCodeAt(0), c.charCodeAt(0), [0x02 + i])),
+  k('Minus', '-', '-', 'Minus', 189, 45, [0x0c]),
+  k('Semicolon', ';', ';', 'Semicolon', 186, 59, [0x27]),
+  k('Backslash', '\\', '\\', 'Backslash', 220, 92, [0x2b]),
+  k('Comma', ',', ',', 'Comma', 188, 44, [0x33]),
+  k('Period', '.', '.', 'Period', 190, 46, [0x34]),
+  k('Slash', '/', '/', 'Slash', 191, 47, [0x35]),
 ];
 
 function letter(c, scan) {

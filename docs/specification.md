@@ -60,13 +60,15 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      Boxedwine `Module.pauseMainLoop()`/`resumeMainLoop()` (checked: the program does not run on while paused).
    - All toolbar buttons have an icon. *Sound* and *Play/Pause* show the current state: green with
      *Sound on* / *Running*, red with *Sound off* / *Paused* after a click.
-   - *Fullscreen*: the emulator area goes fullscreen.
+   - *Fullscreen*: the emulator area goes fullscreen. Where the browser cannot do that for a part of the page
+     (iPhone), the area fills the window instead, with a × to leave.
    - Toolbar order: *Save*, *Fullscreen*, *Sound*, *Play/Pause*, *Options*, *Keys*, *Pad* (DOS and Windows), *Console*, *Report*, *Quit* (red).
      While a program is open the header shows no intro text, and on phones the buttons are two rows of icons with a
      small label, so that the picture is visible without scrolling. Held sideways, title and buttons are one row and
      the picture fills the rest of the screen.
-   - *Keys*: a virtual keyboard row (Esc, Tab, Enter, Backspace, Space, F1–F12, Ins/Del/Home/End/PgUp/PgDn,
-     arrows, sticky Ctrl/Alt/Shift, Ctrl+Alt+Del) for keys the browser keeps (Esc releases the mouse and
+   - *Keys*: a virtual keyboard row (Enter, Space, Backspace, Esc, Tab, sticky Shift/Alt/Ctrl, arrows,
+     F1–F12, Ins/Del/Home/End/PgUp/PgDn, Ctrl+Alt+Del; *ABC* adds letters, digits and signs, because phones do not
+     open their own keyboard for an emulator; on phones the row is pushed sideways) for keys the browser keeps (Esc releases the mouse and
      cannot be changed by a page) – also the way to send Esc in Firefox. `js/keys.js` holds the key table;
      js-dos gets `ci.sendKeyEvent` (GLFW codes), v86 scancodes, Boxedwine and EmulatorJS a keyboard event
      on the picture with `keyCode` set. Tested with all four (DOS prompt F3, KolibriOS Ctrl+Alt+Del,

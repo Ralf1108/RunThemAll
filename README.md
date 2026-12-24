@@ -60,7 +60,7 @@ Where they come from: [demos/README.md](demos/README.md)
 
 - **No sound?** Click once into the picture. Browsers only play sound after a click.
 - **Buttons while playing**: *Save*, *Fullscreen*, *Sound on/off*, *Play/Pause*, *Options* (change settings and restart),
-  *Keys* (Esc, F1–F12, Ctrl+Alt+Del …), *Pad* (DOS and Windows), *Console*, *Report*, *Quit*.
+  *Keys* (Esc, F1–F12, Ctrl+Alt+Del …, and with *ABC* letters and digits, for phones), *Pad* (DOS and Windows), *Console*, *Report*, *Quit*.
   Green means sound on or running, red means sound off or paused.
 - **Mouse in operating systems**: click into the picture to use the mouse, `Esc` releases it. Programs
   that need `Esc` get it from *Keys*, or in fullscreen (Chrome, Edge) from the real key.

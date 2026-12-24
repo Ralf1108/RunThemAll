@@ -194,11 +194,6 @@ export class WindowsRunner extends Runner {
     if (paused) window.Module?.pauseMainLoop?.();
     else window.Module?.resumeMainLoop?.();
   }
-
-  fullscreen() {
-    if (window.Module?.requestFullscreen) window.Module.requestFullscreen(false, true);
-    else this.ui.canvas.requestFullscreen?.();
-  }
 }
 
 /**

@@ -902,19 +902,21 @@ $('btn-report').addEventListener('click', async () => {
 
 // Fullscreen: the whole emulator area (canvas or player) covers the screen. In Chrome and Edge
 // the Esc key is then given to the program (Keyboard Lock); holding Esc leaves fullscreen.
+// Where the browser has no fullscreen for a part of the page (iPhone), the area fills the window.
 $('btn-fullscreen').addEventListener('click', async () => {
-  const screen = $('screen');
-  if (!screen.requestFullscreen) {
-    emulator?.fullscreen();
+  try {
+    await $('screen').requestFullscreen();
+  } catch {
+    fillWindow(true);
     return;
   }
-  try {
-    await screen.requestFullscreen();
-    await navigator.keyboard?.lock?.(['Escape']);
-  } catch {
-    emulator?.fullscreen();
-  }
+  try { await navigator.keyboard?.lock?.(['Escape']); } catch { /* Esc leaves fullscreen */ }
 });
+function fillWindow(on) {
+  $('screen').classList.toggle('fill', on);
+  $('btn-unfill').hidden = !on;
+}
+$('btn-unfill').addEventListener('click', () => fillWindow(false));
 document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement) navigator.keyboard?.unlock?.();
 });
@@ -940,36 +942,51 @@ document.addEventListener('fullscreenchange', () => {
   async function pressWithHeld(key) {
     const mods = [...held].map((id) => KEY_BY_ID.get(id));
     held.clear();
-    panel.querySelectorAll('[aria-pressed="true"]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+    panel.querySelectorAll('.hold[aria-pressed="true"]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
     await press([...mods, key]);
   }
-  const groups = [
-    ['Escape', 'Tab', 'Enter', 'Backspace', 'Space'],
-    VIRTUAL_KEYS.filter((key) => /^F\d+$/.test(key.id)).map((key) => key.id),
-    ['Insert', 'Delete', 'Home', 'End', 'PageUp', 'PageDown'],
-    ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'],
-  ];
-  const parts = [];
-  for (const group of groups) {
-    for (const id of group) {
-      const key = KEY_BY_ID.get(id);
-      parts.push(button(key.label, `Send ${key.id}`, () => pressWithHeld(key), ['Escape', 'Enter', 'Space', 'Backspace'].includes(id) ? 'wide' : ''));
-    }
-    parts.push(el('span', { className: 'sep' }));
+  const add = (parent, key, extra = '') => parent.append(button(key.label, `Send ${key.id}`, () => pressWithHeld(key), extra));
+  const separator = () => el('span', { className: 'sep' });
+
+  // Letters, digits and signs: phones do not open their own keyboard for an emulator.
+  const letters = el('div', { className: 'keys-letters', hidden: true });
+  for (const [chars, signs] of [['1234567890', []], ['QWERTYUIOP', []],
+    ['ASDFGHJKL', ['Minus', 'Semicolon']], ['ZXCVBNM', ['Comma', 'Period', 'Slash', 'Backslash']]]) {
+    const row = el('div', {});
+    for (const id of [...[...chars].map((c) => (/\d/.test(c) ? `Digit${c}` : `Key${c}`)), ...signs]) add(row, KEY_BY_ID.get(id));
+    letters.append(row);
   }
-  for (const key of VIRTUAL_KEYS.filter((k) => k.modifier)) {
+
+  // The other keys: they wrap, on phones they are a strip to push sideways.
+  const strip = el('div', { className: 'keys-strip' });
+  const abc = button('ABC', 'Show letters and digits', () => {
+    letters.hidden = !letters.hidden;
+    abc.setAttribute('aria-pressed', String(!letters.hidden));
+  }, 'wide');
+  abc.setAttribute('aria-pressed', 'false');
+  strip.append(abc);
+  for (const id of ['Enter', 'Space', 'Backspace', 'Escape', 'Tab']) add(strip, KEY_BY_ID.get(id), id === 'Tab' ? '' : 'wide');
+  for (const key of VIRTUAL_KEYS.filter((k) => k.modifier).reverse()) {
     const b = button(key.label, `Hold ${key.label} for the next key`, () => {
       const on = !held.has(key.id);
       if (on) held.add(key.id); else held.delete(key.id);
       b.setAttribute('aria-pressed', String(on));
-    }, 'wide');
+    }, 'wide hold');
     b.setAttribute('aria-pressed', 'false');
-    parts.push(b);
+    strip.append(b);
   }
-  parts.push(button('Ctrl+Alt+Del', 'Send Ctrl+Alt+Del', () => press(['Control', 'Alt', 'Delete'].map((id) => KEY_BY_ID.get(id))), 'wide'));
-  parts.push(el('p', { className: 'hint', textContent: 'Ctrl, Alt and Shift stay pressed for the next key. '
+  const groups = [
+    ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'],
+    VIRTUAL_KEYS.filter((key) => /^F\d+$/.test(key.id)).map((key) => key.id),
+    ['Insert', 'Delete', 'Home', 'End', 'PageUp', 'PageDown'],
+  ];
+  for (const group of groups) {
+    strip.append(separator());
+    for (const id of group) add(strip, KEY_BY_ID.get(id));
+  }
+  strip.append(separator(), button('Ctrl+Alt+Del', 'Send Ctrl+Alt+Del', () => press(['Control', 'Alt', 'Delete'].map((id) => KEY_BY_ID.get(id))), 'wide'));
+  panel.append(letters, strip, el('p', { className: 'hint', textContent: 'Ctrl, Alt and Shift stay pressed for the next key. '
     + 'In fullscreen (Chrome, Edge) the real Esc key goes to the program; hold Esc to leave fullscreen.' }));
-  panel.append(...parts);
 
   $('btn-keys').addEventListener('click', () => {
     panel.hidden = !panel.hidden;

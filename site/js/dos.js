@@ -217,10 +217,6 @@ export class DosRunner extends Runner {
     return origDir ? `${origDir}/${name}` : name;
   }
 
-  fullscreen() {
-    this.props?.setFullScreen(true);
-  }
-
   get supportsPause() { return true; }
 
   sendKey(key, pressed) {

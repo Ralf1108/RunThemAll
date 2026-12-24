@@ -172,10 +172,6 @@ export class EmulatorJsRunner extends Runner {
     return [];
   }
 
-  fullscreen() {
-    this.ui.ejsContainer.requestFullscreen?.();
-  }
-
   async screenshot() {
     // EmulatorJS crops the canvas to the game picture (readable thanks to preserveWebGlPicture).
     const ejs = window.EJS_emulator;

@@ -18,6 +18,7 @@ new rooms per minute, also for localhost, so tests right after each other can fa
 Single files and tests: `node tests/browser/reconnect.test.mjs doom` (names that contain the word).
 
 - `browser/gamepad.test.mjs`: a made-up gamepad moves Keen in a DOS game and Kye in a Windows game (D-pad, left stick, Start)
+- `browser/phone.test.mjs`: phone screen: typing a DOS command with the virtual keyboard, fullscreen without the browser's help (iPhone)
 - `browser/light.test.mjs`: the activity light is green in a running game (js-dos, EmulatorJS, Boxedwine), hollow when
   paused and grey on a DOS screen that stands still
 - `browser/hidden-tab.test.mjs`: a hidden tab pauses its program, except in a multiplayer room

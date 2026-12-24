@@ -287,6 +287,14 @@ select {
 
 /* Fullscreen: the emulator area covers the whole screen */
 .screen:fullscreen { width: 100vw; height: 100vh; border-radius: 0; background: #000; }
+/* The same without the browser's help (iPhone), with a button to leave. */
+.screen.fill { position: fixed; inset: 0; z-index: 50; height: auto; border-radius: 0; }
+.unfill {
+  position: absolute; top: calc(.5rem + env(safe-area-inset-top)); left: calc(.5rem + env(safe-area-inset-left)); z-index: 30;
+  width: 2.5rem; height: 2.5rem; border: 1px solid #ffffff55; border-radius: 50%;
+  background: #000a; color: #fff; font-size: 1.4rem; line-height: 1; cursor: pointer;
+}
+.unfill[hidden] { display: none; }
 /* The emulators fill the area; js/fit.js scales canvases to the new size. */
 
 /* While a program is open the header is small, so that the picture is on the screen without scrolling. */
@@ -300,6 +308,20 @@ select {
     flex: 1 1 calc(20% - .35rem); min-width: 0; flex-direction: column; justify-content: center;
     gap: .15rem; padding: .4rem .1rem; font-size: .72rem; line-height: 1.2;
   }
+}
+/* Portrait phones: a message (e.g. "No sound?") is above the picture, below it nobody would see it. */
+@media (max-width: 600px) {
+  .run:not([hidden]) { display: flex; flex-direction: column; }
+  #run-message { order: 1; margin: 0 0 .5rem; }
+  #run-message:empty { display: none; }
+  .run > .screen { order: 2; flex: none; }
+  .run > .console { order: 3; }
+}
+/* Keyboard open: the picture shrinks to what is left of the screen; while typing letters the pad would cover it. */
+@media (max-width: 600px) {
+  .run:has(> .keys-panel:not([hidden])) > .screen:not(:fullscreen, .fill) { height: max(260px, calc(100dvh - 24rem)); }
+  .run:has(.keys-letters:not([hidden])) > .keys-panel:not([hidden]) ~ .screen:not(:fullscreen, .fill) { height: max(260px, calc(100dvh - 30rem)); }
+  .run > .keys-panel:not([hidden]):has(.keys-letters:not([hidden])) ~ .screen .gamepad { display: none; }
 }
 /* Phone held sideways: title and buttons in one row, the picture fills the rest of the screen. */
 @media (max-height: 500px) and (min-width: 601px) {
@@ -484,7 +506,7 @@ select {
 .demo-list h3 { margin: 0 0 .6rem; font-size: 1rem; }
 .demo-list ul {
   list-style: none; margin: 0; padding: 0;
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: .5rem;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: .5rem;
 }
 
 .demo-item {
@@ -568,7 +590,12 @@ span.demo-picture { background: color-mix(in srgb, var(--tile) 18%, var(--bg)); 
 .run-options { margin-top: .75rem; }
 
 /* Virtual keyboard between toolbar and picture */
-.keys-panel { display: flex; flex-wrap: wrap; gap: .3rem; margin: -.25rem 0 .75rem; align-items: center; }
+.keys-panel { margin: -.25rem 0 .75rem; }
+.keys-strip { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.keys-letters { display: grid; gap: .3rem; max-width: 36rem; margin-bottom: .3rem; }
+.keys-letters[hidden] { display: none; }
+.keys-letters > div { display: flex; gap: .25rem; }
+.keys-panel .keys-letters .key { flex: 1 1 0; min-width: 0; padding-inline: 0; }
 .keys-panel .key {
   font: inherit; font-size: .8rem; min-width: 2.4rem; padding: .3rem .5rem; cursor: pointer;
   color: var(--text); background: var(--surface); border: 1px solid var(--border); border-bottom-width: 3px; border-radius: 6px;
@@ -578,7 +605,18 @@ span.demo-picture { background: color-mix(in srgb, var(--tile) 18%, var(--bg)); 
 .keys-panel .key[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .keys-panel .key.wide { min-width: 4rem; }
 .keys-panel .sep { width: .6rem; }
-.keys-panel .hint { margin: 0 0 0 .4rem; font-size: .78rem; }
+.keys-panel .hint { margin: .3rem 0 0; font-size: .78rem; }
+/* Phones: three rows to push sideways, one below the letters; the picture stays on the screen. */
+@media (max-width: 600px), (max-height: 500px) {
+  .keys-strip {
+    display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, auto); justify-content: start;
+    overflow-x: auto; padding-bottom: .25rem; scrollbar-width: thin;
+  }
+  .keys-letters:not([hidden]) + .keys-strip { grid-template-rows: auto; }
+  .keys-panel .sep, .keys-panel .hint { display: none; }
+  .keys-panel .keys-strip .key { min-width: 2.75rem; }
+}
+@media (max-height: 500px) and (min-width: 601px) { .keys-strip { grid-template-rows: auto; } }
 #btn-keys[aria-expanded="true"], #btn-pad[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .report-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; margin-top: .75rem; max-height: min(62vh, 640px); overflow: auto; padding-right: .25rem; }
 .report-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: .25rem; font-size: .85rem; color: var(--muted); }

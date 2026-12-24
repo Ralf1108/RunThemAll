@@ -138,10 +138,6 @@ export class V86Runner extends Runner {
     if (paused) this.emulator?.stop();
     else this.emulator?.run();
   }
-
-  fullscreen() {
-    this.ui.v86Container.requestFullscreen?.();
-  }
 }
 
 /**

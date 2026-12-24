@@ -95,9 +95,6 @@ export class Runner {
     return files.map((f) => f.path);
   }
 
-  /** Enters fullscreen mode. */
-  fullscreen() {}
-
   /**
    * Presses or releases a key of the virtual keyboard inside the emulator. By default
    * it is sent as a browser keyboard event on the picture (Boxedwine, EmulatorJS).
