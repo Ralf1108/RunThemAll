@@ -199,11 +199,8 @@ export class NetplayClient extends EventTarget {
 
   // --- direct links (WebRTC) ---
 
-  /** True when the data of this member goes over a direct link, not the relay. */
-  isDirect(peer) { return Boolean(this.link?.direct(peer)); }
-
-  /** True when that direct link stays inside the local network (same WiFi). */
-  isLan(peer) { return Boolean(this.link?.lan(peer)); }
+  /** How the data of this member travels: 'lan' (direct, same network), 'internet' (direct) or 'relay'. */
+  way(peer) { return this.link?.way(peer) ?? 'relay'; }
 
   /** The other members by the way their data takes: {direct, relay, lan}. */
   paths() { return this.link?.paths() ?? { direct: 0, relay: 0, lan: 0 }; }

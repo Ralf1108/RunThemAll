@@ -607,8 +607,9 @@ export function initLobby($, appHooks) {
 
 /** How the data of a member travels: [short label, explanation]. */
 function pathOf(peer) {
-  if (client.isLan(peer)) return ['LAN', 'Direct connection inside the local network (WebRTC, end-to-end encrypted)'];
-  if (client.isDirect(peer)) return ['direct', 'Direct connection over the internet (WebRTC, end-to-end encrypted)'];
+  const way = client.way(peer);
+  if (way === 'lan') return ['LAN', 'Direct connection inside the local network (WebRTC, end-to-end encrypted)'];
+  if (way === 'internet') return ['direct', 'Direct connection over the internet (WebRTC, end-to-end encrypted)'];
   return ['via server', client.direct
     ? 'Through the relay server, end-to-end encrypted: a direct connection is not possible (yet) between these networks'
     : 'Through the relay server, end-to-end encrypted: direct connections are off (Server)'];
