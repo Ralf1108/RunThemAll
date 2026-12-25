@@ -669,7 +669,7 @@ onTabChange(updateTabPause);
 // The room can be entered or lost while the tab is hidden.
 netplayClient.addEventListener('members', updateTabPause);
 netplayClient.addEventListener('close', updateTabPause);
-netplayClient.addEventListener('gaveup', updateTabPause);
+netplayClient.addEventListener('left', updateTabPause);
 
 // Console: messages of the emulator below the picture.
 function setConsoleOpen(open) {

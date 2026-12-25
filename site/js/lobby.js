@@ -60,21 +60,11 @@ function defaultRelay() {
 
 export const client = new NetplayClient();
 
-/**
- * The connection was lost and the page tries to come back (see reconnect in initLobby). Set here,
- * before the listeners of app.js: they must not take it for leaving the room.
- * "gaveup" on the client: it did not work, the page is not in the room any more.
- */
-let reconnecting = false;
-// "idle": the relay closed the room because nobody used it. Then the page comes back with the player.
-client.addEventListener('close', () => { reconnecting = client.closeCode !== 'idle'; });
+/** The relay had closed the room (nobody used it), the player is back and the page enters it again. */
+let returning = false;
 
-/** In a room, or on the way back into it after a lost connection. */
-export const inRoom = () => client.connected || reconnecting;
-
-/** Waits before the attempts to come back, in seconds; the last one repeats up to RECONNECT_MINUTES. */
-const RECONNECT_WAITS = [1, 2, 4, 8, 15, 30];
-const RECONNECT_MINUTES = 10;
+/** In a room, or on the way back into it after a lost connection (the client tries by itself: retrying). */
+export const inRoom = () => client.connected || client.retrying || returning;
 
 /** What the members run: peer -> {title, system, net, demo, round, start, running}. */
 const activities = new Map();
@@ -197,7 +187,7 @@ export function netplayForConsole() {
 
 /** Short text for the toolbar while a program runs, e.g. "Room 4711 · host · 2 players". */
 export function netplayStatus() {
-  if (reconnecting) return 'Connection lost, connecting again …';
+  if (client.retrying || returning) return 'Connection lost, connecting again …';
   if (!client.connected) return '';
   const n = client.members.length;
   return `Room ${client.room} · ${client.isHost ? 'host' : 'guest'} · ${n} player${n === 1 ? '' : 's'}`;
@@ -440,72 +430,70 @@ export function initLobby($, appHooks) {
   client.addEventListener('proof', (e) => {
     relayAnswered = true;
     const bits = e.detail;
-    $('np-enter').textContent = bits <= 18 ? 'Entering …' : 'Entering … (busy relay, a few seconds)';
+    if (entering) $('np-enter').textContent = bits <= 18 ? 'Entering …' : 'Entering … (busy relay, a few seconds)';
   });
   const showStatus = () => { if (!$('run-netplay').hidden) $('run-netplay').textContent = netplayStatus(); };
   client.addEventListener('close', (e) => {
     activities.clear();
     render();
-    if (reconnecting) {
-      reconnect(e.detail);
+    lostWhy = e.detail;
+    if (client.retrying) {
+      $('np-stop').hidden = false;
+      showStatus();
+      error(`${lostWhy} Connecting again …`);
+      return;
+    }
+    if (client.closeCode !== 'idle') {
+      gaveUp(lostWhy);
       return;
     }
     // Idle: the relay closes rooms nobody uses. In again when the player is back (a key or click).
     error(`${e.detail} The page enters it again when you are back.`);
     if (!$('run-netplay').hidden) $('run-netplay').textContent = 'Room closed (idle)';
-    const back = () => {
+    const back = async () => {
       for (const type of ['pointerdown', 'keydown']) window.removeEventListener(type, back, true);
       if (client.connected || entering || !lastRoom) return;
-      reconnecting = true;
-      reconnect(e.detail);
+      returning = true;
+      $('np-stop').hidden = false;
+      showStatus();
+      if (!await enter({ ...lastRoom, again: true })) gaveUp(lostWhy);
     };
     for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, back, true);
   });
+  client.addEventListener('gaveup', () => { if (!returning) gaveUp(lostWhy); });
+  client.addEventListener('again', (e) => {
+    if (e.detail) return; // another player
+    $('np-stop').hidden = true;
+    error('');
+    render();
+    showStatus();
+  });
 
+  /** Why the connection was lost. */
+  let lostWhy = '';
   /** The room of the last successful enter(), null after leaving it. */
   let lastRoom = null;
-  /** Ends the waiting of reconnect(); the player enters a room by hand or gives up. */
-  let stopWaiting = () => {};
-  const stopReconnect = () => {
-    reconnecting = false;
-    stopWaiting();
-  };
-
-  /** The connection was lost: enters the same room again, with growing waits. */
-  async function reconnect(why) {
-    const until = Date.now() + RECONNECT_MINUTES * 60000;
-    $('np-stop').hidden = false;
-    showStatus();
-    for (let i = 0; reconnecting && lastRoom && Date.now() < until; i++) {
-      error(`${why} Connecting again …`);
-      // A little random: after a restart of the relay not everybody comes at the same moment.
-      const ms = (RECONNECT_WAITS[Math.min(i, RECONNECT_WAITS.length - 1)] + Math.random()) * 1000;
-      await new Promise((r) => {
-        stopWaiting = r;
-        setTimeout(r, ms);
-        window.addEventListener('online', r, { once: true });
-      });
-      if (!reconnecting) break;
-      if (await enter({ ...lastRoom, again: true })) {
-        $('np-stop').hidden = true;
-        return; // enter() has ended the reconnecting
-      }
-    }
+  /** The page is not in the room any more and does not come back by itself. */
+  function gaveUp(why) {
+    returning = false;
+    lastRoom = null;
     $('np-stop').hidden = true;
-    if (client.connected) return;
-    reconnecting = false;
     store('sessionStorage', REJOIN_KEY, null);
     render();
     showStatus();
     $('run-netplay').textContent ||= 'Not connected';
     error(why);
     open(true);
-    client.dispatchEvent(new Event('gaveup'));
+    client.dispatchEvent(new Event('left'));
   }
-  $('np-stop').addEventListener('click', () => {
-    lastRoom = null;
-    stopReconnect();
-  });
+  /** The player ends the attempts to come back, or enters a room by hand. */
+  const stopReconnect = () => {
+    if (!client.retrying && !returning) return;
+    const waiting = returning; // enter() of the way back ends then and calls gaveUp()
+    client.close();
+    if (!waiting) gaveUp(lostWhy);
+  };
+  $('np-stop').addEventListener('click', stopReconnect);
 
   /** One attempt to enter at a time: a second one would close the socket of the first. */
   let entering = false;
@@ -526,7 +514,10 @@ export function initLobby($, appHooks) {
       error('Enter the address of a relay server first (under Server).');
       return false;
     }
-    if (!again) error('');
+    if (!again) {
+      stopReconnect();
+      error('');
+    }
     entering = true;
     lockForm(true);
     let waking = 0;
@@ -543,25 +534,10 @@ export function initLobby($, appHooks) {
       waking = setTimeout(() => {
         if (!relayAnswered && !client.connected) $('np-enter').textContent = 'Waking up the relay, up to 2 minutes …';
       }, 4000);
-      // A sleeping relay (cold start of a cloud container) can refuse the connection for a while
-      // instead of keeping it waiting: try again every few seconds for up to 2.5 minutes. Not on the
-      // way back into a room: reconnect() has its own tries.
+      // The client tries again for a while when a sleeping relay refuses the connection.
       client.direct = $('np-direct').checked;
-      for (const until = Date.now() + 150000; ;) {
-        try {
-          await client.open(relayUrl, { room: roomName, password, name: who || 'Player', again });
-          break;
-        } catch (err) {
-          if (again || !err.message.startsWith('Cannot reach the relay') || Date.now() > until) throw err;
-          $('np-enter').textContent = 'Waking up the relay, up to 2 minutes …';
-          await new Promise((r) => { setTimeout(r, 4000); });
-        }
-      }
-      if (again && !reconnecting) { // stopped meanwhile
-        client.close();
-        return false;
-      }
-      reconnecting = false;
+      await client.open(relayUrl, { room: roomName, password, name: who || 'Player', again });
+      returning = false;
       lastRoom = { relayUrl, room, password, who };
       roomPassword = password;
       store('sessionStorage', REJOIN_KEY, JSON.stringify({ relayUrl, room, password, who }));
@@ -589,7 +565,6 @@ export function initLobby($, appHooks) {
       return;
     }
     if (entering) return;
-    stopReconnect();
     const relayUrl = relay.value.trim();
     // Only another relay is remembered: the public one may move, and then the page knows the new one.
     store('localStorage', RELAY_KEY, currentRelay(relayUrl) === PUBLIC_RELAY ? null : relayUrl);

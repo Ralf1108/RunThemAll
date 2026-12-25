@@ -9,7 +9,7 @@ by `scripts/fetch-runtimes.mjs` and published together with the website.
   copy of their source code. For each GPL or LGPL part, the exact upstream source of the published
   version is linked below.
 
-## BlindSwitchClient 1.7.1
+## BlindSwitchClient 1.8.0
 
 - Project: https://github.com/Ralf1108/BlindSwitchClient (by the author of RunThemAll)
 - Licence: MIT (`site/js/blindswitch/LICENSE`)

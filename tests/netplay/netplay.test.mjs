@@ -5,6 +5,8 @@
 // BlindSwitchClient (test/secure.test.js), whose secure.js does the encryption.
 //   cd ../Blindswitch && go run ./cmd/blindswitch -config config.dev.json     (BlindSwitch checkout, in another terminal)
 //   node tests/netplay/netplay.test.mjs
+import net from 'node:net';
+
 const root = new URL('../../site/js/', import.meta.url).href;
 const { NetplayClient } = await import(root + 'netplay.js');
 const { v86Ethernet } = await import(root + 'v86.js');
@@ -26,14 +28,14 @@ globalThis.WebSocket = class extends Real {
 };
 const text = () => wire.map((d) => (typeof d === 'string' ? d : Buffer.from(d.buffer ?? d).toString('latin1'))).join('\n');
 
-async function enter(room, password, name) {
+async function enter(room, password, name, relay = RELAY) {
   const c = new NetplayClient();
   c.rounds = 2000; // fast keys for the test; the page uses 600 000
   const got = [];
   c.addEventListener('message', (e) => got.push(`m${e.detail.data.i}`));
   c.addEventListener('packet', (e) => got.push(`p${e.detail.data[0]}`));
   c.addEventListener('frame', (e) => got.push(`f${e.detail.data[0]}`));
-  await c.open(RELAY, { room, password, name });
+  await c.open(relay, { room, password, name });
   return { c, got };
 }
 const names = (p) => p.c.members.map((m) => m.name).sort().join();
@@ -114,5 +116,43 @@ ok(!ea.got.some((f) => f[14] === 1) && A.got.every((x) => x[0] === 'f'), 'frames
 la.close(); lb.close(); lc.close();
 
 for (const p of [A, B, C2]) p.c.close();
+
+// --- the connection is lost: back by itself, with home ID and number ---
+{
+  const { hostname, port } = new URL(RELAY), sockets = new Set();
+  let down = false;
+  const server = net.createServer((client) => {
+    if (down) { client.destroy(); return; }
+    const up = net.connect(Number(port) || 80, hostname);
+    for (const s of [client, up]) {
+      sockets.add(s);
+      s.on('error', () => {});
+      s.on('close', () => { sockets.delete(s); client.destroy(); up.destroy(); });
+    }
+    client.pipe(up).pipe(client);
+  });
+  await new Promise((r) => { server.listen(0, '127.0.0.1', r); });
+  const cut = () => { down = true; for (const s of sockets) s.destroy(); };
+  const D = await enter(`${room} 2`, 'pw1', 'Dora', `ws://127.0.0.1:${server.address().port}`), E = await enter(`${room} 2`, 'pw1', 'Emil');
+  await until(() => D.c.members.length === 2 && E.c.members.length === 2);
+  const { home, num, peer } = D.c, events = [];
+  for (const type of ['close', 'again', 'gaveup']) D.c.addEventListener(type, () => events.push(type));
+  cut();
+  ok(await until(() => events.length) && D.c.retrying && !D.c.connected && D.c.members.length === 0, 'lost: out of the room, the client tries to come back');
+  await sleep(500);
+  down = false;
+  ok(await until(() => D.c.members.length === 2 && E.c.homeOf(D.c.peer) === home && E.c.members.length === 2, 15000), 'back in the room');
+  ok(D.c.peer !== peer && D.c.home === home && D.c.num === num && D.c.closeCode === '' && events.join() === 'close,again', `same home ID and number (${events})`);
+  D.c.sendPacket(E.c.peer, new Uint8Array([9]));
+  ok(await until(() => E.got.includes('p9')), 'packets arrive again');
+  cut();
+  await until(() => D.c.retrying);
+  D.c.close();
+  down = false;
+  await sleep(2500);
+  ok(!D.c.connected && !D.c.retrying && await until(() => E.c.members.length === 1), 'close() ends the attempts');
+  E.c.close();
+  server.close();
+}
 console.log(fails ? `${fails} failed` : 'netplay: all ok');
 process.exit(fails ? 1 : 0);

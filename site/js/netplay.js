@@ -30,8 +30,8 @@ export function relayBase(relay) {
  * A player in a room. Events: "members" (detail: Member[]; also when the safety code changes), "packet" (detail:
  * {from, data}), "frame" (detail: {from, data}: an Ethernet frame of a PC), "message" (detail: {from, data}), "close"
  * (detail: reason text, see also closeCode), "status" (detail: 'keys' | 'enter' | 'proof'), "proof" (detail: bits of
- * the proof of work for a new room) and "again" (detail: home ID of a player who lost the connection and is back,
- * 0: this page).
+ * the proof of work for a new room), "again" (detail: home ID of a player who lost the connection and is back,
+ * 0: this page) and "gaveup" (detail: reason text; the page did not get back into the room after a lost connection).
  *
  * The relay gives a new peer ID, and perhaps another number, to who comes back after a lost connection (open with
  * again). Running games know the old ones. So every player keeps the first peer ID as "home" ID and its number; after
@@ -51,7 +51,7 @@ export class NetplayClient extends EventTarget {
     this.homeNum = 0;
     /** What members who came back said: peer -> {home, num}. */
     this.claims = new Map();
-    this.closeCode = ''; // why the last connection ended ('lost', 'idle', … of BlindSwitchClient)
+    this.closeCode = ''; // why the connection was lost ('lost', 'idle', … of BlindSwitchClient), '' while it was not
     /** @type {Member[]} */
     this.members = [];
     this.sent = 0;
@@ -66,6 +66,8 @@ export class NetplayClient extends EventTarget {
   get host() { return this.link?.host ?? 0; }
   get num() { return this.numbers().get(this.peer) ?? this.link?.num ?? 0; }
   get connected() { return Boolean(this.link?.peer) && this.joined; }
+  /** The connection was lost and the library (option retry) tries to come back. */
+  get retrying() { return Boolean(this.link?.retrying); }
   get isHost() { return this.peer !== 0 && this.peer === this.host; }
   get encrypted() { return true; }
   /** Safety code of the room: the same for everybody when nobody sits in between ('' = not confirmed yet). */
@@ -90,19 +92,10 @@ export class NetplayClient extends EventTarget {
     this.relay = relay;
     this.room = o.room;
     this.name = o.name || 'Player';
-    this.closeCode = '';
     return new Promise((resolve, reject) => {
-      let settled = false, timer = 0;
-      const fail = (message) => {
-        clearTimeout(timer);
-        if (settled) return;
-        settled = true;
-        reject(new Error(message));
-      };
-      // Up to 2 minutes for the relay's first answer: one that sleeps while nobody uses it (cold start of a cloud
-      // container) needs up to 90 s to wake up. The keys come first (a second or two on a phone).
-      const wait = (ms, text) => { clearTimeout(timer); timer = setTimeout(() => { fail(text); link?.close(); }, ms); };
+      this.giveUp = reject; // close() while still entering
       let link = null; // the library may call status() before linkUp() returns
+      const mine = () => this.link === link;
       link = linkUp({
         url: relayBase(relay),
         room: o.room,
@@ -111,39 +104,48 @@ export class NetplayClient extends EventTarget {
         rounds: this.rounds,
         direct: this.direct,
         pack: false, // emulator packets and frames hardly shrink (docs/multiplayer-encryption.md)
+        // Tries for 2.5 minutes to enter (a relay that sleeps while nobody uses it needs up to 90 s to wake up) and for
+        // 10 minutes to come back after a lost connection. A room closed because nobody used it: see lobby.js.
+        retry: { idle: false },
         status: (code, bits) => {
-          if (this.link !== link) return;
-          if (code === 'keys') wait(120000, 'The relay did not answer within 2 minutes.');
-          if (code === 'enter') wait(60000, 'The relay did not answer.');
+          if (!mine()) return;
           if (code === 'proof') this.dispatchEvent(new CustomEvent('proof', { detail: Number(bits) || 0 }));
           this.dispatchEvent(new CustomEvent('status', { detail: code }));
         },
         joined: () => {
-          if (this.link !== link) return;
-          clearTimeout(timer);
+          if (!mine()) return;
           this.joined = true;
+          this.closeCode = '';
           const back = this.home !== 0;
           if (!back) Object.assign(this, { home: link.peer, homeNum: link.num });
-          settled = true;
           if (back) this.dispatchEvent(new CustomEvent('again', { detail: 0 }));
           resolve();
         },
-        members: () => { if (this.link === link) this.receiveMembers(); },
-        safety: () => { if (this.link === link) this.dispatchEvent(new CustomEvent('members', { detail: this.members })); },
-        msg: (from, data) => { if (this.link === link) this.receiveMessage(from, data); },
-        bin: (from, bytes) => { if (this.link === link) this.receivePacket(from, bytes); },
+        members: () => { if (mine()) this.receiveMembers(); },
+        safety: () => { if (mine()) this.dispatchEvent(new CustomEvent('members', { detail: this.members })); },
+        msg: (from, data) => { if (mine()) this.receiveMessage(from, data); },
+        bin: (from, bytes) => { if (mine()) this.receivePacket(from, bytes); },
+        lost: (why) => { if (mine()) this.lost(why); },
         closed: (why) => {
-          if (this.link !== link) return;
+          if (!mine()) return;
           const message = why.code === 'connect' ? `Cannot reach the relay ${relay}.` : why.message || 'The connection to the relay was closed.';
-          fail(message);
-          const was = this.joined;
-          this.closeCode = why.code || '';
-          this.reset();
-          if (was) this.dispatchEvent(new CustomEvent('close', { detail: message }));
+          const was = this.joined, coming = this.closeCode !== '';
+          this.link = null;
+          reject(new Error(message)); // no effect once in the room
+          if (was) this.lost(why);
+          else if (coming) this.dispatchEvent(new CustomEvent('gaveup', { detail: message }));
         },
       });
       this.link = link;
     });
+  }
+
+  /** Not in the room any more; retrying says whether the library tries to come back. */
+  lost(why) {
+    this.closeCode = why.code || 'lost';
+    this.joined = false;
+    this.members = [];
+    this.dispatchEvent(new CustomEvent('close', { detail: why.message || 'The connection to the relay was closed.' }));
   }
 
   /** Sends a packet to one member (0: to everybody else). */
@@ -265,6 +267,7 @@ export class NetplayClient extends EventTarget {
 
   reset() {
     this.link = null;
+    this.closeCode = '';
     this.joined = false;
     this.members = [];
   }
@@ -272,6 +275,7 @@ export class NetplayClient extends EventTarget {
   close() {
     const link = this.link;
     this.reset();
+    this.giveUp?.(new Error('Stopped.')); // no effect once in the room
     link?.close(); // the direct links, then the relay (a "leave" message)
   }
 }

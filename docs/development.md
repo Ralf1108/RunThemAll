@@ -216,7 +216,7 @@ cd ../Blindswitch && go test ./... && go run ./cmd/blindswitch -config config.de
 `site/js/blindswitch/` holds `connect.js`, `relay.js`, `direct.js`, `secure.js`, `ethernet.js` and `LICENSE` of
 [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient) (checkout next to RunThemAll: `../BlindSwitchClient`),
 copied unchanged; the version is `VERSION` in `connect.js`. It is the whole connection of a room: relay protocol,
-direct WebRTC links, the end-to-end encryption (`secure.js`, used because the page gives a password) and the
+direct WebRTC links, the end-to-end encryption (`secure.js`, used because the page gives a password), coming back after a lost connection (option `retry`) and the
 virtual Ethernet of the v86 PCs (`ethernet.js`: switch by MAC address and DHCP in the browser, since 1.7.0). To update,
 copy the five modules and `LICENSE` again and run `npm run test:netplay`, `node tests/browser/direct.test.mjs` and
 `node tests/browser/reconnect.test.mjs`. A change needed in the client goes into its repository first (run `npm test`

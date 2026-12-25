@@ -184,7 +184,7 @@ side the supported platforms and the emulators (3.3). The interface is in Englis
      members who run nothing, without asking them).
      Quitting a program reloads the page; the tab enters the room again by itself (sessionStorage).
    - Connection to the relay lost (network, relay restarted): the page enters the room again by itself
-     (`reconnect` in `js/lobby.js`: after 1, 2, 4, 8, 15, then every 30 s, for 10 minutes; *Stop connecting*
+     (option `retry` of BlindSwitchClient: after 1, 2, 4, 8, 15, then every 30 s, for 10 minutes; *Stop connecting*
      ends it). The program keeps running meanwhile, also in a hidden tab. The relay gives a new peer ID and
      perhaps another number; every player keeps its first ID ("home" ID) and number and tells the others in
      an encrypted `was` message (`NetplayClient` in `js/netplay.js`). DOS games (IPX) go on; Windows
@@ -407,7 +407,7 @@ Browsers cannot connect to each other directly, so all players of a room talk th
 server ([BlindSwitch](https://github.com/Ralf1108/Blindswitch), Go, a pure switch without game logic, in its own repository with
 README, SPECIFICATION.md and release workflows; until 30 Nov 2026 in this repository). The relay must
 not be able to read anything: everything is end-to-end encrypted in the browser with the Web
-Crypto API (`secure.js` of [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient) 1.7.1, used by `site/js/netplay.js`), comparable to TLS
+Crypto API (`secure.js` of [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient) 1.8.0, used by `site/js/netplay.js`), comparable to TLS
 with a pre-shared key and ECDHE, with room name and password in place of a certificate. Details:
 [multiplayer-encryption.md](multiplayer-encryption.md).
 
