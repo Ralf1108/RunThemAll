@@ -407,7 +407,7 @@ Browsers cannot connect to each other directly, so all players of a room talk th
 server ([BlindSwitch](https://github.com/Ralf1108/Blindswitch), Go, a pure switch without game logic, in its own repository with
 README, SPECIFICATION.md and release workflows; until 30 Nov 2026 in this repository). The relay must
 not be able to read anything: everything is end-to-end encrypted in the browser with the Web
-Crypto API (`secure.js` of [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient) 1.8.0, used by `site/js/netplay.js`), comparable to TLS
+Crypto API (`secure.js` of [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient) 1.8.1, used by `site/js/netplay.js`), comparable to TLS
 with a pre-shared key and ECDHE, with room name and password in place of a certificate. Details:
 [multiplayer-encryption.md](multiplayer-encryption.md).
 
