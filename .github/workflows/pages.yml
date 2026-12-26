@@ -21,8 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      RELAY_URL: https://github.com/Ralf1108/Blindswitch/releases/download/v1.1.0/blindswitch-1.1.0-linux-amd64
-      RELAY_SHA256: 54744ded0784a443482753845516fe0e615bf62b96dc87cfebca9a34a023e27e
+      RELAY_URL: https://github.com/Ralf1108/Blindswitch/releases/download/v1.2.0/blindswitch-1.2.0-linux-amd64
+      RELAY_SHA256: a5e31fb377961b0c54134b0e6420ec3030a53116017d85f1f7033617a8d3e53e
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
