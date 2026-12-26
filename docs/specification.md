@@ -407,7 +407,7 @@ Browsers cannot connect to each other directly, so all players of a room talk th
 server ([BlindSwitch](https://github.com/Ralf1108/Blindswitch), Go, a pure switch without game logic, in its own repository with
 README, SPECIFICATION.md and release workflows; until 30 Nov 2026 in this repository). The relay must
 not be able to read anything: everything is end-to-end encrypted in the browser with the Web
-Crypto API (`secure.js` of [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient) 1.8.1, used by `site/js/netplay.js`), comparable to TLS
+Crypto API (`secure.js` of [BlindSwitchClient](https://github.com/Ralf1108/BlindSwitchClient) 1.9.0, used by `site/js/netplay.js`), comparable to TLS
 with a pre-shared key and ECDHE, with room name and password in place of a certificate. Details:
 [multiplayer-encryption.md](multiplayer-encryption.md).
 
@@ -476,7 +476,7 @@ with a pre-shared key and ECDHE, with room name and password in place of a certi
 - **Limits.** A weak name and password can be guessed offline; with them a relay can sit in
   between actively (shown by the safety code). All members can read everything. The relay can
   drop or delay data. The page itself has to be trusted (whoever delivers it could change it).
-- **Relay rules** (defaults; all settings in the relay's `config.json`): 8 players per room, 1000 rooms, a room closes
+- **Relay rules** (defaults; all settings in the relay's `config.json`): 8 players per room (RunThemAll also asks for 8 itself: `MAX_MEMBERS` in `js/netplay.js`, option `maxMembers` of BlindSwitchClient, so it stays 8 on a relay that allows more), 1000 rooms, a room closes
   after 12 h, or after 15 minutes in which nothing was sent; per player 600 messages/s and 64 KB/s counted as delivered (size × recipients), with
   8 MB in reserve for save states, messages up to 16 KB (more is dropped); per address 200 MB per
   hour (more: banned at once); for the whole relay 1 GB per day (more: nobody new until midnight
@@ -616,8 +616,7 @@ State on 24 Dec 2026, for whoever continues (also a new session):
   that players do not all count as one address.
 - **Protocol between page and relay:** `/v1`, one operation `enter` with a room ID (32 hex digits
   from room name and password), `proof` before a new room, `bye` before the relay closes a
-  connection; spoken by BlindSwitchClient. The relay's Ethernet port `/v1/eth` is no longer used (the PCs'
-  frames go over the room). A change on one side needs the other (see BlindSwitch's SPECIFICATION.md).
+  connection; spoken by BlindSwitchClient. The PCs' frames go over the room (the relay has no Ethernet port any more). A change on one side needs the other (see BlindSwitch's SPECIFICATION.md).
 - **BlindSwitchClient** is its own repository (https://github.com/Ralf1108/BlindSwitchClient, checkout
   `../BlindSwitchClient`), copied unchanged into `site/js/blindswitch/`. A change goes there first.
 - **Browser tests:** `npm run test:browser` (tests/README.md): hidden tab, joining, lost connection,

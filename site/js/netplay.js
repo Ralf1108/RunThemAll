@@ -9,6 +9,8 @@ import { connect as linkUp } from './blindswitch/connect.js';
 
 /** Packets carry one byte in front: which part of the page they are for. */
 const PACKET = 0, FRAME = 1;
+/** Players per room; the relay checks it (and may allow fewer). */
+const MAX_MEMBERS = 8;
 
 /**
  * @typedef {object} Member
@@ -101,6 +103,7 @@ export class NetplayClient extends EventTarget {
         room: o.room,
         password: o.password,
         name: this.name,
+        maxMembers: MAX_MEMBERS,
         rounds: this.rounds,
         direct: this.direct,
         pack: false, // emulator packets and frames hardly shrink (docs/multiplayer-encryption.md)

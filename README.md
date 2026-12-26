@@ -119,7 +119,7 @@ cable of the PCs (operating systems in a room).
 
 **Rules of the relay server** (the defaults; whoever runs a relay can change them in its `config.json`):
 
-- at most **8 players per room**, rooms close after 12 hours, or after 15 minutes in which
+- at most **8 players per room** (set by RunThemAll, the relay checks it), rooms close after 12 hours, or after 15 minutes in which
   nothing was sent;
 - per player at most **64 KB per second** (what arrives at all the others together; games need
   1–10 KB/s) with a reserve of 8 MB for a save state, 600 messages per second, a message at most

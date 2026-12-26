@@ -54,6 +54,8 @@ ok(!/Alice|Bob|Secret LAN|SECRET LAN|"i":|pw1/.test(seen), 'no name, room name, 
 ok(/"name":"Player"/.test(seen), 'the relay only gets "Player"');
 console.log('relay sees e.g.:', wire.find((d) => typeof d === 'string' && d.includes('"enter"')));
 
+ok(A.c.link.maxMembers === 8, `the room takes 8 players (${A.c.link.maxMembers})`);
+
 const W = await enter(room, 'wrong', 'Mallory');
 await sleep(600);
 ok(W.c.members.length === 1 && A.c.members.length === 2, 'wrong password: another, empty room');
